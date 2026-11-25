@@ -1,0 +1,17 @@
+Outfit Gallery 2.2.10-bathing-test1 / metadata 2.2.10.4 / 2026-11-22
+MSVC Release build completed; 65/65 selected automated tests passed.
+TrashVirtualPathSafety excluded for known environment limitation; not passed.
+Three SKSE exports, trial string and packed metadata verified.
+BiSR 2.7.11 winner PEX and effect record lifecycle inspected read-only.
+Bridge checks active plugin and expected effect EditorIDs; no Papyrus calls,
+spell mutation, private ABI calls or new engine hooks.
+Logical appearance preserved separately from transient pause reason bits.
+Tests cover overlapping reasons, latest changes/clear, settling delay,
+disable/re-enable, per-actor isolation, load reset and settings persistence.
+Player/follower auto, fixed follower upkeep and verification respect bathing.
+Existing tail-test3 policy/tests, renderer hooks, FSMP and reclaim unchanged.
+Source/object timestamps, ZIP CRC/member sets/bytes verified.
+No user data, official/third-party scripts, game assets or logs included.
+Previous archives unchanged; no deployment/GitHub sync/publish performed.
+In-game bathing, cancellation, followers and save/load remain unverified.
+DLL SHA256: BAE1DF25390D16183075CA9CFF019BBAF364134AFE3E65806546D7FD47E87537

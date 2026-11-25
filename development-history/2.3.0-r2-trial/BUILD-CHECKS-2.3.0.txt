@@ -1,0 +1,28 @@
+Outfit Gallery 2.3.0 / DLL metadata2.3.0.0 / 2026-11-25
+
+Fresh MSVC Release build completed;68/68 selected tests passed.
+TrashVirtualPathSafety excluded for its known managed-workspace junction-fixture
+limitation, not counted as passing. Includes the existing real ImGui assignment
+editor and model-refresh batching tests. No new functionality added for release.
+
+Baseline: final user-confirmed weapons/UI trial. All functional source except
+main release labels/metadata is byte-identical. CMake project version is2.3.0.
+Tests, translations, default INI, integration headers, dependencies and licenses
+are unchanged. Existing development history preserved; trial documents moved
+intact under development-history/2.3.0-pre-release in the source distribution.
+Fresh object timestamps checked against source/include files.
+
+Three SKSE exports and packed metadata0x02030000 verified. Release identity
+present; prior trial identity absent from DLL. Runtime ZIP has one DLL, default
+INI, current docs, template and license notices; no user settings/photos/presets,
+saves, logs, PDBs, other mod DLLs, ESP/PEX/BSA or trial binaries.
+Source ZIP includes corresponding project/dependency sources and build docs.
+Both archives verified for exact membership, member bytes and CRC.
+All previously-existing ZIP hashes remain unchanged.
+
+Gameplay checks are inherited targeted user confirmations, mainly on1.6.1170.
+The release-labelled DLL has not been loaded in gameplay here. Other accepted
+runtimes/modlists are not newly validated. No new speedup claim is made.
+No MO2 deployment, live user data changes, game launch, upload or GitHub sync.
+
+DLL SHA256: 357CE4BDF1950588EAF0672DCB9A414299B798053D9874D441C1AAFA6AA1C941

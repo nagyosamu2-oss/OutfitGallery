@@ -1,0 +1,19 @@
+Outfit Gallery 2.2.10-mix-colors-test1 / metadata 2.2.10.9 / 2026-11-22
+MSVC Release build completed; 65/65 selected automated tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Mix colors is session-only, default OFF, independent from Fill empty slots.
+Both draw/reroll snapshot the flag under the existing request mutex.
+Recognized related-series color variants lose color exclusion and preference;
+unrelated filler series retain old color restrictions/ranking.
+Authored set substitutions index existing selected-plugin candidates by exact
+color-stripped name and slot mask. Body, part names, numbers, variant/damage
+and metal-finish words are retained. No new record scans or background work.
+Tests verify color tie ranking, numbered-series boundaries, old default tests,
+multipart color names, unknown colors, independent per-part mixing across
+128 seeds, exact slots/model constraints, original-set preservation, and OFF
+RNG/selection preservation. UI wraps when adjacent controls do not fit.
+Changed-file allowlist, old-file retention, object timestamps, SKSE exports,
+trial string and packed metadata verified. Bathing-test5 implementation retained.
+In-game visual/combination behavior not yet verified.
+No deployment, GitHub synchronization or publishing performed.
+DLL SHA256: 171D0538BA02BE7577F87DD5356D4949F2B239653F6A0685CC6D6293C0BF3304

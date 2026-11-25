@@ -1,0 +1,14 @@
+Outfit Gallery weapons-test22 / metadata 2.2.12.1 / 2026-11-24
+MSVC Release build completed; 67/67 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Actual editor Dear ImGui CPU integration tests: mouse size button changes only
+its pane and reduces measured photo width; LT/RT target the focused pane.
+Independent 2-8 columns, wrap-around, defaults, malformed/partial preferences,
+save/reload and reopening tested; normal and portrait bounds exercised.
+Existing assignment click/drag/X/pad/read-only/session tests retained.
+Display changes never alter Library associations or game equipment.
+Dedicated WeaponAssignmentLayout.txt preferences; no normal-gallery settings changed.
+Game-thread dispatch, equipment, shield, generation/reclaim and auto source unchanged.
+Exports/version/object timestamps/source scope/ZIP integrity/prior ZIP hashes checked.
+Runtime appearance and SMF/controller integration in Skyrim remain unverified.
+No MO2 deployment, live user settings edits or publication performed.

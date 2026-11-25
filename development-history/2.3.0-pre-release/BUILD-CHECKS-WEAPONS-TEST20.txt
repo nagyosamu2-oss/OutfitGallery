@@ -1,0 +1,18 @@
+Outfit Gallery weapons-test20 / metadata 2.2.11.15 / 2026-11-24
+MSVC Release completed; 66/66 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+New layout and missing-item editing NOT verified in game.
+User video decoded read-only with analysis-only ffmpeg dependency in work folder.
+Normal/portrait real ImGui context regression: width stable across 120 frames each.
+Outer popup width fixed each frame; percent-based portrait cannot feed back into
+window auto-fit. Screen constraints preserved. Column button moved to title row;
+View tap kept, obsolete column target removed from horizontal tab navigation.
+Full-outfit edit resolver distinguishes unavailable saved records from valid zero
+slot items. Missing masks are conservative zero; missing flags compared on save.
+Incoming worn records remain strictly resolved, changed record types rejected.
+Tests cover preserving unavailable saved items during known-item replacement and
+disabling use by stable item key without deleting saved content.
+Existing file-change/session/identity/origin-backup checks retained. User presets
+not edited by the agent. Weapons/shield/generation/reclaim/auto/gamepad source kept.
+Exports, metadata, rebuilt object times, source scope and ZIP integrity checked.
+All previous archives preserved. No MO2 deployment or publication performed.

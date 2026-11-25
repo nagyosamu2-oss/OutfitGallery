@@ -1,0 +1,20 @@
+Outfit Gallery 2.2.10-mix-colors-test2 / metadata 2.2.10.10 / 2026-11-22
+MSVC Release build completed; 65/65 selected automated tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Mix mode now strips recognized palette words anywhere in the local name,
+including Golden/Ebony/Steel, and removes trailing numeric matching hints.
+Default/OFF catalog, number/color parser and RNG path retained.
+Actual item names, identities, game records and equipment logic unchanged.
+Winner Name and BodyTemplate.FirstPersonFlags values read for 85 records of
+ShatteredRoyalArmor.esp and [Ashtoreth] Corsican Raider.esp via houseCARL.
+Name/slot-only fixture covers both reported sets across 128 seeds: all three
+material palettes and all five numeric variants appear independently by part.
+Tests also cover inferred ranking ties, Series2/Series20 distinction, alphabetic
+variants, damage and part-slot constraints, and original/OFF selection safety.
+No extra record scans or frame polling. Name transformation runs only per draw.
+Changed-file allowlist, old-file retention, main/test object timestamps, SKSE
+exports, trial string, packed metadata and ZIP integrity verified.
+Bathing, tail, FSMP, reclaim and actual equipment code retained byte-for-byte.
+In-game visual/model combinations not yet verified.
+No deployment, GitHub synchronization or publishing performed.
+DLL SHA256: 7A77A99B9A4EBF7B78C58467298E32331A75FC9DB5C799B32E053F34087B0F64

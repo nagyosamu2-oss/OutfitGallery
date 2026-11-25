@@ -11,6 +11,33 @@ int main() {
     using namespace Gallery;
     auto folder = std::filesystem::temp_directory_path() / ("OutfitGalleryTest-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     try {
+        Preset nude{"Undressed","portrait-nude.png",{}};
+        bool rejected=false;
+        try {Validate(nude);}catch(const std::exception&){rejected=true;}
+        if(!rejected)throw std::runtime_error("Unmarked empty preset accepted");
+        nude.bathingNude=true;
+        WritePreset(nude,folder/"bathing-nude.json");
+        const auto savedNude=ReadPreset(folder/"bathing-nude.json");
+        if(!savedNude.bathingNude || !savedNude.items.empty() || savedNude.slotMask || savedNude.accessories)
+            throw std::runtime_error("Undressed appearance persistence failed");
+        for(unsigned bad=0;bad<5;++bad) {
+            auto invalid=nude;
+            if(bad==0)invalid.items.push_back({"Dress.esp",0xABC,"Dress","armor",""});
+            if(bad==1)invalid.slotMask=4;
+            if(bad==2)invalid.accessories=true;
+            if(bad==3)invalid.exchangeSlots=4;
+            if(bad==4)invalid.outfitItems=std::vector<std::string>{};
+            rejected=false;try {Validate(invalid);}catch(const std::exception&){rejected=true;}
+            if(!rejected)throw std::runtime_error("Invalid undressed appearance accepted");
+        }
+        AutoOutfitSettings bathSlots;
+        bathSlots.slots[0]="portrait-default.png";
+        bathSlots.slots[28]="portrait-cold.png";
+        AssignAutoOutfitSlot(bathSlots.slots,30,nude.photo);
+        WriteAutoOutfitSettings(bathSlots,folder/"bathing-slots.json");
+        const auto loadedBathSlots=ReadAutoOutfitSettings(folder/"bathing-slots.json");
+        if(loadedBathSlots.slots!=bathSlots.slots || !loadedBathSlots.slots[29].empty())
+            throw std::runtime_error("Bathing assignment changed other slots");
         Preset p{"白いドレス","portrait-1.png",{{"Dress.esp",0xABC,"ドレス","armor",""},{"Sword.esl",0x801,"Sword","weapon","left"},{"Sword.esl",0x801,"Sword","weapon","right"}}};
         WritePreset(p,folder/"valid.json");
         auto q=ReadPreset(folder/"valid.json");
@@ -62,6 +89,15 @@ int main() {
         bool rejectedRecipe=false;try {ReadPreset(folder/"unsupported-smithing.json");} catch(...) {rejectedRecipe=true;}
         if(!rejectedRecipe) throw std::runtime_error("Unknown smithing version silently downgraded");
         StudioSettings prefSettings;
+        if(!prefSettings.clearUnlinkedWeapons)throw std::runtime_error("Unlinked weapon removal defaults on");
+        prefSettings.clearUnlinkedWeapons=false;
+        WriteStudioSettings(prefSettings,folder/"unlinked-weapons.json");
+        if(ReadStudioSettings(folder/"unlinked-weapons.json").clearUnlinkedWeapons)throw std::runtime_error("Unlinked weapon preference roundtrip");
+        nlohmann::json legacyUnlinked;
+        {std::ifstream input(folder/"unlinked-weapons.json");input>>legacyUnlinked;}
+        legacyUnlinked.erase("clearUnlinkedWeapons");
+        {std::ofstream legacy(folder/"legacy-unlinked-weapons.json");legacy<<legacyUnlinked;}
+        if(!ReadStudioSettings(folder/"legacy-unlinked-weapons.json").clearUnlinkedWeapons)throw std::runtime_error("Legacy settings default unlinked removal on");
         if(!prefSettings.reproduceUpgrades || prefSettings.skipUpgradePrompt)throw std::runtime_error("Upgrade policy defaults changed");
         auto initialPolicy=prefSettings;initialPolicy.reproduceUpgrades=false;initialPolicy.skipUpgradePrompt=true;
         WriteStudioSettings(initialPolicy,folder/"upgrade-policy.json");
@@ -343,6 +379,34 @@ int main() {
             {std::ofstream out(folder/"invalid-chord.json");out<<"{\"schema\":1,\"keyboard\":66,\"gamepad\":0,\"holdSeconds\":0.8,\"keyboardModifiers\":"<<bad<<"}";}
             bool rejected=false;try{(void)ReadInputSettings(folder/"invalid-chord.json");}catch(const std::exception&){rejected=true;}
             if(!rejected) throw std::runtime_error("Invalid chord accepted");
+        }
+        if(StudioSettings{}.keepTransmogOnEquip || ReadStudioSettings(folder/"legacy-preference.json").keepTransmogOnEquip)
+            throw std::runtime_error("Keep transmog must default OFF for old settings");
+        if(!StudioSettings{}.pauseForBathing || !ReadStudioSettings(folder/"legacy-preference.json").pauseForBathing)
+            throw std::runtime_error("Bathing protection must default ON");
+        for(bool pause : {false,true}) {
+            auto bathSettings=StudioSettings{};bathSettings.pauseForBathing=pause;
+            WriteStudioSettings(bathSettings,folder/"bathing.json");
+            if(ReadStudioSettings(folder/"bathing.json").pauseForBathing!=pause)
+                throw std::runtime_error("Bathing preference did not persist");
+        }
+        if(StudioSettings{}.bathingRecoverySeconds!=1.5f || ReadStudioSettings(folder/"legacy-preference.json").bathingRecoverySeconds!=1.5f)
+            throw std::runtime_error("Legacy bathing delay must stay 1.5 seconds");
+        for(float delay : {0.f,.5f,1.5f,5.f,-1.f,99.f}) {
+            auto bathSettings=StudioSettings{};bathSettings.bathingRecoverySeconds=delay;
+            WriteStudioSettings(bathSettings,folder/"bathing-delay.json");
+            const auto saved=ReadStudioSettings(folder/"bathing-delay.json");
+            const float expected=delay<0?0:delay>5?5:delay;
+            if(saved.bathingRecoverySeconds!=expected || !saved.pauseForBathing || saved.keepTransmogOnEquip)
+                throw std::runtime_error("Bathing delay persistence or other preferences changed");
+        }
+        auto appearanceSettings=StudioSettings{};
+        for(bool keep : {true,false}) {
+            appearanceSettings.keepTransmogOnEquip=keep;
+            WriteStudioSettings(appearanceSettings,folder/"keep-transmog.json");
+            const auto restored=ReadStudioSettings(folder/"keep-transmog.json");
+            if(restored.keepTransmogOnEquip!=keep || restored.language!=appearanceSettings.language || restored.addMissing!=appearanceSettings.addMissing)
+                throw std::runtime_error("Keep transmog preference round-trip lost settings");
         }
         auto closeCamera=StudioSettings{};closeCamera.distance=10;WriteStudioSettings(closeCamera,folder/"close-camera.json");
         if(ReadStudioSettings(folder/"close-camera.json").distance!=10) throw std::runtime_error("Close camera not persisted");

@@ -1,0 +1,19 @@
+Outfit Gallery2.3.1-badge-test1 / metadata2.3.1.3 / 2026-11-25
+
+MSVC Release and68 selected tests passed. TrashVirtualPathSafety excluded for
+the known environment limitation; not counted passing. No new behavioral tests
+added for the reversible badge styling change.
+
+Only DrawLinkedWeaponMark's style/layout changes, plus release labels/docs.
+The new box uses the same +1 text reference width, line-height/padding,5px inset,
+0xEE202020 background and square corners as the main variation-count badge.
+The original diagonal sword geometry is retained with a larger centered white
+mark. The linked-item condition and all callers are unchanged.
+Replacing only the new function with the original restores GalleryBrowser.inc
+exactly. All other source/tests/defaults/translations/dependencies unchanged.
+Includes the user-confirmed assignment ordering fix without further changes.
+No equipment/model/cleanup/save/policy behavior change or new assets added.
+
+Exports/metadata/object timestamps/source-scope/ZIP member bytes/CRC verified.
+All previous public and trial ZIPs preserved unchanged. In-game appearance
+verification is pending. No deployment, live edits, game launch, sync or upload.

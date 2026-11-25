@@ -1,0 +1,18 @@
+Outfit Gallery weapons-test16 / metadata 2.2.11.11 / 2026-11-24
+MSVC Release completed; 66/66 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+New hover names and manual shield behavior NOT verified in game.
+Option defaults ON for new and old settings; false/true round-trip and legacy
+default tested. Stored in StudioSettings.json. No auto settings migration.
+Only explicit player manual full-outfit apply enables the extra armor argument;
+partial/accessory/exchange-slot, followers and accepted active weapon previews
+are excluded. All automatic/crafting callers retain false by default.
+Shield unequip uses existing worn-instance armor path after existing preflight,
+then the same single normal armor model refresh. No additional refresh/camera/
+hook/native address/item deletion path. Existing tracked-only reclaim retained.
+Registered weapon/shield/ammo names read under preset lock on renderer thread;
+effective Library association/unlink and organizer draft respected. No renderer
+engine record/inventory reads. Missing/deleted associations show unavailable.
+Weapon preview, attachment helper, generation, reclaim and auto policy source
+unchanged from test15. Exports, version, object timestamps and ZIP verified.
+All previous archives preserved. No MO2 deployment or publication performed.

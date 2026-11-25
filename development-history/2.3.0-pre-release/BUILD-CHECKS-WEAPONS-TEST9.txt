@@ -1,0 +1,14 @@
+Outfit Gallery weapons-test9 / metadata 2.2.11.4 / 2026-11-23
+Based on test6, NOT test7/8. Investigation build; visual defect NOT proven fixed.
+MSVC Release build completed; 66/66 selected automated tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Weapon-photo command preserves the current clothing try-on instead of ending it.
+Read-only model/held-item diagnostics before command dispatch, planning, snapshot,
+native delta, deferred observation and close. No camera transitions or model rebuilds.
+Existing exact-instance/sole-owned selection and delta native equip path retained.
+No weapon generation, removal, recipe/charge/poison/health reconstruction added.
+Automatic clothing continues preserving weapons/spells and ignores weapon links.
+Previous archives/source trees retained; changed-file allowlist, object timestamps,
+version metadata, exports, ZIP integrity and no-camera-mutation assertions verified.
+No in-game validation, deployment, synchronization or publishing performed.
+DLL SHA256: F0DD446F889958C94671C19A1C61DA92F4C06B15BFF6BB313AB565EDAC292FAA

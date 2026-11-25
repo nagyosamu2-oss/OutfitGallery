@@ -1,0 +1,19 @@
+Outfit Gallery weapons-test13 / metadata 2.2.11.8 / 2026-11-24
+MSVC Release build completed; 66/66 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+New shield generation and automatic linked weapons NOT verified in game.
+Tests cover default OFF and persistence, old settings migration, malformed option,
+combat-base once-per-battle latch and excluded automatic conditions.
+Existing fresh-add/unique-ID tracking and customized-item protections retained.
+Missing standard playable static shields may be generated, ammunition may not.
+Linked weapon shield wins clothing conflict; clothing shield transferred into a
+free compatible left hand before preflight, avoiding duplicate generation.
+Weapon-only verification defers shield reclaim until verified clothing change.
+Player-only automatic option; followers, transmog, bathing, crafting, sleeping,
+swimming and weapon-style conditions keep their current actual weapons.
+Combat base association applies once per raw battle, waits for stable equipment;
+manual overrides and attack/casting gates retained. No retry loop on failure.
+test10 native attachment helper body/policy unchanged. No new camera transition,
+engine address, hooks, node manipulation or whole-actor weapon refresh added.
+Exports, metadata, rebuilt object timestamps and ZIP contents verified.
+Original archives unchanged. No game deployment or publication performed.

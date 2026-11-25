@@ -43,5 +43,7 @@ int main() {
     const std::string omitted="Outfit restored: A Skipped unavailable equipment: Ring Saved enchantment omitted: Boots [SCBarrels.esp]";
     language=0;if(StatusText(omitted)!=omitted)return 16;
     language=1;if(StatusText(omitted)!="装備の復元を確認しました：A 見つからない装備を除外しました：Ring 保存した付呪を省いて装備しました：Boots [SCBarrels.esp]")return 17;
+    language=1;
+    if(StatusText("Outfit restored: A Weapon return: Original weapons unavailable; current weapons retained.")!="装備の復元を確認しました：A 元の武器を所持していないため、現在の武器を維持しました。")return 18;
     std::cout<<"Enchantment notices: English, Japanese, external and fallback passed\n";
 }

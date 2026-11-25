@@ -9,6 +9,13 @@ int main(){try{
     Item coat{"clothes.esp",1,"coat","armor",""},gloves{"clothes.esp",2,"gloves","armor",""},ring{"clothes.esp",3,"ring","armor",""};
     Preset original{"Original","same.png",{coat,gloves}};
     Preset worn{"","",{ring,gloves}};worn.items[1].preferred={true,111,12,"new enchantment"};
+    // Unavailable saved records have unknown masks; editing another known slot
+    // must preserve them, and a full-outfit selection can disable them by key.
+    auto missingMerge=MergePresetEquipment(original,{0,8},worn,{64,8},{1});
+    require(missingMerge.result.items.size()==2 && SameBaseItem(missingMerge.result.items[0],coat),"unavailable item preserved while known item updates");
+    auto disabled=original;disabled.outfitItems=std::vector<std::string>{ExchangeItemKey(gloves)};
+    auto filtered=FilterExchangeSlots(disabled,{});
+    require(filtered.items.size()==1 && SameBaseItem(filtered.items[0],gloves) && original.items.size()==2,"missing item disabled without deleting saved content");
     auto merged=MergePresetEquipment(original,{4,8},worn,{64,8},{0});
     require(merged.removed.empty() && merged.result.items.size()==3 && merged.result.photo==original.photo && merged.result.name==original.name,"add preserves original and identity");
     merged=MergePresetEquipment(original,{4,8},worn,{64,8},{1});

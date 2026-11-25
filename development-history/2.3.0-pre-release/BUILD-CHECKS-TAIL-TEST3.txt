@@ -1,0 +1,15 @@
+Outfit Gallery 2.2.10-tail-test3 / metadata 2.2.10.3 / 2026-11-22
+MSVC Release build completed; 64/64 selected automated tests passed.
+TrashVirtualPathSafety excluded for known environment limitation; not passed.
+Three SKSE exports, trial string and packed metadata verified.
+Preserve only unique modeled secondary tail40 ARMA marker sharing the current
+appearance owner's primary addon/part. No new calls, hooks or scene mutations.
+Tests cover combined49->40, independent40, real40, head/shield/out-of-range,
+partial scope, ambiguous/missing owner, unmodeled marker and missing primary.
+The test2 equipment detach/reapply experiment is NOT included.
+Equipment/reclaim/FSMP/settings/UI code unchanged from test1.
+Object timestamps checked; ZIP CRC/member sets/bytes verified.
+No INI/user data, game assets, logs or reverse-engineering dumps included.
+Previous archives unchanged; no deployment/GitHub sync/publish performed.
+Actual tail duplication, color replacement and clear need game testing.
+DLL SHA256: A212B1FAF0F283AFA48B92FB5A2DAE1B295739AA4D34FC0EFD893DD464FC9782

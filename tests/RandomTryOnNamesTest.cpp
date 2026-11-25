@@ -1,8 +1,62 @@
 #include "RandomTryOnNames.h"
+#include "RandomTryOnColors.h"
 #include "TryOnCustomization.h"
 #include <cassert>
+#include <set>
+#include "MixPaletteFixture.h"
+
+static void CheckReportedOutfitPalettes() {
+    using namespace Gallery::RandomTryOn;
+    struct Item {std::string name;};
+    struct Part {Item item;std::uint32_t slots;bool torso;};
+    std::vector<Part> records;
+    for(const auto& record:MixPaletteRecords)records.push_back({{std::string(record.name)},record.slots,(record.slots&4u)!=0});
+    std::vector<const Part*> pool;for(const auto& record:records)pool.push_back(&record);
+    const auto get=[&](std::string_view name) {
+        const auto it=std::find_if(pool.begin(),pool.end(),[&](const auto* p){return p->item.name==name;});
+        assert(it!=pool.end());return *it;
+    };
+    for(bool royal:{false,true}) {
+        const auto* body=get(royal?"Shattered Royal Armor Golden Cuirass":"Corsican Raider Crop Top 4");
+        const auto* a=get(royal?"Shattered Royal Armor Golden Cape":"Corsican Raider Boots 4");
+        const auto* b=get(royal?"Shattered Royal Armor Golden Wristguard":"Corsican Raider Jacket 4");
+        std::set<std::string> seenA,seenB;bool independentlyMixed=false;
+        for(unsigned seed=0;seed<128;++seed) {
+            std::mt19937 rng(seed);
+            std::vector<const Part*> selected{body,a,b};
+            MixColorVariantParts(selected,pool,rng,true);
+            assert(selected[0]==body && selected[1]->slots==a->slots && selected[2]->slots==b->slots);
+            assert(ColorVariantStem(selected[1]->item.name)==ColorVariantStem(a->item.name));
+            assert(ColorVariantStem(selected[2]->item.name)==ColorVariantStem(b->item.name));
+            seenA.insert(selected[1]->item.name);seenB.insert(selected[2]->item.name);
+            independentlyMixed|=(selected[1]==a)!=(selected[2]==b);
+        }
+        assert(seenA.size()==(royal?3u:5u));
+        assert(seenB.size()==(royal?3u:5u));
+        assert(independentlyMixed);
+        // Inferred outfits use the same transformed catalog names for ranking.
+        const auto torso=MixedOutfitName(ParseOutfitName(body->item.name));
+        const auto anchor=MixedOutfitName(ParseOutfitName(a->item.name));
+        const auto baseline=FillMatch(ParseFillName(torso),ParseFillName(anchor),{},true);
+        for(const auto& name:seenA) {
+            const auto part=MixedOutfitName(ParseOutfitName(name));
+            assert(NumberMatch(torso.number,part.number)==0);
+            assert(FillMatch(ParseFillName(torso),ParseFillName(part),{},true)==baseline);
+        }
+    }
+    assert(MixedOutfitName(ParseOutfitName("Corsican Raider Boots 4")).number.empty());
+    assert(ParseOutfitName("Corsican Raider Boots 4").number=="4");
+    assert(MixedOutfitName(ParseOutfitName("Collection Series 2 Boots Blue")).family!=
+           MixedOutfitName(ParseOutfitName("Collection Series 20 Boots Red")).family);
+    assert(ColorVariantStem("Collection Series2 Boots Blue 4")!=ColorVariantStem("Collection Series20 Boots Red 2"));
+    assert(ColorVariantStem("Corsican Raider Boots 4")!=ColorVariantStem("Corsican Raider Boots 4 Damaged"));
+    assert(ColorVariantStem("Corsican Raider Boots B")!=ColorVariantStem("Corsican Raider Boots A"));
+    assert(MixNameWords("Dark Mist Red",false)=="dark mist");
+    assert(MixNameWords("Dark Plum Mist",false)=="mist");
+}
 
 int main() {
+    CheckReportedOutfitPalettes();
     using namespace Gallery::RandomTryOn;
     for (const auto* style : {"Gothic", "Casual", "Tactical"}) {
         const auto shorts = ParseOutfitName(std::string(style) + " Volkihar Shorts");
@@ -94,6 +148,58 @@ int main() {
     assert(WithoutMetalFinish(mistOtherPants.family) != mistTop.family);
     assert(FillMatch(mist, ParseFillName(mistPants), mist.color) == 0);
     assert(FillMatch(mist, ParseFillName(mistOtherPants), mist.color) < 0);
+    assert(FillMatch(mist, ParseFillName(mistOtherPants), mist.color,true)==
+           FillMatch(mist, ParseFillName(mistPants), mist.color,true));
+    assert(FillMatch(mist, ParseFillName(mistSkirt), mist.color,true)>=0);
+    const auto unrelatedBlue=ParseOutfitName("Other Collection Pants Blue");
+    assert(FillMatch(mist,ParseFillName(unrelatedBlue),mist.color,true)<0);
+    const auto numberedSeries=ParseOutfitName("Collection Series2 Body Red");
+    const auto otherSeries=ParseOutfitName("Collection Series20 Boots Blue");
+    assert(FillMatch(ParseFillName(numberedSeries),ParseFillName(otherSeries),"red",true)<0);
+    const auto relatedTail=ParseOutfitName("Dark Mist Tail Blue");
+    assert(FillMatch(mist,ParseFillName(relatedTail),mist.color,true)>=0);
+    // Authored outfit replacements preserve model/part identity and exact slots.
+    assert(ColorVariantStem("Dark Mist Boots Red 01")==ColorVariantStem("Dark Mist Boots [Blue] 01"));
+    assert(ColorVariantStem("Dark Mist Boots Red 01")!=ColorVariantStem("Dark Mist Heels Blue 01"));
+    assert(ColorVariantStem("Dark Mist Boots Red 01")==ColorVariantStem("Dark Mist Boots Blue 02"));
+    assert(ColorVariantStem("Dark Mist Boots Red")!=ColorVariantStem("Dark Mist Boots Blue Damaged"));
+    assert(ColorVariantStem("Dark Mist Boots Red with Silver")==ColorVariantStem("Dark Mist Boots Blue with Gold"));
+    assert(ColorVariantStem("Dark Mist Boots Red Normal")!=ColorVariantStem("Dark Mist Boots Blue Loose"));
+    assert(ColorVariantStem("Dark Mist Pants Red & Pale Plum with Silver")==
+           ColorVariantStem("Dark Mist Pants [Blue] with Silver"));
+    assert(ColorVariantStem("Red Armor").empty());
+    assert(ColorVariantStem("Dark Mist Boots Crimson")!=ColorVariantStem("Dark Mist Boots Blue"));
+    struct MockItem {std::string name;};
+    struct MockPart {MockItem item;std::uint32_t slots;bool torso{};};
+    const MockPart colorBody{{"Dark Mist Top Red"},4,true};
+    const MockPart redBoots{{"Dark Mist Boots Red 01"},128};
+    const MockPart blueBoots{{"Dark Mist Boots Blue 01"},128};
+    const MockPart wrongSlots{{"Dark Mist Boots Blue 01"},256};
+    const MockPart otherBoots{{"Other Collection Boots Blue 01"},128};
+    const MockPart tornBoots{{"Dark Mist Boots Blue 01 Damaged"},128};
+    const MockPart otherNumber{{"Dark Mist Boots Blue 02"},128};
+    const MockPart redGloves{{"Dark Mist Gloves Red"},8};
+    const MockPart blueGloves{{"Dark Mist Gloves Blue"},8};
+    const std::vector<const MockPart*> authored{&colorBody,&redBoots,&redGloves};
+    const std::vector<const MockPart*> colorPool{&colorBody,&redBoots,&blueBoots,&wrongSlots,
+        &otherBoots,&tornBoots,&otherNumber,&redGloves,&blueGloves,&blueBoots};
+    std::mt19937 offRng(42),untouchedRng(42);
+    auto offParts=authored;
+    MixColorVariantParts(offParts,colorPool,offRng,false);
+    assert(offParts==authored && offRng()==untouchedRng());
+    bool sawMixed=false,sawBlueBoots=false,sawRedBoots=false;
+    for(unsigned seed=0;seed<128;++seed) {
+        std::mt19937 rng(seed);auto mixed=authored;
+        MixColorVariantParts(mixed,colorPool,rng,true);
+        assert(mixed[0]==&colorBody);
+        assert(mixed[1]==&redBoots || mixed[1]==&blueBoots || mixed[1]==&otherNumber);
+        assert(mixed[2]==&redGloves || mixed[2]==&blueGloves);
+        assert(mixed[1]->slots==128 && mixed[2]->slots==8);
+        sawBlueBoots|=mixed[1]==&blueBoots;sawRedBoots|=mixed[1]==&redBoots;
+        sawMixed|=(mixed[1]==&redBoots)!=(mixed[2]==&redGloves);
+    }
+    assert(sawMixed && sawBlueBoots && sawRedBoots);
+    assert(authored[1]==&redBoots && authored[2]==&redGloves);
     assert(FillMatch(mist, ParseFillName(mistSkirt), mist.color) < 0);
     const auto stripeName = ParseOutfitName("H2135's P.Series2 Top Black Stripe");
     const auto blackPants = ParseOutfitName("H2135's P.Series2 Pants [Black]");

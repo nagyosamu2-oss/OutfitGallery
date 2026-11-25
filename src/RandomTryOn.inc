@@ -7,9 +7,15 @@ std::string requestedPluginFilter;
 std::string randomTryOnOrigin;
 unsigned randomTryOnOriginSession{};
 bool requestedFillSlots{};
+bool requestedWeapons{};
+bool requestedWeaponPluginsOnly{};
+bool requestedMixColors{}; // renderer publishes each request under randomTryOnMutex
 bool requestedExactPlugin{};
 std::atomic<bool> randomPluginListRequested{};
 unsigned randomPluginListSerial{};
+std::atomic<bool> randomWeaponPluginsRequested{};
+unsigned randomWeaponPluginsSerial{};
+std::shared_ptr<const std::set<std::string>> randomWeaponPlugins;
 struct TryOnPluginChoice { std::string name, search; bool tryOnBody{}; std::size_t count{}; };
 std::shared_ptr<const std::vector<TryOnPluginChoice>> randomPluginList;
 
@@ -54,7 +60,7 @@ std::uint32_t TryOnSlots(Armor* armor, RE::TESRace* race, bool female) {
 }
 
 void FillTryOnSlots(Preset& preset, const TryOnPlugin& plugin, const TryOnCandidate& selected,
-                    const TryOnPart& body, std::mt19937& rng, bool commonNames = false) {
+                    const TryOnPart& body, std::mt19937& rng, bool commonNames = false, bool mixColors = false) {
     using namespace RandomTryOn;
     const auto torso = ParseFillName(body.outfitName);
     auto color = torso.color;
@@ -98,13 +104,13 @@ void FillTryOnSlots(Preset& preset, const TryOnPlugin& plugin, const TryOnCandid
     }
     if (color.empty() && !colors.empty())
         color = colors[std::uniform_int_distribution<std::size_t>(0, colors.size() - 1)(rng)];
-    std::erase_if(candidates, [&](const auto& candidate) { return FillMatch(torso, candidate.name, color) < 0; });
+    std::erase_if(candidates, [&](const auto& candidate) { return FillMatch(torso, candidate.name, color, mixColors) < 0; });
     std::shuffle(candidates.begin(), candidates.end(), rng);
     const auto priority = [&](const auto& candidate) {
         const auto role = candidate.role;
         const auto order = role == "lower" ? 0 : role == "underwear" ? 2 : 1;
         return std::tuple{order, NumberMatch(body.outfitName.number, candidate.part->outfitName.number),
-            FillMatch(torso, candidate.name, color),
+            FillMatch(torso, candidate.name, color, mixColors),
             commonNames ? VariantMatch::Exact : candidate.variant};
     };
     std::stable_sort(candidates.begin(), candidates.end(),
@@ -127,7 +133,7 @@ struct TryOnCatalog {
     std::map<RE::FormID, TryOnPart> parts;
 };
 
-TryOnCatalog ScanTryOnParts(RE::Actor* actor, std::string_view filter, bool exactPlugin) {
+TryOnCatalog ScanTryOnParts(RE::Actor* actor, std::string_view filter, bool exactPlugin, const std::set<std::string>* weaponPlugins=nullptr) {
     auto* data = RE::TESDataHandler::GetSingleton();
     auto* race = actor->GetRace();
     const auto* base = actor->GetActorBase();
@@ -150,7 +156,7 @@ TryOnCatalog ScanTryOnParts(RE::Actor* actor, std::string_view filter, bool exac
         const auto winningName = winner ? winner->GetFilename() : filename;
         const auto lower = RandomTryOn::LowerAscii(filename);
         const bool matches = !RandomTryOn::MatchEquipmentPlugin(filename, winningName, query, exactPlugin).empty();
-        if (!matches || std::find(baseFiles.begin(), baseFiles.end(), lower) != baseFiles.end()) continue;
+        if (!matches || !RandomTryOn::WeaponPluginAllowed(filename,winningName,weaponPlugins) || std::find(baseFiles.begin(), baseFiles.end(), lower) != baseFiles.end()) continue;
         const auto slots = TryOnSlots(armor, race, base->IsFemale());
         if (!slots || data->LookupForm(LocalFormID(id), filename) != armor) continue;
         const auto [part, added] = catalog.parts.try_emplace(id, TryOnPart{
@@ -204,10 +210,13 @@ TryOnCatalog ScanTryOnParts(RE::Actor* actor, std::string_view filter, bool exac
 }
 
 std::pair<std::string, Preset> DrawRandomOutfit(RE::Actor* actor, std::string_view filter, bool fillSlots,
-                                               bool exactPlugin, RE::FormID displayedBody = 0) {
+                                               bool exactPlugin, RE::FormID displayedBody = 0, bool mixColors = false, const std::set<std::string>* weaponPlugins=nullptr) {
     auto* data = RE::TESDataHandler::GetSingleton();
     if (!data) return {};
-    auto [plugins, parts] = ScanTryOnParts(actor, filter, exactPlugin);
+    auto [plugins, parts] = ScanTryOnParts(actor, filter, exactPlugin,weaponPlugins);
+    if(mixColors) for(auto& [id,part]:parts)
+        part.outfitName=RandomTryOn::MixedOutfitName(part.outfitName);
+    // Local catalog only: actual record names, identities and OFF parsing stay intact.
     for (auto* outfit : data->GetFormArray<RE::BGSOutfit>()) {
         if (!outfit || outfit->IsDeleted() || outfit->IsIgnored()) continue;
         const auto* file = FormOwner(data, outfit->GetFormID());
@@ -265,14 +274,21 @@ std::pair<std::string, Preset> DrawRandomOutfit(RE::Actor* actor, std::string_vi
     const auto& pool = pools[std::uniform_int_distribution<std::size_t>(0, pools.size() - 1)(rng)];
     const auto& candidates = *pool.candidates;
     const auto& selected = candidates[std::uniform_int_distribution<std::size_t>(0, candidates.size() - 1)(rng)];
+    auto chosen = selected; // keep authored sets immutable
+    if(mixColors && chosen.parts.size()>1) {
+        std::vector<const TryOnPart*> candidates;
+        for(const auto& [family,members]:pool.plugin->families)
+            candidates.insert(candidates.end(),members.begin(),members.end());
+        RandomTryOn::MixColorVariantParts(chosen.parts,candidates,rng,true);
+    }
     Preset preset;
-    for (const auto* part : selected.parts) preset.items.push_back(part->item);
-    const auto torso = std::find_if(selected.parts.begin(), selected.parts.end(),
+    for (const auto* part : chosen.parts) preset.items.push_back(part->item);
+    const auto torso = std::find_if(chosen.parts.begin(), chosen.parts.end(),
         [](const auto* part) { return part->torso; });
     if (fillSlots) {
-        FillTryOnSlots(preset, *pool.plugin, selected, **torso, rng);
+        FillTryOnSlots(preset, *pool.plugin, chosen, **torso, rng, false, mixColors);
     } else {
-        FillTryOnSlots(preset, *pool.plugin, selected, **torso, rng, true);
+        FillTryOnSlots(preset, *pool.plugin, chosen, **torso, rng, true, mixColors);
     }
     preset.name = preset.items.front().name;
     lastDraw = selected.id;
@@ -291,6 +307,22 @@ std::uint64_t TryOnPluginCreationTime(std::string_view filename) {
     return found ? (static_cast<std::uint64_t>(created.dwHighDateTime) << 32) | created.dwLowDateTime : 0;
 }
 
+void RefreshRandomWeaponPlugins() {
+    const auto session=studioOpenSerial.load();const auto started=GetTickCount64();
+    auto names=std::make_shared<std::set<std::string>>();
+    try {
+        auto* data=RE::TESDataHandler::GetSingleton();if(!data)throw std::runtime_error("Game data unavailable.");
+        for(auto* weapon:data->GetFormArray<RE::TESObjectWEAP>()) {
+            if(!weapon || weapon->IsDeleted() || weapon->IsIgnored() || !weapon->GetPlayable() || weapon->IsBound() || !weapon->GetName() || !*weapon->GetName())continue;
+            const auto id=weapon->GetFormID();const auto* owner=FormOwner(data,id);
+            if(!owner || data->LookupForm(LocalFormID(id),owner->GetFilename())!=weapon)continue;
+            names->insert(RandomTryOn::LowerAscii(owner->GetFilename()));
+            if(const auto* winner=weapon->GetFile())names->insert(RandomTryOn::LowerAscii(winner->GetFilename()));
+        }
+        SKSE::log::info("Weapon plugin filter session={} plugins={} scanMs={}",session,names->size(),GetTickCount64()-started);
+    } catch(const std::exception& e) {SKSE::log::warn("Weapon plugin filter failed: {}",e.what());return;}
+    std::scoped_lock lock(randomTryOnMutex);randomWeaponPlugins=std::move(names);randomWeaponPluginsSerial=session;
+}
 void RefreshRandomTryOnPlugins(RE::Actor* actor) {
     const auto started = GetTickCount64();
     auto list = std::make_shared<std::vector<TryOnPluginChoice>>();
@@ -351,14 +383,22 @@ void RefreshRandomTryOnPlugins(RE::Actor* actor) {
 }
 
 void RunRandomTryOn(RE::Actor* actor, bool reroll = false) {
+    bool applying=false;
     try {
         std::string filter;
         RE::FormID displayedBody{};
-        bool fillSlots, exactPlugin;
+        bool fillSlots, exactPlugin, mixColors, withWeapons;
+        std::shared_ptr<const std::set<std::string>> weaponPlugins;
         {
             std::scoped_lock lock(randomTryOnMutex);
             filter = requestedPluginFilter;
             fillSlots = requestedFillSlots;
+            mixColors = requestedMixColors;
+            withWeapons=requestedWeapons;
+            if(!reroll && requestedWeaponPluginsOnly) {
+                if(randomWeaponPluginsSerial!=studioOpenSerial.load() || !randomWeaponPlugins)throw std::runtime_error("Weapon plugin filter is still loading.");
+                weaponPlugins=randomWeaponPlugins;
+            }
             exactPlugin = requestedExactPlugin;
         }
         if (reroll) {
@@ -377,14 +417,30 @@ void RunRandomTryOn(RE::Actor* actor, bool reroll = false) {
             SKSE::log::info("Random try-on reroll displayedBody={:08X} appearanceControlled={} originalPlugin={}",
                 displayedBody, appearanceBody.has_value(), filter);
         }
-        auto [plugin, preset] = DrawRandomOutfit(actor, filter, fillSlots, exactPlugin, displayedBody);
+        auto [plugin, preset] = DrawRandomOutfit(actor, filter, fillSlots, exactPlugin, displayedBody, mixColors,weaponPlugins.get());
+        SKSE::log::info("Random try-on candidate filter weaponsOnly={} plugin={}",static_cast<bool>(weaponPlugins),plugin);
         if (preset.items.empty()) {
             SetStatus(EquipmentText("試着できる装備が見つかりませんでした。", "No outfits matched for try-on."));
             return;
         }
+        std::optional<Preset> weapons;
+        std::string owner;
+        if(withWeapons) {
+            for(const auto& item:preset.items)if(auto* f=ResolveItem(item);f && f->As<RE::TESObjectARMO>() && (f->As<RE::TESObjectARMO>()->GetSlotMask().underlying()&4u)){owner=item.plugin;break;}
+            weapons=DrawTryOnWeapons(actor,owner,plugin);
+            if(weapons)PrepareWeaponPreview(actor); // capture once, before any clothing rebuild
+        }
+        SKSE::log::info("OG-WEAPON trial begin reroll={} enabled={} originalPlugin={} winningPlugin={} selected={}",reroll,withWeapons,owner,plugin,weapons.has_value());
+        applying=true;
         ApplyTransmog(preset, actor, true);
         const auto applied = GetTransmogTryOnPreset(actor);
         if (!applied) throw std::runtime_error("The try-on appearance could not be retained.");
+        // Complete the clothing rebuild before changing weapon attachments.
+        std::string weaponSummary;
+        if(withWeapons) {
+            if(weapons) {BeginWeaponPreview(actor,*weapons);weaponSummary=EquipmentText(" / 武器: "," / Weapon: ")+weapons->name;}
+            else {RestoreWeaponPreview(actor);weaponSummary=EquipmentText(" / この衣装MODの利用可能な武器なし"," / No eligible weapons for this outfit mod");SKSE::log::info("OG-WEAPON no eligible weapons in selected clothing plugin; clothing-only try-on");}
+        }else RestoreWeaponPreview(actor);
         { std::scoped_lock lock(randomTryOnMutex);
           randomTryOnOrigin = preset.items.front().plugin; randomTryOnOriginSession = studioOpenSerial.load(); }
         std::string names;
@@ -392,10 +448,13 @@ void RunRandomTryOn(RE::Actor* actor, bool reroll = false) {
             if (!names.empty()) names += " / ";
             names += item.name;
         }
-        SetStatus((EquipmentText("試着中  ", "Trying on  ")) + plugin);
-        SKSE::log::info("Random try-on plugin={} mode={} requested={} accepted={} items={}",
-            plugin, fillSlots ? "fill" : "common-name", preset.items.size(), applied->items.size(), names);
+        SetStatus((EquipmentText("試着中  ", "Trying on  ")) + plugin + weaponSummary);
+        SKSE::log::info("Random try-on plugin={} mode={} mixColors={} requested={} accepted={} items={}",
+            plugin, fillSlots ? "fill" : "common-name", mixColors, preset.items.size(), applied->items.size(), names);
     } catch (const std::exception& e) {
+        if(applying) {
+            try {EndTransmogTryOn(actor);}catch(const std::exception& cleanup) {SKSE::log::warn("OG-WEAPON trial cleanup failed: {}",cleanup.what());}
+        }
         SKSE::log::warn("Random try-on failed: {}", e.what());
         SetStatus(language == 1 ? "試着できませんでした。詳細は OutfitGallery.log を確認してください。" : e.what());
     }
@@ -410,15 +469,26 @@ void RenderRandomTryOn() {
         return;
     static char filter[128]{};
     static std::string selectedPlugin;
+    static bool weaponPluginsOnly{};
+    static unsigned weaponFilterSession{};
+    if(weaponFilterSession!=studioOpenSerial.load()) {weaponFilterSession=studioOpenSerial.load();weaponPluginsOnly=false;}
+    const auto requestWeaponPlugins=[] {std::scoped_lock lock(randomTryOnMutex);if(randomWeaponPluginsSerial!=studioOpenSerial.load())randomWeaponPluginsRequested=true;};
     UI::SetNextItemWidth(UI::GetContentRegionAvail().x * 0.55f);
     if (UI::InputText(EquipmentText("プラグイン名###tryOnFilter", "Plugin name###tryOnFilter"),
                       filter, sizeof(filter)))
         selectedPlugin.clear();
     UI::SetNextItemWidth(UI::GetContentRegionAvail().x * 0.55f);
     if (UI::BeginCombo(EquipmentText("装備プラグイン（新しい順）###tryOnPluginList", "Equipment plugins (newest first)###tryOnPluginList"),
-                       selectedPlugin.empty() ? (EquipmentText("入力欄で絞り込み", "Use text filter")) : selectedPlugin.c_str())) {
-        if (UI::Selectable(EquipmentText("入力欄で絞り込み", "Use text filter"), selectedPlugin.empty()))
-            selectedPlugin.clear();
+                       selectedPlugin.empty() ? (weaponPluginsOnly?EquipmentText("武器のある装備", "Equipment with weapons"):EquipmentText("入力欄で絞り込み", "Use text filter")) : selectedPlugin.c_str())) {
+        if (UI::Selectable(EquipmentText("入力欄で絞り込み", "Use text filter"), selectedPlugin.empty() && !weaponPluginsOnly)) {
+            selectedPlugin.clear();weaponPluginsOnly=false;requestWeaponPlugins();
+        }
+        if (UI::Selectable(EquipmentText("武器のある装備", "Equipment with weapons"),weaponPluginsOnly)) {
+            selectedPlugin.clear();weaponPluginsOnly=true;requestWeaponPlugins();
+        }
+        std::shared_ptr<const std::set<std::string>> weaponNames;
+        {std::scoped_lock lock(randomTryOnMutex);if(randomWeaponPluginsSerial==studioOpenSerial.load())weaponNames=randomWeaponPlugins;}
+        if(weaponPluginsOnly && !weaponNames) {requestWeaponPlugins();UI::TextUnformatted(EquipmentText("取得中…", "Loading…"));}
         std::shared_ptr<const std::vector<TryOnPluginChoice>> list;
         {
             std::scoped_lock lock(randomTryOnMutex);
@@ -431,7 +501,7 @@ void RenderRandomTryOn() {
             const auto query = RandomTryOn::LowerAscii(filter);
             bool matched = false;
             for (const auto& entry : *list) {
-                if (entry.search.find(query) == std::string::npos) continue;
+                if (entry.search.find(query) == std::string::npos || (weaponPluginsOnly && (!weaponNames || !RandomTryOn::HasWeaponPlugin(entry.search,*weaponNames)))) continue;
                 matched = true;
                 const auto label = entry.name + (entry.tryOnBody ? "" :
                     EquipmentText(" ［取得のみ］", " [Acquire only]"));
@@ -442,25 +512,33 @@ void RenderRandomTryOn() {
                         EquipmentText("取得できます。抽選用の対応ボディ装備はありません。", "Acquisition available; no compatible body armor for random try-on."), entry.count);
                 }
             }
-            if (!matched) UI::TextUnformatted(EquipmentText("一致するプラグインがありません", "No matching plugins"));
+            if (!matched && (!weaponPluginsOnly || weaponNames)) UI::TextUnformatted(EquipmentText("一致するプラグインがありません", "No matching plugins"));
         }
         UI::EndCombo();
     }
-    static bool fillSlots{};
+    static bool fillSlots{}, mixColors{},withWeapons{}; // session preference; both start OFF
     UI::BeginDisabled(saveBusy || verificationTicks || tryOnCustomPending || tryOnInventoryPending || !TransmogAvailable());
+    bool weaponFilterReady;
+    {std::scoped_lock lock(randomTryOnMutex);weaponFilterReady=!weaponPluginsOnly || (randomWeaponPluginsSerial==studioOpenSerial.load() && randomWeaponPlugins);}
+    UI::BeginDisabled(!weaponFilterReady);
     if (UI::Button(EquipmentText("抽選して試着", "Draw and try on"))) {
         {
             std::scoped_lock lock(randomTryOnMutex);
             requestedExactPlugin = !selectedPlugin.empty();
             requestedPluginFilter = requestedExactPlugin ? selectedPlugin : filter;
             requestedFillSlots = fillSlots;
+            requestedMixColors = mixColors;
+            requestedWeapons=withWeapons;
+            requestedWeaponPluginsOnly=weaponPluginsOnly;
         }
         command = kRandomTryOn;
         tryOnCustomVisible=false;
     }
+    UI::EndDisabled();
+    if(UI::IsItemHovered())UI::SetTooltip("%s",EquipmentText("武器のある装備を選択中は、現在の絞り込み内の対応衣装から抽選します。武器の装備は「武器も選ぶ」で指定します。", "In Equipment with weapons mode, draw only from compatible outfits within the current filter. Include weapons controls weapon preview."));
     UI::SameLine();
     if (UI::Button(EquipmentText("再抽選", "Reroll"))) {
-        { std::scoped_lock lock(randomTryOnMutex); requestedFillSlots=fillSlots; }
+        { std::scoped_lock lock(randomTryOnMutex); requestedFillSlots=fillSlots; requestedMixColors=mixColors; requestedWeapons=withWeapons; }
         tryOnCustomVisible=false;
         command=kRerollTryOn;
     }
@@ -468,7 +546,21 @@ void RenderRandomTryOn() {
     UI::EndDisabled();
     UI::SameLine();
     UI::Checkbox(EquipmentText("空きスロットを埋める", "Fill empty slots"), &fillSlots);
-    UI::SameLine();
+    const auto sameLineIfFits=[](const char* label,bool checkbox) {
+        const auto& style=UI::GetStyle();
+        const float need=UI::CalcTextSize(label).x+(checkbox?UI::GetFrameHeight()+style->ItemInnerSpacing.x:style->FramePadding.x*2.f);
+        const auto maxX=UI::GetCursorScreenPos().x+UI::GetContentRegionAvail().x;
+        if(UI::GetItemRectMax().x+style->ItemSpacing.x+need<=maxX)UI::SameLine();
+    };
+    sameLineIfFits(EquipmentText("色違いを混ぜる", "Mix colors"),true);
+    UI::Checkbox(EquipmentText("色違いを混ぜる", "Mix colors"), &mixColors);
+    if(UI::IsItemHovered())UI::SetTooltip("%s",EquipmentText(
+        "同じ衣装シリーズで色名や末尾番号を揃えず、部位ごとに抽選します。次の抽選・再抽選から反映します。必ず違う組合せになるとは限りません。",
+        "Choose parts without matching recognized palette names or trailing variant numbers within the same outfit series. Applies to the next draw or reroll. A different combination is not guaranteed."));
+    sameLineIfFits(EquipmentText("武器も選ぶ", "Include weapons"),true);
+    UI::Checkbox(EquipmentText("武器も選ぶ", "Include weapons"),&withWeapons);
+    if(UI::IsItemHovered())UI::SetTooltip("%s",EquipmentText("同じ衣装MODの武器を一時試着します。不足する標準武器は生成し、追跡できる未加工品だけ終了後に回収します。元の武器・魔法は復元します。","Try weapons from the clothing plugin. Missing standard weapons are generated; only verified unmodified generated items are reclaimed. Original hands are restored."));
+    sameLineIfFits(EquipmentText("セットを着用", "Wear set"),false);
     UI::BeginDisabled(saveBusy || verificationTicks || tryOnCustomPending || tryOnInventoryPending ||
         command.load() || photoRetakeActive || studioFollower || !TransmogTryOnActive(studioActorID.load()));
     if(UI::Button(EquipmentText("セットを着用", "Wear set"))) {
@@ -506,3 +598,4 @@ void RenderRandomTryOn() {
     UI::EndDisabled();
     RenderTryOnDialogs();
 }
+

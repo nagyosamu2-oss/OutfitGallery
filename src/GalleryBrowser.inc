@@ -1,5 +1,6 @@
 // Included inside Gallery; UI-owned state is only changed on the render thread.
 Library library;
+bool GalleryWeaponView(){return IsWeaponCollection(library,galleryCategory);}
 bool libraryWritable=true;
 unsigned libraryRevision{};
 MissingPresetCounts missingCounts;
@@ -17,7 +18,7 @@ const std::filesystem::path libraryFile="Data/SKSE/Plugins/OutfitGallery/Library
 
 bool CommitLibrary(Library next) {
     if(!libraryWritable) { SetStatus("Library could not be read. Restore Library.json before editing."); return false; }
-    try { WriteLibrary(next,libraryFile); library=std::move(next); ++libraryRevision; return true; }
+    try { weaponLinkLibraryCache.Write(next,libraryFile,WriteLibrary); library=std::move(next); ++libraryRevision; return true; }
     catch(const std::exception& e) { SetStatus(e.what()); return false; }
 }
 
@@ -32,13 +33,68 @@ void DrawFavoriteMark(UI::ImVec2 photoMin,UI::ImVec2 photoMax,float w,bool backg
             for(int k=0;k<10;++k) UI::ImDrawListManager::AddLine(draw,points[k],points[(k+1)%10],0xFF55DFFF,2.f);
 }
 
+bool HasLinkedWeaponMark(const Preset& p,const Library& labels) {
+    if(p.weapons || p.slotMask || p.accessories || p.bathingNude)return false;
+    const auto it=labels.labels.find(p.photo);
+    const auto& photo=it!=labels.labels.end() && it->second.weaponPhoto?*it->second.weaponPhoto:p.weaponPhoto;
+    return !photo.empty();
+}
+std::string OutfitPhotoTooltip(const Preset& p,const Library& labels) {
+    std::string result=p.name;
+    if(p.weapons) {
+        result+="\n";result+=Tr("Registered items");
+        for(const auto& item:p.items) {
+            result+="\n";
+            if(item.hand=="right") {result+=Tr("Right hand");result+=": ";}
+            else if(item.hand=="left") {result+=Tr("Left hand");result+=": ";}
+            result+=item.name;
+        }
+        return result;
+    }
+    if(!HasLinkedWeaponMark(p,labels))return result;
+    const auto it=labels.labels.find(p.photo);
+    const auto& photo=it!=labels.labels.end() && it->second.weaponPhoto?*it->second.weaponPhoto:p.weaponPhoto;
+    const auto label=labels.labels.find(photo);
+    std::string names;
+    if(label==labels.labels.end() || !label->second.deleted) {
+        std::scoped_lock lock(presetsMutex);
+        const auto weapon=std::find_if(presets.begin(),presets.end(),[&](const auto& item){return item.photo==photo && item.weapons;});
+        if(weapon!=presets.end())for(const auto& item:weapon->items) {
+            if(!names.empty())names+="\n";
+            names+=item.name;
+        }
+    }
+    result+="\n";
+    result+=names.empty()?Tr("Linked weapon set unavailable"):names;
+    return result;
+}
+void DrawLinkedWeaponMark(const Preset& p,UI::ImVec2 a,UI::ImVec2 b,float,const Library& labels) {
+    if(!HasLinkedWeaponMark(p,labels))return;
+    // Match the +1 variation badge's box, inset and background opacity.
+    const float bw=UI::CalcTextSize("+1").x+UiPx(12.f),bh=UI::GetTextLineHeightWithSpacing()+UiPx(4.f);
+    const float left=a.x+UiPx(5.f),top=b.y-bh-UiPx(5.f);
+    auto* draw=UI::GetWindowDrawList();
+    UI::ImDrawListManager::AddRectFilled(draw,{left,top},{left+bw,top+bh},0xEE202020,0,0);
+    const float side=std::max(UiPx(8.f),std::min(bw,bh)-UiPx(8.f));
+    const float x=left+(bw-side)*.5f,y=top+(bh-side)*.5f;
+    const float line=std::max(1.2f,side*.08f);
+    const unsigned color=0xFFFFFFFF;
+    // Small diagonal sword, drawn without font glyph or texture dependencies.
+    UI::ImDrawListManager::AddLine(draw,{x+side*.12f,y+side*.88f},{x+side*.38f,y+side*.62f},color,line*1.3f);
+    UI::ImDrawListManager::AddLine(draw,{x+side*.22f,y+side*.47f},{x+side*.53f,y+side*.78f},color,line);
+    UI::ImDrawListManager::AddLine(draw,{x+side*.34f,y+side*.57f},{x+side*.79f,y+side*.12f},color,line*1.6f);
+    UI::ImDrawListManager::AddLine(draw,{x+side*.79f,y+side*.12f},{x+side*.87f,y+side*.04f},color,line*.7f);
+}
+#include "WeaponUI.inc"
 #include "GalleryOrganizeUI.inc"
+#include "WeaponAssignmentUI.inc"
 
 void RenderBrowser(bool& addMissing) {
     static char search[160]{}, editName[241]{}, tabName[241]{};
-    static std::string category, selected, contextPhoto, editCategory;
+    auto& category=galleryCategory;
+    static std::string selected, contextPhoto, editCategory;
     static bool newCategory{};
-    static bool accessoryCategory{};
+    static bool accessoryCategory{},weaponCategory{};
     static std::vector<std::string> deletePhotos;
     bool openDelete=false, openScope=false;
     std::string moveMissingToTrash;
@@ -57,6 +113,7 @@ void RenderBrowser(bool& addMissing) {
     static bool cancelVerticalUntilRelease{};
     const auto variationNow=GetTickCount64();
     static bool tabsFocused{}, columnsFocused{};
+    static PadInputPolicy::ShortPress columnsTap;
     static unsigned lastOpen{};
     static bool resetOptionsOnOpen=true;
     if(lastOpen!=studioOpenSerial.load()) {
@@ -64,7 +121,7 @@ void RenderBrowser(bool& addMissing) {
         variation={}; cancelVerticalUntilRelease=false;
         EndOrganizer();
         SetMissingCheckMode(false);
-        lastOpen=studioOpenSerial.load(); tabsFocused=false; columnsFocused=false; layoutButtonFocused=false; missingCheckFocused=false; selected.clear(); oldFilter.clear(); search[0]=0;
+        lastOpen=studioOpenSerial.load(); columnsTap.Reset();tabsFocused=false; columnsFocused=false; layoutButtonFocused=false; missingCheckFocused=false; selected.clear(); oldFilter.clear(); search[0]=0;
         category=ResolveStartupTab(startupTab,library);
         UI::ClearActiveID();
     }
@@ -72,7 +129,7 @@ void RenderBrowser(bool& addMissing) {
     std::optional<Preset> reveal;
     {std::scoped_lock lock(presetsMutex); reveal=std::move(revealAfterSave); revealAfterSave.reset();}
     if(reveal) {
-        category=reveal->accessories?"#accessories":reveal->slotMask?"#head":"";
+        category=reveal->weapons?"#weapons":reveal->accessories?"#accessories":reveal->slotMask?"#head":"";
         selected=reveal->photo; search[0]=0; oldFilter.clear(); tabsFocused=false; columnsFocused=false; layoutButtonFocused=false; missingCheckFocused=false;
         UI::ClearActiveID();
     }
@@ -171,6 +228,33 @@ void RenderBrowser(bool& addMissing) {
             UI::EndCombo();
         }
         if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("Click is the default: click a group to expand it, then click a variation to equip it. Hover restores automatic expansion. Applies to the normal gallery."));
+        bool bathPause=pauseForBathing.load();
+        if(UI::Checkbox(Label("Pause transmog and automatic outfits while bathing"),&bathPause)) {pauseForBathing=bathPause;SaveSettingsIfDue(true);}
+        if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("Enabled by default. Supports the verified Bathing in Skyrim - Renewed bathing effects. Temporarily shows actual equipment and pauses automatic/fixed outfit maintenance. Keeps the latest transmog selection, including manual changes or removal. Resumes after bathing and a short settling delay. Bathing scripts and equipment are not modified. Unsupported bathing mods are not detected."));
+        if(bathPause) {
+            float delay=NormalizeBathingRecoverySeconds(bathingRecoverySeconds.load());
+            if(UI::SliderFloat(Label("Resume delay after bathing (seconds)"),&delay,0.f,5.f,"%.1f s")) {
+                bathingRecoverySeconds=NormalizeBathingRecoverySeconds(delay);settingsChangedAt=GetTickCount64();
+            }
+            if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("Default: 1.5 seconds. Wait before restoring transmog and automatic outfits after bathing. Shorter delays may overlap the bathing mod's dressing process and cause brief outfit flashes. Adjust for your setup; shorter delays may not work reliably in every setup. Zero resumes on the next check. Does not change the start of bathing."));
+            if(UI::Button(Label("Reset bathing delay to 1.5 seconds"))) {bathingRecoverySeconds=1.5f;SaveSettingsIfDue(true);}
+        }
+        bool keepLook=keepTransmogOnEquip.load();
+        if(UI::Checkbox(Label("Keep transmog when changing equipment"),&keepLook)) {keepTransmogOnEquip=keepLook;SaveSettingsIfDue(true);}
+        if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("OFF by default. Keep the current transmog during manual and automatic equipment changes, for player and followers. Actual equipment and its stats still change. Full-body transmog may hide the new outfit. Use Restore actual appearance to remove it. Turning this option OFF does not immediately remove the current look."));
+        bool clearWeapons=clearUnlinkedWeapons.load();
+        if(UI::Checkbox(Label("Restore original weapons for outfits without linked weapons"),&clearWeapons)) {clearUnlinkedWeapons=clearWeapons;SaveSettingsIfDue(true);}
+        if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("On by default. Remember original hands before manually equipping an outfit with linked weapons. An unlinked outfit restores those owned items. Manual weapon changes take priority; unavailable originals are never generated. Automatic outfits, transmog, try-on, followers and partial changes do not start or finish this return session."));
+        bool removeShield=removeUnspecifiedShield.load();
+        if(UI::Checkbox(Label("Unequip shields outside the set"),&removeShield)) {removeUnspecifiedShield=removeShield;SaveSettingsIfDue(true);}
+        const float shieldHelpEnd=UI::GetWindowPos().x+UI::GetWindowSize().x-UI::GetStyle()->WindowPadding.x-UI::GetStyle()->ScrollbarSize;
+        if(UI::GetItemRectMax().x+UI::GetStyle()->ItemSpacing.x+UI::GetFrameHeight()<=shieldHelpEnd)UI::SameLine();
+        if(UI::Button("?##unspecifiedShieldHelp"))UI::OpenPopup("Unspecified shield help");
+        UI::SetNextWindowSize({UI::GetIO()->DisplaySize.x*.30f,0},UI::ImGuiCond_Appearing);
+        if(UI::BeginPopup("Unspecified shield help")) {
+            UI::TextWrapped("%s",Tr("On by default. Manual full-outfit changes unequip shields not specified by the outfit or its linked weapons. Owned shields stay in inventory. Unused generated shields follow normal cleanup. Automatic outfits, head/accessory changes and transmog are unaffected. Weapon photos still apply their registered hand configuration."));
+            UI::EndPopup();
+        }
         bool fullToggle=fullOutfitToggle.load();
         if(UI::Checkbox(Label("Allow full outfit removal on repeat click"),&fullToggle)) {
             fullOutfitToggle=fullToggle;SaveSettingsIfDue(true);
@@ -191,7 +275,7 @@ void RenderBrowser(bool& addMissing) {
         if(UI::Checkbox(Label("Prefer registered enchanted items"),&prefer)) {preferEnchanted=prefer; SaveSettingsIfDue(true);}
         if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("Uses registered owned enchantments first. Newly saved supported recipes can be reproduced when missing-item generation is enabled. Legacy sets keep the original preference behavior. Update the outfit to save a recipe."));
         UI::Separator();
-        if(UI::SliderInt(Label("Normal-view columns"),&gridColumns,2,6)) settingsChangedAt=GetTickCount64();
+        if(UI::SliderInt(Label("Normal-view columns"),&GalleryColumns(),2,6)) settingsChangedAt=GetTickCount64();
         const auto openingTabs=CollectionTabs(library);
         const auto resolvedOpening=ResolveStartupTab(startupTab,library);
         const auto opening=std::find_if(openingTabs.begin(),openingTabs.end(),[&](const auto& c){return c.id==resolvedOpening;});
@@ -205,7 +289,7 @@ void RenderBrowser(bool& addMissing) {
             UI::EndCombo();
         }
         if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("Choose the tab shown when opening the gallery. Registration still opens the matching tab."));
-        if(UI::Button(Label("Create tab"))) {newCategory=true; accessoryCategory=false; tabName[0]=0; openTab=true;}
+        if(UI::Button(Label("Create tab"))) {newCategory=true; accessoryCategory=false; weaponCategory=false; tabName[0]=0; openTab=true;}
         UI::SameLine();
         UI::BeginDisabled(category.empty() || category.starts_with("#"));
         if(UI::Button(Label("Edit tab"))) {
@@ -250,7 +334,7 @@ void RenderBrowser(bool& addMissing) {
             ResetTransferObservations();
             SKSE::log::info("OG-DIAG session {} build=1.0.15 compatibility={}",diagnostics?"enabled":"disabled",cleanupCompatibility.load());
         }
-        if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("Records outfit cleanup and Trash deletion details in OutfitGallery.log. Turns OFF when the game restarts. Logging does not change deletion behavior."));
+        if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("Records cleanup, weapon models and outfit timing in OutfitGallery.log. Turns OFF when the game restarts. Timing includes diagnostic overhead; compare using the same logging setting. Logging does not change equipment or deletion behavior."));
         if(diagnostics) {
             UI::TextWrapped("%s",Tr("Detailed logging ON: reproduce the issue once, then send OutfitGallery.log before restarting the game."));
             if(UI::Button(Label("Show log location"))) {
@@ -315,6 +399,7 @@ void RenderBrowser(bool& addMissing) {
         tabsFocused=false; columnsFocused=false; layoutButtonFocused=false; missingCheckFocused=false;
     }
     const bool browse=navigating && !reveal && !variation.pad && !cancelVariation;
+    if(!browse)columnsTap.Reset();
     captureAllowed=browse;
     bool hasLegacy{};
     {std::scoped_lock lock(presetsMutex); hasLegacy=std::any_of(presets.begin(),presets.end(),[](const auto& p){return !p.accessories && p.slotMask && !SlotFits(p.slotMask,0x1803);});}
@@ -323,21 +408,23 @@ void RenderBrowser(bool& addMissing) {
         auto it=std::find_if(tabs.begin(),tabs.end(),[&](const auto& c){return c.id==category;});
         int idx=it==tabs.end()?0:static_cast<int>(it-tabs.begin());
         if(tabsFocused && (left || right)) {
-            int target=missingCheckFocused?static_cast<int>(tabs.size())+2:layoutButtonFocused?static_cast<int>(tabs.size())+1:columnsFocused?static_cast<int>(tabs.size()):idx;
-            target=(target+(right?1:-1)+static_cast<int>(tabs.size())+3)%(static_cast<int>(tabs.size())+3);
-            columnsFocused=target==static_cast<int>(tabs.size());
-            layoutButtonFocused=target==static_cast<int>(tabs.size())+1;
-            missingCheckFocused=target==static_cast<int>(tabs.size())+2;
-            if(!columnsFocused && !layoutButtonFocused && !missingCheckFocused) {idx=target; tabChanged=true;}
+            int target=missingCheckFocused?static_cast<int>(tabs.size())+1:layoutButtonFocused?static_cast<int>(tabs.size()):idx;
+            target=(target+(right?1:-1)+static_cast<int>(tabs.size())+2)%(static_cast<int>(tabs.size())+2);
+            columnsFocused=false;layoutButtonFocused=target==static_cast<int>(tabs.size());
+            missingCheckFocused=target==static_cast<int>(tabs.size())+1;
+            if(!layoutButtonFocused && !missingCheckFocused) {idx=target;tabChanged=true;}
         }
         if(PadPressed(UI::ImGuiKey_GamepadL1,false)) {idx=(idx+static_cast<int>(tabs.size())-1)%static_cast<int>(tabs.size()); tabsFocused=false; columnsFocused=false; layoutButtonFocused=false; missingCheckFocused=false; tabChanged=true;shortcutToPhotos=true;}
         if(PadPressed(UI::ImGuiKey_GamepadR1,false)) {idx=(idx+1)%static_cast<int>(tabs.size()); tabsFocused=false; columnsFocused=false; layoutButtonFocused=false; missingCheckFocused=false; tabChanged=true;shortcutToPhotos=true;}
         category=tabs[idx].id;
         if(PadPressed(UI::ImGuiKey_GamepadL2,false)) {category="#head";tabsFocused=false;columnsFocused=false; layoutButtonFocused=false; missingCheckFocused=false;tabChanged=true;shortcutToPhotos=true;}
         if(PadPressed(UI::ImGuiKey_GamepadR2,false)) {category=NextAccessoryTab(category,library);tabsFocused=false;columnsFocused=false; layoutButtonFocused=false; missingCheckFocused=false;tabChanged=true;shortcutToPhotos=true;}
+        if(gamepadHotkey!=16 && autoGamepad!=16 && capturePads[0]!=16 && capturePads[1]!=16 && capturePads[2]!=16 && RawPadPressed(16,false)) {
+            category="#weapons";tabsFocused=false;columnsFocused=false;layoutButtonFocused=false;missingCheckFocused=false;tabChanged=true;shortcutToPhotos=true;
+        }
     }
     if(browse && tabsFocused && layoutButtonFocused && PadPressed(UI::ImGuiKey_GamepadFaceDown,false)) {
-        portraitThumbnails=!portraitThumbnails; thumbnailModeChanged=true; SaveSettingsIfDue(true);
+        GalleryPortrait()=!GalleryPortrait(); thumbnailModeChanged=true; SaveSettingsIfDue(true);
     }
     if(browse && tabsFocused && missingCheckFocused && PadPressed(UI::ImGuiKey_GamepadFaceDown,false)) {
         for(const auto& path:loaded) DisposePortraitView(path);
@@ -371,10 +458,11 @@ void RenderBrowser(bool& addMissing) {
 
         }
         if(UI::IsItemHovered()) {
-            const auto shortcut=c.id=="#head" ? std::string("\nLT / L2") : (c.id=="#accessories" || c.accessories) ?
+            const auto shortcut=c.id=="#weapons" ? std::string("\nStart / Menu") : c.id=="#head" ? std::string("\nLT / L2") : (c.id=="#accessories" || c.accessories) ?
                 std::string("\n")+Tr("RT / R2: cycle accessory tabs") : std::string{};
             const char* explanation=c.id=="#head" ? "Person icon: change only head equipment, keeping your clothes." :
                 c.id=="#accessories" ? "Ring icon: add the pictured items, keeping your clothes; replace items in matching slots." :
+                (c.weapons || c.id=="#weapons") ? "Weapon tabs: change held equipment only." :
                 c.accessories ? "Accessory tabs: replace only registered accessory slots, keeping your clothes." :
                 (c.id=="#trash" || c.id=="#legacy") ? nullptr : "Text tabs: replace the full outfit (organize with tabs).";
             if(explanation) UI::SetTooltip("%s\n%s%s",CategoryTitle(c).c_str(),Tr(explanation),shortcut.c_str());
@@ -406,6 +494,10 @@ void RenderBrowser(bool& addMissing) {
             UI::ImDrawListManager::AddLine(draw,{x+6*unit,y},{x+12*unit,y},0xFFE0E0E0,2.f);
             for(int k=7;k<=11;k+=4) UI::ImDrawListManager::AddLine(draw,{x+k*unit,y+8*unit},{x+k*unit,y+14*unit},0xFFE0E0E0,1.5f);
             if(UI::BeginPopupContextItem("Trash actions")) {
+                if(UI::MenuItem(Label("Create tab"),nullptr,false,libraryWritable&&!saveBusy)) {
+                    newCategory=true;accessoryCategory=false;weaponCategory=false;tabName[0]=0;openTab=true;UI::CloseCurrentPopup();
+                }
+                UI::Separator();
                 if(UI::MenuItem(Label("Empty Trash"),nullptr,false,libraryWritable&&!saveBusy)) {
                     deletePhotos.clear(); for(const auto& [photo,label]:library.labels) if(label.deleted) deletePhotos.push_back(photo);
                     openDelete=!deletePhotos.empty();
@@ -420,28 +512,29 @@ void RenderBrowser(bool& addMissing) {
                     const std::string photo(static_cast<const char*>(payload->Data));
                     auto next=library; auto& label=next.labels[photo];
                     if(c.id=="#trash") {label.deleted=true; CommitLibrary(std::move(next));}
-                    else if(!label.deleted && [&]{std::scoped_lock lock(presetsMutex); return std::any_of(presets.begin(),presets.end(),[&](const auto& p){return p.photo==photo && CollectionFits(p.slotMask,c.id,p.accessories,library);});}()) {if(std::find(label.categories.begin(),label.categories.end(),c.id)==label.categories.end()) label.categories.push_back(c.id); CommitLibrary(std::move(next));}
+                    else if(!label.deleted && [&]{std::scoped_lock lock(presetsMutex); return std::any_of(presets.begin(),presets.end(),[&](const auto& p){return p.photo==photo && CollectionFits(p.slotMask,c.id,p.accessories,library,p.weapons);});}()) {if(std::find(label.categories.begin(),label.categories.end(),c.id)==label.categories.end()) label.categories.push_back(c.id); CommitLibrary(std::move(next));}
                 }
             }
             UI::EndDragDropTarget();
         }
         UI::PopStyleColor();
-        if(!c.id.empty() && !c.id.starts_with("#") && UI::IsItemClicked(1)) {
-            editCategory=c.id; newCategory=false; strcpy_s(tabName,c.name.c_str()); openTab=true;
+        if(c.id!="#trash" && UI::BeginPopupContextItem(("Tab actions##"+c.id).c_str())) {
+            if(UI::MenuItem(Label("Create tab"),nullptr,false,libraryWritable&&!saveBusy)) {
+                newCategory=true;accessoryCategory=c.accessories || c.id=="#accessories";weaponCategory=c.weapons || c.id=="#weapons";tabName[0]=0;openTab=true;UI::CloseCurrentPopup();
+            }
+            if(!c.id.empty() && !c.id.starts_with("#") && UI::MenuItem(Label("Edit current tab"),nullptr,false,libraryWritable&&!saveBusy)) {
+                editCategory=c.id;newCategory=false;strcpy_s(tabName,c.name.c_str());openTab=true;UI::CloseCurrentPopup();
+            }
+            UI::EndPopup();
         }
         if(category==c.id && (tabChanged || reveal)) UI::SetScrollHereX(.5f);
     }
-    UI::SameLine();
-    const bool cycleWithPad=browse && tabsFocused && columnsFocused && PadPressed(UI::ImGuiKey_GamepadFaceDown,false);
-    const bool cycleWithStart=browse && gamepadHotkey!=16 && autoGamepad!=16 &&
-        capturePads[0]!=16 && capturePads[1]!=16 && capturePads[2]!=16 && RawPadPressed(16,false);
-    if(UI::Button("##cycleColumns",{tabHeight+20.f,tabHeight}) || cycleWithPad || cycleWithStart) {gridColumns=gridColumns==6?2:gridColumns+1; SaveSettingsIfDue(true);}
-    if(tabsFocused && columnsFocused) {
-        UI::ImDrawListManager::AddRect(UI::GetWindowDrawList(),UI::GetItemRectMin(),UI::GetItemRectMax(),0xFF30C8FF,0,0,UiPx(3.f));
-        if(left || right) UI::SetScrollHereX(.5f);
-    }
-    DrawColumnCountIcon(tabHeight);
-    if(UI::IsItemHovered()) UI::SetTooltip(Tr("Columns: %d (click to cycle)"),ThumbnailColumns(gridColumns,portraitThumbnails));
+
+    const bool viewAllowed=browse && autoGamepad!=32 && capturePads[0]!=32 && capturePads[1]!=32 && capturePads[2]!=32 &&
+        (gamepadHotkey!=32 || padHoldSeconds.load()>0);
+    const auto tapLimit=gamepadHotkey==32?static_cast<std::uint64_t>(padHoldSeconds.load()*1000.f):500ull;
+    const bool cycleWithView=columnsTap.Update(RawPadPressed(32,false),(physicalPadHeld.load()&32)!=0,viewAllowed,GetTickCount64(),tapLimit);
+    if(cycleWithView) {GalleryColumns()=GalleryColumns()==6?2:GalleryColumns()+1;SaveSettingsIfDue(true);}
     UI::EndChild();
     }
     std::vector<Preset> cards;
@@ -460,7 +553,7 @@ void RenderBrowser(bool& addMissing) {
         const auto it=library.labels.find(p.photo);
         const bool deleted=it!=library.labels.end() && it->second.deleted;
         if(deleted!=(category=="#trash")) return true;
-        if(!CollectionFits(p.slotMask,category,p.accessories,library)) return true;
+        if(!CollectionFits(p.slotMask,category,p.accessories,library,p.weapons)) return true;
         if(!category.empty() && !category.starts_with("#") && (it==library.labels.end() || std::find(it->second.categories.begin(),it->second.categories.end(),category)==it->second.categories.end())) return true;
         return search[0] && p.name.find(search)==std::string::npos;
     });
@@ -469,9 +562,9 @@ void RenderBrowser(bool& addMissing) {
     const auto variationGroups=collapseVariations?Variations::Collapse(cards,library):std::map<std::string,std::vector<Preset>>{};
     if(!variation.Reconcile(variationGroups)) variation={};
     if(cards.empty()) {tabsFocused=true; selected.clear();}
-    const int displayColumns=ThumbnailColumns(gridColumns,portraitThumbnails);
+    const int displayColumns=ThumbnailColumns(GalleryColumns(),GalleryPortrait());
     const bool modeChanged=thumbnailModeChanged; thumbnailModeChanged=false;
-    const auto filter=category+"|"+search+"|"+std::to_string(gridColumns)+std::to_string(showNames)+std::to_string(showCounts)+"|missing="+std::to_string(missingOrderSerial);
+    const auto filter=category+"|"+search+"|"+std::to_string(GalleryColumns())+std::to_string(showNames)+std::to_string(showCounts)+"|missing="+std::to_string(missingOrderSerial);
     const bool reset=filter!=oldFilter; oldFilter=filter;
     if(reset || reveal || modeChanged || openEdit || openDelete) variation={};
     int index=0;
@@ -506,18 +599,45 @@ void RenderBrowser(bool& addMissing) {
             prepared.exchangeSlots=label->second.exchangeSlots;
             prepared.exchangeSlotless=label->second.exchangeSlotless;
             prepared.outfitItems=label->second.outfitItems;
+            if(label->second.weaponPhoto)prepared.weaponPhoto=*label->second.weaponPhoto;
         }
         return prepared;
     };
     if((category=="#accessories" || category=="#head" ||
         std::any_of(library.categories.begin(),library.categories.end(),[&](const auto& c){return c.id==category && c.accessories;})) && !autoPanel)
         UI::TextWrapped("%s",Tr("Head and accessory sets: click to equip; click again when all registered items are equipped to remove only those items."));
+    if(IsWeaponCollection(library,category) && !autoPanel) {
+        UI::TextUnformatted(Tr("Weapons and shields only; arrows must be owned."));
+        UI::SameLine();if(UI::Button("?##weaponCategoryHelp"))UI::OpenPopup("Weapon set help");
+        UI::SetNextWindowSize({uiLayoutScreen.x*.30f,0},UI::ImGuiCond_Appearing);
+        UI::SetNextWindowBgAlpha(1.f);
+        if(UI::BeginPopup("Weapon set help")) {
+            UI::TextWrapped("%s",Tr("Weapon sets change held equipment only. Missing standard weapons and shields follow Add missing base items; ammunition must be owned."));
+            UI::Spacing();UI::TextWrapped("%s",Tr("Select the same equipped weapon set again to unequip it. Clothing stays unchanged."));
+            UI::Spacing();UI::TextWrapped("%s",Tr("A weapon set without a shield unequips the current shield. Owned items stay in inventory."));
+            UI::Spacing();UI::TextWrapped("%s",Tr("Weapons and shields reproduce smithing only; custom weapon enchantments are not restored."));
+            UI::Spacing();UI::TextWrapped("%s",Tr("Register upgraded weapons again to save their smithing value. Only newly generated items receive saved smithing."));
+            UI::EndPopup();
+        }
+        UI::BeginDisabled(saveBusy || studioFollower || command.load());
+        if(UI::Button(Label("Register weapon set")) && !saveBusy.exchange(true)) {{std::scoped_lock lock(presetsMutex);requestedName.clear();}command=kSaveWeaponSet;}
+        UI::EndDisabled();
+        UI::SameLine();
+        UI::BeginDisabled(saveBusy || studioFollower || command.load() || !libraryWritable);
+        const bool assignmentShortcut=category=="#weapons" && browse && tabsFocused && !saveBusy && !studioFollower && !command.load() && libraryWritable && PadPressed(UI::ImGuiKey_GamepadR3,false) &&
+            gamepadHotkey!=128 && autoGamepad!=128 && capturePads[0]!=128 && capturePads[1]!=128 && capturePads[2]!=128;
+        if(UI::Button(Label("Assign to outfits")) || assignmentShortcut)WeaponAssignment::Begin();
+        if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("R3 on the Weapons tab opens assignment."));
+        UI::EndDisabled();
+        if(WeaponAssignment::open)return;
+    }
     auto queueApply=[&](const Preset& p){
         if(photoRetakeActive || saveBusy || category=="#trash" || (AccessoryToggle::Allowed(p.accessories,p.slotMask,fullOutfitToggle.load()) && verificationTicks)) return;
         if(autoPanel) {autoSelectedPhoto=p.photo; return;}
         std::scoped_lock lock(presetsMutex); requestedPreset=prepareApplyPreset(p);
         requestedAddMissing=addMissing;
-        if(TargetAppearanceMode(studioFollower?studioActorID.load():0x14)) {
+        if(p.weapons)command=kApplyWeaponSet;
+        else if(TargetAppearanceMode(studioFollower?studioActorID.load():0x14)) {
             if(!TransmogAvailable()) {SetStatus(TransmogUnavailableReason(language==1)); return;}
             command=30;
         } else command=4;
@@ -554,7 +674,7 @@ void RenderBrowser(bool& addMissing) {
     // narrows the thumbnails, making them shorter and hiding it again next frame.
     UI::BeginChild("Presets",{0,std::max(UiPx(80.f),UI::GetContentRegionAvail().y-footer)},0,
         UI::ImGuiWindowFlags_NoNavInputs|UI::ImGuiWindowFlags_AlwaysVerticalScrollbar);
-    const auto layout=MakeThumbnailLayout(UI::GetContentRegionAvail().x,screen.x,screen.y,gridColumns,portraitThumbnails,uiFrameScale);
+    const auto layout=MakeThumbnailLayout(UI::GetContentRegionAvail().x,screen.x,screen.y,GalleryColumns(),GalleryPortrait(),uiFrameScale);
     const float stepX=layout.stepX, w=layout.width, h=layout.height;
     const UI::ImVec2 uv0{layout.uvLeft,0.f}, uv1{layout.uvRight,1.f};
     thumbnailVisibleWidth=layout.uvRight-layout.uvLeft;
@@ -615,6 +735,7 @@ void RenderBrowser(bool& addMissing) {
             UI::ImDrawListManager::AddRect(draw,{photoMin.x+UiPx(3.f),photoMin.y+UiPx(3.f)},{photoMax.x-UiPx(3.f),photoMax.y-UiPx(3.f)},0xFF171717,0,0,UiPx(7.f));
             UI::ImDrawListManager::AddRect(draw,{photoMin.x+UiPx(3.f),photoMin.y+UiPx(3.f)},{photoMax.x-UiPx(3.f),photoMax.y-UiPx(3.f)},0xFF70C6E8,0,0,UiPx(4.f));
         }
+        DrawLinkedWeaponMark(p,photoMin,photoMax,w,library);
         const auto label=library.labels.find(p.photo);
         // A full outfit override changes full replacement into selected-slot
         // replacement even when all saved slots are selected. For partial
@@ -641,7 +762,7 @@ void RenderBrowser(bool& addMissing) {
         if(!p.slotMask && !p.accessories && label!=library.labels.end() && std::find(label->second.categories.begin(),label->second.categories.end(),"favorites")!=label->second.categories.end()) {
             DrawFavoriteMark(photoMin,photoMax,w);
         }
-        if(hover && !overMissing) UI::SetTooltip("%s",p.name.c_str());
+        if(hover && !overMissing) UI::SetTooltip("%s",OutfitPhotoTooltip(p,library).c_str());
         if(!photoRetakeActive && UI::IsItemClicked(1)) {contextPhoto=p.photo; strcpy_s(editName,p.name.c_str()); openEdit=true; selected=p.photo;}
         // Gamepad A is handled once above; avoid native-nav activation applying another card.
         const auto photoAction=Variations::PhotoAction(variationGroups.contains(p.photo),hoverVariations,clicked,
@@ -801,11 +922,12 @@ void RenderBrowser(bool& addMissing) {
                 const auto id="variation-"+choice.photo;
                 UI::PushStyleVar(UI::ImGuiStyleVar_FramePadding,{UiPx(3.f),UiPx(3.f)});
                 const bool clicked=texture?UI::ImageButton(id.c_str(),texture,{thumbW,thumbH},uv0,uv1):UI::Button(id.c_str(),{strip.cardWidth,strip.cardHeight});
+                DrawLinkedWeaponMark(choice,UI::GetItemRectMin(),UI::GetItemRectMax(),thumbW,library);
                 UI::PopStyleVar();
                 if(variation.pad && static_cast<int>(i)==variation.index) {
                     UI::ImDrawListManager::AddRect(UI::GetWindowDrawList(),UI::GetItemRectMin(),UI::GetItemRectMax(),0xFF30C8FF,0,0,3.f);
                 }
-                if(UI::IsItemHovered())UI::SetTooltip("%s",choice.name.c_str());
+                if(UI::IsItemHovered())UI::SetTooltip("%s",OutfitPhotoTooltip(choice,library).c_str());
                 if(UI::IsItemClicked(1)) {
                     contextPhoto=choice.photo;strcpy_s(editName,choice.name.c_str());openEdit=true;variation.context=true;
                 }
@@ -857,7 +979,19 @@ void RenderBrowser(bool& addMissing) {
     }
     if(openEdit) UI::OpenPopup("Outfit actions");
     PrepareGalleryPopup();
+    UI::SetNextWindowBgAlpha(1.f);
+    const float contextWidth=std::min(UiPx(720.f),uiLayoutScreen.x*.85f);
+    UI::SetNextWindowSizeConstraints({contextWidth,0},{contextWidth,uiLayoutScreen.y*.94f});
+    UI::SetNextWindowSize({contextWidth,0},UI::ImGuiCond_Always);
     if(UI::BeginPopup("Outfit actions")) {
+        Preset contextOutfit;{std::scoped_lock lock(presetsMutex);for(const auto& entry:presets)if(entry.photo==contextPhoto){contextOutfit=entry;break;}}
+        const float photoWidth=std::min(UI::GetFontSize()*11.f,UI::GetContentRegionAvail().x*.46f);
+        const float actionsWidth=std::max(UI::GetFontSize()*7.f,UI::GetContentRegionAvail().x-photoWidth-UI::GetStyle()->ItemSpacing.x);
+        unsigned categoryRows=0;
+        if(!contextOutfit.slotMask || contextOutfit.accessories)
+            for(const auto& item:library.categories)if(item.accessories==contextOutfit.accessories && item.weapons==contextOutfit.weapons)++categoryRows;
+        const float categoryHeight=std::min(uiLayoutScreen.y*.48f,UI::GetFrameHeightWithSpacing()*std::max(3.f,2.2f+categoryRows));
+        UI::PushItemWidth(UI::GetContentRegionAvail().x*.76f);
         if(missingCheckMode && !missingCheckPending && missingCheckError.empty()) {
             const auto result=missingResults.find(contextPhoto);
             if(result==missingResults.end()) UI::TextWrapped("%s",Tr("Not checked in this snapshot."));
@@ -896,18 +1030,16 @@ void RenderBrowser(bool& addMissing) {
         UI::InputText(Label("Name"),editName,sizeof(editName));
         if(UI::Button(Label("Rename")) && editName[0]) {auto next=library; next.labels[contextPhoto].name=editName; CommitLibrary(std::move(next));}
         UI::Separator();
-        if(UI::Button(Label("Create tab"))) {newCategory=true; accessoryCategory=false; tabName[0]=0; openTab=true; UI::CloseCurrentPopup();}
-        if(!category.empty() && !category.starts_with("#") && UI::Button(Label("Edit current tab"))) {
-            auto it=std::find_if(library.categories.begin(),library.categories.end(),[&](const auto& c){return c.id==category;});
-            if(it!=library.categories.end()) {newCategory=false; editCategory=category; strcpy_s(tabName,it->name.c_str()); openTab=true; UI::CloseCurrentPopup();}
+        if(category!="#trash" && !contextOutfit.weapons && !contextOutfit.slotMask && !contextOutfit.accessories) {
+            RenderWeaponLink(contextOutfit);UI::Separator();
         }
-        bool partialContext=false, accessoryContext=false;
-        {std::scoped_lock lock(presetsMutex); for(const auto& p:presets) if(p.photo==contextPhoto) {partialContext=p.slotMask!=0 || p.accessories; accessoryContext=p.accessories;}}
-        if(UI::Button(Label("Equipment management"))) {
+        bool partialContext=false, accessoryContext=false,weaponContext=false;
+        {std::scoped_lock lock(presetsMutex); for(const auto& p:presets) if(p.photo==contextPhoto) {partialContext=p.slotMask!=0 || p.accessories || p.weapons; accessoryContext=p.accessories;weaponContext=p.weapons;}}
+        if(!weaponContext && UI::Button(Label("Equipment management"))) {
             {std::scoped_lock lock(editMutex);editSnapshot={};}
             {std::scoped_lock lock(presetsMutex);
                 for(const auto& p:presets) if(p.photo==contextPhoto) {scopeEditing=p; break;}
-                scopeRequest=scopeEditing; scopeReady=false; scopeMasks.clear();scopeNames.clear();scopeEnchanted.clear(); scopeError.clear();
+                scopeRequest=scopeEditing; scopeReady=false; scopeMasks.clear();scopeNames.clear();scopeEnchanted.clear();scopeMissing.clear(); scopeError.clear();
             }
             const auto label=library.labels.find(contextPhoto);
             scopeItems=label!=library.labels.end()?label->second.outfitItems:std::nullopt;
@@ -919,9 +1051,12 @@ void RenderBrowser(bool& addMissing) {
         bool contentEdited=false;
         {std::scoped_lock lock(presetsMutex);for(const auto& p:presets)if(p.photo==contextPhoto)contentEdited=p.equipmentEdited;}
         if(contentEdited) {UI::SameLine();UI::TextUnformatted(Tr("Equipment edited"));}
-        if(!partialContext || accessoryContext) UI::TextUnformatted(Tr("Categories (multiple allowed)"));
-        if(!partialContext || accessoryContext) for(const auto& c:library.categories) {
-            if(c.accessories!=accessoryContext) continue;
+        UI::PopItemWidth();
+        UI::BeginGroup();UI::BeginGroup();
+        UI::BeginChild("Context categories",{actionsWidth,categoryHeight},0);
+        if(!partialContext || accessoryContext || weaponContext) UI::TextUnformatted(Tr("Categories (multiple allowed)"));
+        if(!partialContext || accessoryContext || weaponContext) for(const auto& c:library.categories) {
+            if(c.accessories!=accessoryContext || c.weapons!=weaponContext) continue;
             const auto found=library.labels.find(contextPhoto);
             bool member=found!=library.labels.end() && std::find(found->second.categories.begin(),found->second.categories.end(),c.id)!=found->second.categories.end();
             if(UI::Checkbox((CategoryTitle(c)+"##"+c.id).c_str(),&member)) {
@@ -933,12 +1068,16 @@ void RenderBrowser(bool& addMissing) {
         const auto found=library.labels.find(contextPhoto);
         const bool deleted=found!=library.labels.end()&&found->second.deleted;
         if(UI::Button(Label(deleted?"Restore from Trash":"Move to Trash"))) {auto next=library; next.labels[contextPhoto].deleted=!deleted; if(CommitLibrary(std::move(next))) UI::CloseCurrentPopup();}
+        UI::EndChild();UI::EndGroup();UI::SameLine();
+        UI::BeginGroup();RenderWeaponPortrait(contextOutfit,library,photoWidth,categoryHeight);UI::EndGroup();UI::EndGroup();
+        UI::Separator();
         if(UI::Button(Label("Close"))) UI::CloseCurrentPopup();
         UI::EndPopup();
     }
     if(openScope) UI::OpenPopup(Label("Equipment management"));
     PrepareEquipmentDialog();
     bool managementOpen=true;
+    UI::SetNextWindowBgAlpha(1.f);
     if(UI::BeginPopupModal(Label("Equipment management"),editPending?nullptr:&managementOpen,UI::ImGuiWindowFlags_NoSavedSettings)) {
         UI::BeginChild("Management body",{0,-UI::GetFrameHeightWithSpacing()-UI::GetStyle()->ItemSpacing.y});
         UI::TextUnformatted(scopeEditing.name.c_str());
@@ -949,11 +1088,13 @@ void RenderBrowser(bool& addMissing) {
         const float lowerRows=(scopeEditing.slotMask || scopeEditing.accessories)?10.f:9.f;
         const float scopeChoicesHeight=std::max(row*4.f,UI::GetContentRegionAvail().y-row*lowerRows-UI::GetStyle()->ItemSpacing.y*8.f);
         const bool fullOutfit=!scopeEditing.slotMask && !scopeEditing.accessories;
+        if(fullOutfit)RenderWeaponLink(scopeEditing);
         UI::Spacing();BeginEquipmentSection("Scope section",fullOutfit?"Equipment to wear":"Exchange slots",false);
-        bool readyScope; std::vector<std::uint32_t> masks; std::vector<std::string> names;std::vector<bool> enchanted; std::string error;
-        {std::scoped_lock lock(presetsMutex);readyScope=scopeReady;masks=scopeMasks;names=scopeNames;enchanted=scopeEnchanted;error=scopeError;}
+        bool readyScope; std::vector<std::uint32_t> masks; std::vector<std::string> names;std::vector<bool> enchanted,missing; std::string error;
+        {std::scoped_lock lock(presetsMutex);readyScope=scopeReady;masks=scopeMasks;names=scopeNames;enchanted=scopeEnchanted;missing=scopeMissing;error=scopeError;}
         const auto displayName=[&](std::size_t n) {
             auto name=n<names.size()?names[n]:scopeEditing.items[n].name;
+            if(n<missing.size() && missing[n])name=std::string(Tr("Missing equipment"))+": "+name;
             if(n<enchanted.size() && enchanted[n])name+=" ["+std::string(Tr("Enchanted"))+"]";
             return name;
         };
@@ -983,7 +1124,7 @@ void RenderBrowser(bool& addMissing) {
                         if(!slots.empty()) slots+=", ";
                         slots+=std::to_string(bit+30);
                     }
-                    const auto itemLabel="["+(slots.empty()?std::string(Tr("No biped slot")):slots)+"] "+displayName(n);
+                    const auto itemLabel="["+(slots.empty()?(n<missing.size() && missing[n]?std::string("?"):std::string(Tr("No biped slot"))):slots)+"] "+displayName(n);
                     if(UI::Checkbox(itemLabel.c_str(),&checked)) {if(checked) scopeItems->push_back(key);else std::erase(*scopeItems,key);}
                     UI::PopID();
                 }
@@ -1040,19 +1181,20 @@ void RenderBrowser(bool& addMissing) {
     if(UI::BeginPopup("Edit category")) {
         UI::InputText(Label("Tab name"),tabName,sizeof(tabName));
         if(newCategory) {
-            if(UI::BeginCombo(Label("Tab contents"),Tr(accessoryCategory?"Accessory sets":"Full outfit sets"))) {
-                if(UI::Selectable(Label("Full outfit sets"),!accessoryCategory)) accessoryCategory=false;
-                if(UI::Selectable(Label("Accessory sets"),accessoryCategory)) accessoryCategory=true;
+            if(UI::BeginCombo(Label("Tab contents"),Tr(weaponCategory?"Weapon sets":accessoryCategory?"Accessory sets":"Full outfit sets"))) {
+                if(UI::Selectable(Label("Full outfit sets"),!accessoryCategory && !weaponCategory)) {accessoryCategory=false;weaponCategory=false;}
+                if(UI::Selectable(Label("Accessory sets"),accessoryCategory)) {accessoryCategory=true;weaponCategory=false;}
+                if(UI::Selectable(Label("Weapon sets"),weaponCategory)) {weaponCategory=true;accessoryCategory=false;}
                 UI::EndCombo();
             }
-            UI::TextWrapped("%s",Tr("Accessory sets are still registered in Accessories first. Classify them here afterward."));
+            UI::TextWrapped("%s",Tr(weaponCategory?"Register weapon sets in Weapons first, then classify them here.":"Accessory sets are still registered in Accessories first. Classify them here afterward."));
         } else {
             const auto tab=std::find_if(library.categories.begin(),library.categories.end(),[&](const auto& c){return c.id==editCategory;});
-            if(tab!=library.categories.end()) UI::TextUnformatted(Tr(tab->accessories?"Accessory sets":"Full outfit sets"));
+            if(tab!=library.categories.end()) UI::TextUnformatted(Tr(tab->weapons?"Weapon sets":tab->accessories?"Accessory sets":"Full outfit sets"));
         }
         if(UI::Button(Label("Save tab"))&&tabName[0]) {
             auto next=library;
-            if(newCategory) {const auto id="tab-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()); next.categories.push_back({id,tabName,accessoryCategory});}
+            if(newCategory) {const auto id="tab-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()); next.categories.push_back({id,tabName,accessoryCategory,weaponCategory});}
             else for(auto& c:next.categories) if(c.id==editCategory) c.name=tabName;
             if(CommitLibrary(std::move(next))) UI::CloseCurrentPopup();
         }
@@ -1065,6 +1207,7 @@ void RenderBrowser(bool& addMissing) {
         UI::EndPopup();
     }
 }
+
 
 
 

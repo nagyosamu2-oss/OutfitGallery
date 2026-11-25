@@ -9,6 +9,10 @@ using namespace Gallery::AutoOutfit;
 void require(bool value,const char* message) {if(!value) throw std::runtime_error(message);}
 int main() {
  try {
+    Slots bathOnly{};bathOnly[30]="portrait-bathing.png";
+    Environment normalOutside;normalOutside.outside=true;
+    require(SelectCondition(Place::Normal,normalOutside,false,bathOnly)==Place::Normal,"Bathing appearance must not become a location rule");
+    require(ChooseSlot(Place::Normal,bathOnly,false)==-1,"Bathing appearance must never enter real-equipment fallback");
     // Region precedence follows the official script; mountains override the
     // broader warm/cool regions, while unknown regions are never guessed cold.
     require(!SurvivalRegion::IsFreezing(false,false,false,false,false),"unknown region is not cold");
@@ -176,7 +180,7 @@ int main() {
     require(AssignAutoOutfitSlot(coldSettings.slots,28,"region.png") && coldSettings.slots[29].empty(),"location assignment replaces weather assignment");
     require(AssignAutoOutfitSlot(coldSettings.slots,29,"") && coldSettings.slots[28]=="region.png","clearing an empty opposite slot preserves the assigned slot");
     const auto beforeInvalid=coldSettings.slots;
-    require(!AssignAutoOutfitSlot(coldSettings.slots,30,"bad.png") && coldSettings.slots==beforeInvalid,"invalid slot cannot mutate settings");
+    require(!AssignAutoOutfitSlot(coldSettings.slots,static_cast<unsigned>(coldSettings.slots.size()),"bad.png") && coldSettings.slots==beforeInvalid,"invalid slot cannot mutate settings");
     auto invalidCold=coldSettings;invalidCold.slots[29]="both.png";
     bool invalidPair=false;try{WriteAutoOutfitSettings(invalidCold,file);}catch(...){invalidPair=true;}
     require(invalidPair && ReadAutoOutfitSettings(file).slots[29]=="weather.png","invalid pair does not overwrite the saved settings");

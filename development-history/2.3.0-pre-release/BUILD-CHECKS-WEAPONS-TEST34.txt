@@ -1,0 +1,26 @@
+Outfit Gallery weapons-test34 / metadata 2.2.12.13 / 2026-11-25
+MSVC Release completed; 67/67 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Normal manual full linked outfits capture one original equipment baseline before
+clothing mutation, protect its tracked instances, then capture actual selected hands.
+Linked chains keep the original baseline; current-hand UID/spell mismatch cancels or
+rebases before the next normal outfit. Explicit weapon-photo selection cancels return.
+Independent from preview; no background polling or equip-event hook added.
+Unlinked manual full outfit restores owned original instances without bindings/sole
+fallback or generation. Missing ammo is omitted, missing weapons retain current hands.
+No previous linked baseline means keep current hands. Bare-hand baseline restores bare
+hands. Existing default-on setting/key is reused and relabeled Restore original weapons.
+Existing separate shield clearing is suppressed for this mode's manual full outfits.
+State stored in separate WORT v1 co-save, max32KiB, checked item/slot/UID/scope/spell
+codec, duplicate rejection, spell FormID resolution, load/revert/NewGame reset. Load
+does not equip anything. No global preset/library baseline or cross-save fallback.
+Restore uses unchanged native Plan/Restore/ApplyPlan and current-hands rollback; if
+rollback fails, existing preview recovery retains the current-hands original.
+Core equip/generation/smithing/attachment/identity selection and managed cleanup code
+are unchanged. Protection adds only exact original UID/scope/form until session ends.
+Tests cover chained baseline, manual displacement/same-base different UID, ammo
+depletion, bare hands/spells, codec roundtrip/remapping/malformed bounds/slots/scopes,
+reset, plus localized persistent notices and all existing UI/native policy tests.
+Exports/version/object timestamps/source scope/ZIP integrity/prior archives checked.
+In-game restoration, save/restart, inventory protection and interoperability pending.
+No MO2 deployment, live user data edits, gameplay or publication performed.

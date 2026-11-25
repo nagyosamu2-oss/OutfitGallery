@@ -1,0 +1,23 @@
+Outfit Gallery weapons-test32 / metadata 2.2.12.11 / 2026-11-25
+MSVC Release completed; 67/67 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Assignment badges use bottom-right contain fitting and place X at the actual image
+top-right. Ordinary photo fitting stays centered; badge size remains half the cell.
+Organizer Registered weapons first reuses the draft Move operation, changing only
+visible slots. Variation members in view move as a group. Save commits; Cancel discards.
+Default-on clearUnlinkedWeapons persists in existing StudioSettings; old files default
+on as explicitly requested. Only manual normal full-outfit changes on the player enter
+the clear path, after successful clothing apply, and only with no linked weapon set.
+Invalid/missing linked references still fail before clothing/clearing. Partial, head,
+accessory, bathing, try-on, transmog, followers and automatic outfits are excluded.
+ClearHeldWeapons validates/snapshots, reuses unchanged empty ApplyPlan, verifies removal,
+and uses existing restore/recovery on failure. Owned inventory is never directly removed.
+Existing generated-item cleanup/favorite/additional-smithing/custom-enchantment protection
+is unchanged. Existing separate shield preference remains independent when clear is off.
+Tests cover badge anchoring, hidden-slot/stable/group/explicit-unlink organizer ordering,
+settings default/legacy/off persistence, scope gating and all prior manual toggle tests.
+Generation, smithing, bindings, recovery suffix and native delta/attachment are unchanged;
+ManagedItems/Equipment/Transmog/AutoOutfits/RandomTryOn unchanged from test31.
+Exports/version/object timestamps/source scope/ZIP integrity/prior archives checked.
+New in-game layout, organizer persistence and unlinked-outfit clearing need verification.
+No MO2 deployment, live user data edits, gameplay or publication performed.

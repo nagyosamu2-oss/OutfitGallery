@@ -95,7 +95,7 @@ bool FollowerAutoVerificationDone(bool ok) {
 bool FollowerAutoSceneBlocked(RE::Actor* actor) {
     return ostimSupported && actor && actor->IsInFaction(ostimSceneFaction);
 }
-bool FollowerAutoVerificationBlocked(RE::Actor* actor) {return followerAutoVerifying && FollowerAutoSceneBlocked(actor);}
+bool FollowerAutoVerificationBlocked(RE::Actor* actor) {return followerAutoVerifying && (FollowerAutoSceneBlocked(actor) || BathingBlocksEquipment(actor));}
 void FollowerAutoManualChange(RE::Actor* actor) {
     if(!actor) return;
     const auto id=actor->GetFormID();auto e=GetFollowerAuto(id);
@@ -129,6 +129,7 @@ void MaintainFollowerAutoOutfits() {
             e.arrival.Observe(cell?cell->GetFormID():0,actor && actor->Get3D() && cell && !actor->IsDisabled() && !actor->IsDeleted(),ui && ui->IsMenuOpen("Loading Menu"));
             if(!actor || !actor->Get3D() || actor->IsDisabled() || actor->IsDeleted() || !actor->GetParentCell()) {block("Follower is not loaded or is disabled.");return;}
             if(!IsCurrentOutfitFollower(actor) || !actor->HasKeywordString("ActorTypeNPC")) {block("Follower is no longer accompanying you.");return;}
+            if(BathingBlocksEquipment(actor)) {block("Bathing: automatic outfits suspended");return;}
             e.name=actor->GetName()?actor->GetName():"";
             SnapshotFollowerArrival(actor,e);
             const auto where=ClassifyAutoPlace(actor);const auto env=ReadAutoEnvironment(actor);
@@ -191,7 +192,7 @@ void MaintainFollowerAutoOutfits() {
                 Preset p;bool found=false;
                 {std::scoped_lock lock(presetsMutex);for(const auto& candidate:presets) if(candidate.photo==photo) {p=candidate;found=true;break;}}
                 if(!found) throw std::runtime_error("Assigned preset not found");
-                if(p.slotMask || p.accessories || p.exchangeSlots) throw std::runtime_error("Assign a full outfit without slot overrides");
+                if(p.weapons || p.slotMask || p.accessories || p.exchangeSlots) throw std::runtime_error("Assign a full outfit without slot overrides");
                 const auto file=std::filesystem::path("Data/SKSE/Plugins/OutfitGallery/Library.json");
                 if(std::filesystem::exists(file)) {
                     const auto labels=ReadLibrary(file);const auto it=labels.labels.find(photo);
@@ -204,7 +205,7 @@ void MaintainFollowerAutoOutfits() {
                 if(p.outfitItems) p=FilterExchangeSlots(p,{});
                 p=ClothingPreset(p); // follower automation never changes weapons/spells
                 const bool appearance=FollowerTransmogMode(id);
-                if(!appearance) (void)ResolvePresetSlots(AvailableEquipmentPreset(p));
+                if(!appearance) {PreserveAutomaticHeldItems(p);(void)ResolvePresetSlots(AvailableEquipmentPreset(p));}
                 if(p.items.empty()) throw std::runtime_error("Assigned outfit has no armor");
                 if(appearance) {
                     ApplyTransmog(p,actor);SetTransmogAutoOwned(actor,true);
@@ -212,7 +213,7 @@ void MaintainFollowerAutoOutfits() {
                     e.arrival.Cancel();e.policy.Applied(photo);e.status="Appearance applied";
                     SKSE::log::info("OG-FOLLOWER-TRANSMOG actor={:08X} photo={}",id,photo);return;
                 }
-                ClearActorTransmog(actor);
+                PrepareEquipmentAppearance(actor);
                 bool same=false;try {same=SameEquipment(p,SnapshotEquipment(actor));} catch(const std::exception&) {if(recheck) throw;}
                 if(recheck) GALLERY_DIAG("OG-FOLLOWER-AUTO arrival-check actor={:08X} cell={:08X} same={} photo={} check={} early={}",id,cell->GetFormID(),same,photo,e.arrival.checks,early);
                 if(same) {e.policy.Applied(photo);e.status="Already wearing assigned outfit";return;}

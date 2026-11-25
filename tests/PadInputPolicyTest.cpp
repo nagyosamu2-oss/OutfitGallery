@@ -37,4 +37,14 @@ int main() {
     check(r.Update(2,2,2010)==2);
     check(r.Update(0,2,2359)==0);
     check(r.Update(0,2,2360)==2);
+    ShortPress tap;
+    check(!tap.Update(true,true,true,1000,500));
+    check(tap.Update(false,false,true,1100,500));
+    check(!tap.Update(false,false,true,1110,500));
+    check(!tap.Update(true,true,true,2000,500));
+    check(!tap.Update(false,true,true,2500,500));
+    check(!tap.Update(false,false,true,2600,500));
+    check(!tap.Update(true,true,true,3000,500));
+    check(!tap.Update(false,true,false,3010,500));
+    check(!tap.Update(false,false,true,3100,500));
 }

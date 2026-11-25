@@ -17,7 +17,8 @@ inline PresetEditMerge MergePresetEquipment(const Preset& original,const std::ve
     PresetEditMerge merge;merge.result=original;merge.result.items.clear();
     for(auto n:selected) {
         // A resolved armor record may legitimately occupy no biped slots.
-        // Missing/changed forms are rejected by ResolvePresetSlots before merging.
+        // Missing saved forms have unknown masks (zero) and remain unless explicitly
+        // excluded by the full-outfit selection. Incoming worn forms stay strict.
         if(n>=worn.items.size() || worn.items[n].kind!="armor") throw std::runtime_error("Equipment slots could not be determined.");
         if(std::any_of(merge.added.begin(),merge.added.end(),[&](auto i){return SameBaseItem(worn.items[i],worn.items[n]);}) || (replaced&wornMasks[n])) throw std::runtime_error("Selected equipment has overlapping slots.");
         replaced|=wornMasks[n];merge.added.push_back(n);

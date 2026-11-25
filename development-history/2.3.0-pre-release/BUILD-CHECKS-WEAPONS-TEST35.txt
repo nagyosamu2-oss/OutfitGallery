@@ -1,0 +1,25 @@
+Outfit Gallery weapons-test35 / metadata 2.2.12.14 / 2026-11-25
+MSVC Release completed; 67/67 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Only three changes: gate verbose weapon diagnostics, cache weapon-link metadata,
+and opt-in phase timing. Equipment behavior, identity checks and restoration unchanged.
+Library read cache checks existence/mtime/size, retains immutable link/deletion metadata
+only, and rejects changed/corrupt reads instead of returning stale fallback. Internal
+writes and cache readers share one mutex; all writes invalidate, including failed writes.
+Explicit empty unlink and Trash flags preserved; no inventory, extra lists or game
+forms cached. No periodic/background task added. First/changed lookup still parses JSON.
+LogWeaponModels returns before actor/biped/model reads when detail logging is off;
+per-item registered/verification info is also gated. Warnings/errors remain available.
+Opt-in OG-PERF stages cover selection, appearance/original capture, equipment prep,
+unequip/equip, tracking, model refresh, weapon apply/return, verification/reclaim.
+No phase clock/log calls when diagnostic logging starts off. Diagnostic timing includes
+other enabled debug logging; compare like-for-like. Frame presentation not measured.
+Tests cover200 cache hits with1 JSON read, immutable snapshots, internal same-stamp
+edits, external edits, deletion/recreation, corruption, failed writer and in-read changes,
+projection metadata semantics. Optional CPU/file benchmark is separate from gameplay.
+Native Equipment.cpp byte-identical after stripping timing; Weapons.cpp byte-identical
+after stripping diagnostic gates/macros. Main Tick unchanged after stripping timing.
+Managed cleanup, strong/enchanted instance and original-return code unchanged from34.
+Exports/version/object timestamps/source scope/ZIP integrity/prior archives checked.
+In-game latency improvement and editing/cache interaction require user verification.
+No MO2 deployment, live user data edits, gameplay or publication performed.

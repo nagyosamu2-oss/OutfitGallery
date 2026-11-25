@@ -1,0 +1,16 @@
+Outfit Gallery weapons-test19 / metadata 2.2.11.14 / 2026-11-24
+MSVC Release completed; 66/66 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+New popup placement and tab context menus NOT verified in game.
+Registered weapon selector after Rename; no tab create/edit inside photo menu.
+Tab right-click offers creation; custom tabs also offer editing. Existing option
+controls retained. Weapon combo background opaque.
+Weapon-photo hover now shows its own registered right/left item names.
+Request/set/item names added to diagnostics, no equipment behavior changed.
+Saved user preset inspection found all three Daedric sword sets include shields;
+the supplied runtime log also records successful shield removal on bow selection.
+No saved presets or user bindings modified. Shield equip/unequip/verification
+bodies unchanged from test18; no further speculative equipment mutation added.
+Generation/reclaim/auto/preset/gamepad/attachment policy source unchanged.
+Exports, version, object timestamps, source scope and ZIP integrity verified.
+Previous archives preserved. No game deployment or publication performed.

@@ -38,7 +38,7 @@ bool MaintainCraft(RE::PlayerCharacter* player,RE::UI* ui,ULONGLONG now) {
         ResetCraft();return false;
     }
     std::string photo;{std::scoped_lock lock(autoMutex);photo=autoSlots[slot];}
-    const bool scene=OStimBlocksAutomatic(player);
+    const bool scene=OStimBlocksAutomatic(player) || BathingBlocksEquipment(player);
     const bool allowed=!autoAppearanceOnly && target && CraftFurnitureKind(target.get())==craft.kind && autoEnabled && !autoPaused && !photo.empty() &&
         !scene && !active && !editPending && !saveBusy && now>=equipmentLaneDue && !verificationTicks && !player->IsInCombat() &&
         !player->IsDead() && !player->IsDisabled() && !player->IsInKillMove() && !player->IsInRagdollState() &&
@@ -63,7 +63,7 @@ bool MaintainCraft(RE::PlayerCharacter* player,RE::UI* ui,ULONGLONG now) {
             (void)ResolvePresetSlots(AvailableEquipmentPreset(p));
             if(ClothingPreset(p).items.empty()) throw std::runtime_error("Assigned outfit has no armor");
             // Recheck after disk work. A menu that opened and closed also invalidates the attempt.
-            if(ui->IsMenuOpen(RE::CraftingMenu::MENU_NAME) || craftMenuSerial.load()!=craft.menuSerial || OStimBlocksAutomatic(player))
+            if(ui->IsMenuOpen(RE::CraftingMenu::MENU_NAME) || craftMenuSerial.load()!=craft.menuSerial || OStimBlocksAutomatic(player) || BathingBlocksEquipment(player))
                 throw std::runtime_error("Menu or scene started before equipment change");
             LogCraftPhase("before-apply");
             // Generate base items as in ordinary auto outfits, but stop at the menu deadline.
@@ -73,7 +73,7 @@ bool MaintainCraft(RE::PlayerCharacter* player,RE::UI* ui,ULONGLONG now) {
             equipmentLaneDue=now+1000;
             const auto result=ApplyEquipment(player,p,true,preferEnchanted.load(),[&] {
                 return craftMenuSerial.load()==craft.menuSerial &&
-                    !ui->IsMenuOpen(RE::CraftingMenu::MENU_NAME) && !OStimBlocksAutomatic(player);
+                    !ui->IsMenuOpen(RE::CraftingMenu::MENU_NAME) && !OStimBlocksAutomatic(player) && !BathingBlocksEquipment(player);
             });
             craft.applied=true;
             autoPolicy.Block();autoStyle.Block();

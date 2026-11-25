@@ -7,6 +7,12 @@ inline bool ProtectGeneratedItem(bool compatibility,bool quest,bool tempered,boo
     bool named,bool favorite,bool poisoned) {
     return quest || tempered || enchanted || favorite || poisoned || (named && !compatibility);
 }
+// Only after proving the exact tracked generated individual. External display
+// names, charge data and poison are not reasons to retain generated weapons.
+// Keep quest protection and the user's meaningful favorite/performance changes.
+inline bool ProtectGeneratedWeapon(bool quest,bool tempered,bool enchanted,bool favorite) {
+    return quest || tempered || enchanted || favorite;
+}
 struct RegisteredName {
     std::string base, display;
     bool operator==(const RegisteredName&) const = default;

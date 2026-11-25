@@ -1,0 +1,17 @@
+Outfit Gallery 2.2.10-bathing-test5 / metadata 2.2.10.8 / 2026-11-22
+MSVC Release build completed; 65/65 selected automated tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Player Bathing slot is appearance-only in both normal and transmog modes.
+Temporary bathing appearance never replaces/serializes the logical look.
+New empty appearance schema 5 is explicitly bathing-only; ordinary empty,
+partial, nonempty and exchange/selection override variants remain rejected.
+Tests cover selector reason priority, no original-look mutation, absent/replaced
+logical looks on resume, naked preset validation and roundtrip, bathing slot
+persistence, legacy defaults, no bathing slot in ordinary equipment fallback.
+Existing runtime-aware MagicTarget detector, tail fix, FSMP adapter, runtime
+hook validation, OStim and generated-item reclaim implementation preserved.
+Changed-file allowlist, all old files retained, relevant object timestamps,
+SKSE exports, trial string and packed version verified.
+New feature game behavior/UI not yet tested in game. Player-only trial.
+No deployment, GitHub synchronization or publishing performed.
+DLL SHA256: D841C190E90B52A148F02968B5E67DBB211C8FFC9764E46BAFD06B948853BF56

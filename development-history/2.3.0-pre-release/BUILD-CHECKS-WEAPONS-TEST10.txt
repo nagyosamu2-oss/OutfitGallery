@@ -1,0 +1,22 @@
+Outfit Gallery weapons-test10 / metadata 2.2.11.5 / 2026-11-24
+Based on test9, NOT test7/8. Game behavior NOT verified.
+MSVC Release build completed; 66/66 selected tests passed, with new queue-policy cases.
+TrashVirtualPathSafety excluded for existing environment limitation, not passed.
+1.6.1170-only native queued-weapon attachment integration. No additional camera
+transition, frame wait, direct queue writes or whole-actor model refresh.
+The native routine was read from running 1.6.1170 and resolved via Address Library
+ID 40439. Original caller and native body demonstrate a single player argument.
+Original direct callees: ID 19769 / weapon attachment. No replacement/hook added.
+Native call is gated by exact runtime, player 3D/lifecycle and free-camera checks,
+every queued weapon matching this selection and its actual hand, exact function
+range (0x128 bytes), and full native-body FNV1a64 EC70651749347764.
+Empty queue, foreign pending weapons, wrong hand, unvalidated runtime or modified
+native body skips the new call. Once per existing game-thread equipment task.
+Engine owns queue processing/clearing. No manual node/queue/camera writes added.
+Tests cover empty queue, one/two valid entries, mixed foreign and stale-hand entries.
+Previous weapon identity/protection, clothing trial preservation, and no-generation
+policy retained. Auto clothing retains held weapons/spells and ignores weapon links.
+Archive/version/exports/object timestamps/source allowlist and ZIP contents verified.
+No game deployment, gameplay operation, synchronization or publication performed.
+Build and policy tests do NOT establish in-game safety or visual success.
+DLL SHA256: 55DE2470FB74AFF3800FDEFC05FACF70A0E58C06AA45CD8F1DBA42CCB7DFD7F9

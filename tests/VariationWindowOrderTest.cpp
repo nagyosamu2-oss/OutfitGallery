@@ -218,6 +218,25 @@ void PointerHoverFrames() {
         ImGui::End();ImGui::Render();
     }
 }
+void StableContextFrames(bool portrait) {
+    const float width=720;
+    for(int frame=0;frame<120;++frame) {
+        ImGui::NewFrame();ImGui::SetNextWindowSize({900,900});ImGui::Begin("Stable context host");
+        if(frame==0)ImGui::OpenPopup("Stable context");
+        ImGui::SetNextWindowSizeConstraints({width,0},{width,950});
+        ImGui::SetNextWindowSize({width,0},ImGuiCond_Always);
+        if(ImGui::BeginPopup("Stable context")) {
+            const float area=ImGui::GetContentRegionAvail().x;
+            ImGui::TextUnformatted("Rename / registered weapons");
+            ImGui::BeginGroup();ImGui::BeginChild("Categories",{area*.50f,250});
+            for(int n=0;n<6;++n)ImGui::Button("Category");ImGui::EndChild();
+            ImGui::SameLine();ImGui::Dummy({area*.46f,area*.46f*(portrait?1.4f:.8f)});ImGui::EndGroup();
+            Check(std::abs(ImGui::GetWindowSize().x-width)<1.f,"context width must not shrink across portrait frames");
+            if(frame==119)ImGui::CloseCurrentPopup();ImGui::EndPopup();
+        }else Check(false,"context must stay open");
+        ImGui::End();ImGui::Render();
+    }
+}
 int main(){try {
     ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.LogFilename=nullptr;io.DisplaySize={1920,1080};io.DeltaTime=1.f/60;
     unsigned char* pixels;int width,height;io.Fonts->GetTexDataAsRGBA32(&pixels,&width,&height);
@@ -233,6 +252,7 @@ int main(){try {
         LayoutFrame(count,160*scale,240*scale,scale);
         LayoutFrame(count,300*scale,300*scale,scale);
     }
+    StableContextFrames(false);StableContextFrames(true);
     PointerHoverFrames();
     WheelFrames();
     PadRevealFrames();

@@ -1,0 +1,38 @@
+Outfit Gallery weapons-test36 / metadata 2.2.12.15 / 2026-11-25
+MSVC Release completed; 68/68 selected tests passed, including the new model
+refresh batch test. TrashVirtualPathSafety excluded for known environment
+limitation, not passed. Assertions enabled for the new Release test.
+
+Scope: manual full player outfits with a linked shield only. Keep the existing
+Actor::Update3DModel call; defer the completed clothing update until after the
+shield delta, and flush before selected weapon model attachment. The pending
+clothing request flushes even if the shield is already held or the shield-only
+refresh guard is false. Fallback on weapon failure; later rollback changes may
+still request additional updates. No persistent state or new background task.
+
+ModelRefreshBatch owns callbacks and a same-thread scoped owner token, not actor
+lifetime. No inventory or ExtraDataList caching. Other actors and other threads
+retain immediate refresh behavior. No new camera transitions, engine function
+addresses, hooks, memory patches or direct scene-node writes.
+
+Test cases cover two requests -> one update, update before model attachment,
+already-held shield, exception fallback, no-work scope, actor/thread isolation,
+nested scopes, later rollback update, callback failure and scope reset.
+
+Native source normalized against35: Equipment.cpp changes only model-refresh
+dispatch/timing; Weapons.cpp changes only refresh dispatch/flush before existing
+attachment; main changes only scoped batching/flush and release metadata.
+All other source and test files unchanged, except new header/test and CMake.
+Thus identity validation, selection, generation, cleanup, original restoration,
+co-save formats, native attachment checks, UI, automatic outfits and test35
+library cache/diagnostic gating remain unchanged.
+
+combined-model-refresh timing is nested within apply-or-restore-weapons for
+batched outfits; model-refresh-deferred does not measure the actual update.
+Compare total CPU time with equal diagnostic settings. GPU presentation and
+runtime performance improvement remain unverified. No promised speedup for
+outfits without shields. Same synchronous full-model refresh remains.
+
+Exports, packed metadata, object/header timestamps, exact source scope,
+ZIP contents/integrity and all previous archive hashes verified.
+No MO2 deployment, live user data edits, gameplay or publication performed.

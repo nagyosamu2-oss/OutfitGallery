@@ -1,0 +1,22 @@
+Outfit Gallery weapons-test11 / metadata 2.2.11.6 / 2026-11-24
+Owned-weapon random try-on/reroll/recovery stage. No unowned generation/reclaim yet.
+MSVC Release build completed; 66/66 selected tests passed, including UBE/owner pool cases.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Resolve owned individual selection and capture preview original before clothing rebuild.
+Retain the first original weapons/ammo/spells through rerolls, with strict availability
+preflight and refusal while recovery is pending. Persist selected identities in draw result.
+Restore clothing before original weapons; verify original hands/ammo/individuals
+before clearing the recovery record; retain pending-recovery status on failure.
+Re-use the test10 native queue path after clothing customization/wear.
+No new camera operations or native addresses; measured attachment helper and policy unchanged.
+Weapon owner matching retains original/UBE pools without unrelated shared overrides.
+Non-playable/dynamic/bound weapon candidates excluded; bound originals refused.
+Partial application errors end the trial and attempt restoration instead of retaining a partial look.
+Automatic clothing still preserves held weapons/spells and does not apply weapon links.
+Native queue path remains 1.6.1170-only, guarded by lifecycle, selected/held queue entries,
+runtime, unwind range and full native-body hash EC70651749347764.
+Build/policy tests and source-order checks do NOT establish in-game draw/restore behavior.
+No deployment, gameplay operation, synchronization or publication performed.
+Changed-file allowlist, old-file retention, object timestamps, exports/version, native
+helper identity, no-generation constraints, previous archives and ZIP contents verified.
+DLL SHA256: 6BC737CAB03FF23C4624F2085C9D6273B95D2472C3700277B8C2312F6F2D6437

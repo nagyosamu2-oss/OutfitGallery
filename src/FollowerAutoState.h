@@ -39,6 +39,7 @@ inline void Validate(const AutoOutfitSettings& s) {
     for(const auto& p:s.slots) if(!p.empty() && (p.size()>240 || p.find_first_of("/\\:")!=std::string::npos ||
         p.find('\0')!=std::string::npos || std::filesystem::path(p).extension()!=".png")) throw std::runtime_error("Invalid follower outfit photo");
     if(!s.slots[28].empty() || !s.slots[29].empty()) throw std::runtime_error("Follower cold region outfits are not supported");
+    if(!s.slots[30].empty()) throw std::runtime_error("Follower bathing appearance is not supported in this trial");
     for(unsigned i=23;i<=25;++i) if(!s.slots[i].empty()) throw std::runtime_error("Follower crafting outfits are not supported");
 }
 inline std::string Encode(const AutoOutfitSettings& s) {

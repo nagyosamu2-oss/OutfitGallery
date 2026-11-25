@@ -1,11 +1,11 @@
 // Renderer-only panel. No engine pointers, no game mutations.
 const char* AutoPlaceLabel(unsigned n) {
-    static constexpr std::array<const char*,30> labels{"Default","Town / City","Player home","Inn","Combat base","Night","Rain","Snow","Dungeon","Temple","Swimming","Fort Dawnguard","College of Winterhold","Dark Brotherhood sanctuaries","Jorrvaskr","Bards College","Ragged Flagon","Blue Palace","Combat: Melee","Combat: Magic","Combat: Archery","Combat: Unarmed","Sneaking","Smithing (test)","Alchemy (test)","Enchanting (test)","Shop","Sleeping","Cold region","Cold exposure"};
+    static constexpr std::array<const char*,31> labels{"Default","Town / City","Player home","Inn","Combat base","Night","Rain","Snow","Dungeon","Temple","Swimming","Fort Dawnguard","College of Winterhold","Dark Brotherhood sanctuaries","Jorrvaskr","Bards College","Ragged Flagon","Blue Palace","Combat: Melee","Combat: Magic","Combat: Archery","Combat: Unarmed","Sneaking","Smithing (test)","Alchemy (test)","Enchanting (test)","Shop","Sleeping","Cold region","Cold exposure","Bathing"};
     return n<labels.size()?labels[n]:"Default";
 }
 // Presentation order only: saved slot IDs and policy priority remain unchanged.
-constexpr std::array<unsigned,30> AutoDisplayOrder{0,1,2,3,27,26,9,8,4,18,19,20,21,22,10,28,29,5,6,7,11,12,13,14,15,16,17,23,24,25};
-static_assert([] {std::array<bool,30> seen{};for(auto slot:AutoDisplayOrder){if(slot>=seen.size() || seen[slot]) return false;seen[slot]=true;}return true;}());
+constexpr std::array<unsigned,31> AutoDisplayOrder{0,1,2,3,27,26,30,9,8,4,18,19,20,21,22,10,28,29,5,6,7,11,12,13,14,15,16,17,23,24,25};
+static_assert([] {std::array<bool,31> seen{};for(auto slot:AutoDisplayOrder){if(slot>=seen.size() || seen[slot]) return false;seen[slot]=true;}return true;}());
 const char* AutoCardLabel(unsigned slot) {
     return slot==12?"Mage College":slot==13?"Dark Brotherhood":AutoPlaceLabel(slot);
 }
@@ -15,7 +15,7 @@ std::uint32_t PanelFollowerID() {return autoUITarget;}
 AutoOutfitSettings PanelAutoSettings() {
     if(const auto id=PanelFollowerID()) return GetFollowerAuto(id).settings;
     AutoOutfitSlots slots;{std::scoped_lock lock(autoMutex);slots=autoSlots;}
-    return {slots,autoDelaySeconds.load(),autoColumns,ostimRecoverySeconds.load(),autoEnabled.load(),autoPaused.load(),autoCombatEnabled.load(),autoHideAssignButtons,autoSneakDelaySeconds.load(),autoCombatIntervalSeconds.load()};
+    return {slots,autoDelaySeconds.load(),autoColumns,ostimRecoverySeconds.load(),autoEnabled.load(),autoPaused.load(),autoCombatEnabled.load(),autoHideAssignButtons,autoSneakDelaySeconds.load(),autoCombatIntervalSeconds.load(),autoLinkedWeapons.load()};
 }
 bool SaveAutoOutfitPreferences(const AutoOutfitSlots& slots,int seconds,int columns,bool rearm,int recovery=-1,int sneak=-1,int combatInterval=-1,int hidden=-1) {
     if(const auto id=PanelFollowerID()) {
@@ -33,7 +33,7 @@ bool SaveAutoOutfitPreferences(const AutoOutfitSlots& slots,int seconds,int colu
         if(recovery<0) recovery=ostimRecoverySeconds.load();
         if(combatInterval<0) combatInterval=autoCombatIntervalSeconds.load();
         if(sneak<0) sneak=autoSneakDelaySeconds.load();
-        WriteAutoOutfitSettings({slots,seconds,columns,recovery,autoEnabled.load(),autoPaused.load(),autoCombatEnabled.load(),nextHidden,sneak,combatInterval},autoFile);
+        WriteAutoOutfitSettings({slots,seconds,columns,recovery,autoEnabled.load(),autoPaused.load(),autoCombatEnabled.load(),nextHidden,sneak,combatInterval,autoLinkedWeapons.load()},autoFile);
         autoHideAssignButtons=nextHidden;
         autoCombatIntervalSeconds=combatInterval;ostimRecoverySeconds=recovery;autoSneakDelaySeconds=sneak;
         {std::scoped_lock lock(autoMutex); autoSlots=slots;}
@@ -44,12 +44,13 @@ bool SaveAutoOutfitPreferences(const AutoOutfitSlots& slots,int seconds,int colu
     }catch(const std::exception& e) {SetStatus(e.what()); return false;}
 }
 bool AssignAutoPhoto(unsigned slot,const std::string& photo) {
-    if((!PanelFollowerID() && !autoSlotsWritable) || !libraryWritable || slot>=30 || (PanelFollowerID() && ((slot>=23 && slot<=25) || slot>=28))) return false;
+    if((!PanelFollowerID() && !autoSlotsWritable) || !libraryWritable || slot>=31 || (PanelFollowerID() && ((slot>=23 && slot<=25) || slot>=28))) return false;
     if(!photo.empty()) {
         std::scoped_lock lock(presetsMutex);
         const auto it=std::find_if(presets.begin(),presets.end(),[&](const auto& p){return p.photo==photo;});
         const auto label=library.labels.find(photo);
-        if(it==presets.end() || it->slotMask || it->accessories || it->exchangeSlots ||
+        if(it!=presets.end() && it->bathingNude && slot!=30) {SetStatus("This undressed preset is for the Bathing appearance slot only.");return false;}
+        if(it==presets.end() || it->weapons || it->slotMask || it->accessories || it->exchangeSlots ||
            (label!=library.labels.end() && (label->second.deleted || label->second.exchangeSlots))) {
             SetStatus("Assign a full outfit without slot overrides"); return false;
         }
@@ -67,7 +68,7 @@ bool SaveAutoOutfitToggles(bool enabled,bool paused,bool combat,bool playerOnly=
     }
     try {
         AutoOutfitSlots slots; {std::scoped_lock lock(autoMutex);slots=autoSlots;}
-        WriteAutoOutfitSettings({slots,autoDelaySeconds.load(),autoColumns,ostimRecoverySeconds.load(),enabled,paused,combat,autoHideAssignButtons,autoSneakDelaySeconds.load(),autoCombatIntervalSeconds.load()},autoFile);
+        WriteAutoOutfitSettings({slots,autoDelaySeconds.load(),autoColumns,ostimRecoverySeconds.load(),enabled,paused,combat,autoHideAssignButtons,autoSneakDelaySeconds.load(),autoCombatIntervalSeconds.load(),autoLinkedWeapons.load()},autoFile);
         const bool rearm=enabled!=autoEnabled.load() || combat!=autoCombatEnabled.load();
         autoEnabled=enabled; autoPaused=paused; autoCombatEnabled=combat;
         if(rearm) ++autoRevision;
@@ -115,7 +116,8 @@ void RenderGalleryTitle(bool& opened) {
     const float toolsGap=std::max(gap*3.f,UI::GetFontSize()*1.2f);
     const float toolsWidth=studioFollower?0.f:UI::CalcTextSize(toolsLabel).x+UI::GetStyle()->FramePadding.x*2.f+toolsGap;
     const float modeWidth=UI::CalcTextSize(normalLabel).x+UI::CalcTextSize(transmogLabel).x+UI::GetStyle()->FramePadding.x*4.f+gap+toolsWidth;
-    const float controlsWidth=buttonWidth+followerWidth+closeWidth+gap*2.f;
+    const float columnsWidth=closeWidth+UiPx(20.f);
+    const float controlsWidth=columnsWidth+buttonWidth+followerWidth+closeWidth+gap*3.f;
     const float titleInset=effectiveMode?std::max(2.f,closeWidth*.065f)+UI::GetStyle()->ItemInnerSpacing.x:0.f;
     const float titleWidth=UI::CalcTextSize(title).x+titleInset;
     const bool controlsWrap=titleWidth+gap+controlsWidth>right;
@@ -165,6 +167,10 @@ void RenderGalleryTitle(bool& opened) {
     const float controlsY=controlsWrap?start.y+closeWidth+gap:start.y;
     const float x=std::max(start.x,start.x+right-controlsWidth);
     UI::SetCursorPos({x,controlsY});
+    if(UI::Button("##titleCycleColumns",{columnsWidth,closeWidth})) {GalleryColumns()=GalleryColumns()==6?2:GalleryColumns()+1;SaveSettingsIfDue(true);}
+    DrawColumnCountIcon(closeWidth);
+    if(UI::IsItemHovered()) {UI::BeginTooltip();UI::Text(Tr("Columns: %d (click to cycle)"),ThumbnailColumns(GalleryColumns(),GalleryPortrait()));UI::TextUnformatted("Back / View");UI::EndTooltip();}
+    UI::SameLine();
     const bool selecting=followerTargeting.load();
     if(selecting) {
         UI::PushStyleColor(UI::ImGuiCol_Button,UI::ImVec4{.55f,.43f,.19f,1.f});
@@ -237,20 +243,47 @@ void RenderAutoOutfitPanel(UI::ImVec2 screen) {
         std::string targetName;
         {std::scoped_lock lock(statusMutex);targetName=studioActorName;}
         UI::Text("%s: %s",Tr("Target"),followerID?targetName.c_str():Tr("Player"));
-        if(followerID) UI::TextWrapped("%s",Tr("Settings are saved when you save the game (up to two followers).\nEnabling automatic outfits disables fixed outfit maintenance."));
-        bool enabled=panelEnabled, paused=panelPaused, combat=panelCombat;
-        UI::BeginDisabled(!panelWritable || !libraryWritable);
-        if(UI::Checkbox(Label("Enable automatic outfits"),&enabled)) SaveAutoOutfitToggles(enabled,paused,combat);
         const char* pauseText=panelPaused?"Resume":"Pause";
-        AutoSameLineIfFits(UI::CalcTextSize(Tr(pauseText)).x+UI::GetStyle()->FramePadding.x*2.f);
-        UI::BeginDisabled(!panelEnabled);
+        const float pauseWidth=UI::CalcTextSize(Tr(pauseText)).x+UI::GetStyle()->FramePadding.x*2.f;
+        const float rowEnd=UI::GetWindowPos().x+UI::GetWindowSize().x-UI::GetStyle()->WindowPadding.x-UI::GetStyle()->ScrollbarSize;
+        if(UI::GetItemRectMax().x+UiPx(28.f)+pauseWidth<=rowEnd)UI::SameLine(0,UiPx(28.f));
+        UI::BeginDisabled(!panelWritable || !libraryWritable || !panelEnabled);
         if(UI::Button(Label(pauseText))) SaveAutoOutfitToggles(panelEnabled,!panelPaused,panelCombat);
         UI::EndDisabled();
+        if(followerID) UI::TextWrapped("%s",Tr("Settings are saved when you save the game (up to two followers).\nEnabling automatic outfits disables fixed outfit maintenance."));
+        bool enabled=panelEnabled, combat=panelCombat;
+        UI::BeginDisabled(!panelWritable || !libraryWritable);
+        if(UI::Checkbox(Label("Enable automatic outfits"),&enabled)) SaveAutoOutfitToggles(enabled,panelPaused,combat);
         AutoSameLineIfFits(UI::CalcTextSize(Tr("Combat auto-switch")).x+UI::GetFrameHeight()+UI::GetStyle()->ItemInnerSpacing.x);
         if(UI::Checkbox(Label("Combat auto-switch"),&combat)) SaveAutoOutfitToggles(panelEnabled,panelPaused,combat);
         UI::EndDisabled();
         AutoSameLineIfFits(UI::GetFrameHeight());
         if(UI::Button("?##autoHelp")) UI::OpenPopup("Auto outfit help");
+        UI::BeginDisabled(!panelWritable || !libraryWritable);
+        if(!followerID) {
+            AutoSameLineIfFits(UI::CalcTextSize(Tr("Apply linked weapons")).x+UI::GetFrameHeight()+UI::GetStyle()->ItemInnerSpacing.x);
+            bool linked=autoLinkedWeapons.load();
+            if(UI::Checkbox(Label("Apply linked weapons"),&linked)) {
+                auto next=PanelAutoSettings();next.applyLinkedWeapons=linked;
+                try {WriteAutoOutfitSettings(next,autoFile);autoLinkedWeapons=linked;++autoRevision;}
+                catch(const std::exception& e){SetStatus(e.what());}
+            }
+            if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("Apply associated weapons during automatic outfits. See ? for details."));
+            UI::EndDisabled();
+            AutoSameLineIfFits(UI::GetFrameHeight());
+            if(UI::Button("?##linkedWeaponHelp"))UI::OpenPopup("Linked weapon help");
+            UI::SetNextWindowSize({screen.x*.30f,0},UI::ImGuiCond_Appearing);
+            if(UI::BeginPopup("Linked weapon help")) {
+                UI::TextUnformatted(Tr("Apply linked weapons"));
+                UI::Separator();
+                UI::TextWrapped("%s",Tr("Applies the outfit's linked weapons. Outfits without a link keep current weapons."));
+                UI::Spacing();
+                UI::TextWrapped("%s",Tr("Off by default. Combat base weapons apply once per battle. Weapon-style, sleeping, swimming, crafting and bathing outfits keep current weapons. Transmog keeps actual equipment."));
+                UI::EndPopup();
+            }
+            UI::BeginDisabled(!panelWritable || !libraryWritable);
+        }
+        UI::EndDisabled();
         UI::SetNextWindowSize({screen.x*.40f,screen.y*.60f},UI::ImGuiCond_Appearing);
         if(UI::BeginPopup("Auto outfit help")) {
             UI::TextWrapped("%s",Tr("Combat testing: armor and effects change during combat. Not verified across mod setups; use a test save."));
@@ -385,10 +418,10 @@ void RenderAutoOutfitPanel(UI::ImVec2 screen) {
             }
             else UI::Button(Tr("Drop outfit here"),{width,cardHeight+frameY*2.f});
             const auto photoMin=UI::GetItemRectMin(),photoMax=UI::GetItemRectMax();
-            if((n==27 || n==28 || n==29) && slots[n].empty()) {
+            if((n==27 || n==28 || n==29 || n==30) && slots[n].empty()) {
                 // Draw within the photo/button, without adding a tall layout
                 // item beneath this card or changing its drag/drop hit area.
-                const char* note=Tr(n==28?"Region only.\nChoose either this or Cold exposure.":n==29?"Region, night, rain and snow determine the rule.\nWorks with Survival Mode OFF.":"Avoid using other sleepwear features at the same time.");
+                const char* note=Tr(n==30?"Appearance only while bathing.\nSave an undressed outfit, swimsuit or towel.\nRequires automatic outfits and bathing pause ON.":n==28?"Region only.\nChoose either this or Cold exposure.":n==29?"Region, night, rain and snow determine the rule.\nWorks with Survival Mode OFF.":"Avoid using other sleepwear features at the same time.");
                 const float padding=std::max(4.f,UI::GetFontSize()*.25f);
                 const float wrap=std::max(1.f,photoMax.x-photoMin.x-padding*2.f);
                 float noteFont=UI::GetFontSize()*(n==27?1.f:.8f);
@@ -398,7 +431,7 @@ void RenderAutoOutfitPanel(UI::ImVec2 screen) {
                 // Both cold cards use the same font size, fitting the longer
                 // translated caption so column count/language cannot split sizes.
                 const auto fitHeight=[&] {
-                    if(n==27)return textSize.y;
+                    if(n==27 || n==30)return textSize.y;
                     const auto region=UI::ImFontManger::CalcTextSizeA(UI::GetFont(),noteFont,FLT_MAX,wrap,Tr("Region only.\nChoose either this or Cold exposure."),nullptr,nullptr);
                     const auto weather=UI::ImFontManger::CalcTextSizeA(UI::GetFont(),noteFont,FLT_MAX,wrap,Tr("Region, night, rain and snow determine the rule.\nWorks with Survival Mode OFF."),nullptr,nullptr);
                     return std::max(region.y,weather.y);

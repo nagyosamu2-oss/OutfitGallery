@@ -1,0 +1,18 @@
+Outfit Gallery weapons-test33 / metadata 2.2.12.12 / 2026-11-25
+MSVC Release completed; 67/67 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Organizer tab context menus support creation/type selection, rename, removal of
+category membership only. Edits stay in the organizer draft until Save and close.
+Custom tab drag payload is separate from photo payload, bounded and validated by ID
+and matching type. Mutations happen after the tab strip snapshot renders, on delivery
+only; hover never changes order. Root tabs remain fixed, cross-type drops rejected.
+Drag/drop before/after uses target half. Existing edge autoscroll covers tab drags.
+New tab defaults match source type; existing tab type cannot change. Limit remains64.
+Cancel discards tab edits; the final existing CommitLibrary path alone writes library.
+Tests cover creation, duplicate/invalid/type/limit guards, rename, removal preserving
+photos/weapon links/other memberships, stable type-scoped drag ordering and draft
+isolation, plus save/reopen category name and CollectionTabs order persistence.
+Native equipment/weapon/cleanup/smithing/automatic/try-on and Tick unchanged from32.
+Exports/version/object timestamps/source scope/ZIP integrity/prior archives checked.
+New in-game context menus, tab drag and mixed photo/tab interactions need verification.
+No MO2 deployment, live user data edits, gameplay or publication performed.

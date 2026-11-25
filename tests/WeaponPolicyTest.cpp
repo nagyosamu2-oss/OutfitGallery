@@ -1,0 +1,327 @@
+#include "WeaponPolicy.h"
+#include "OutfitWeaponReturn.h"
+#include "WeaponSmithingPolicy.h"
+#include <limits>
+#include "WeaponInstanceBindings.h"
+#include "WeaponAttachmentPolicy.h"
+#include "WeaponGenerationPolicy.h"
+#include "Presets.h"
+#include "WeaponAssignment.h"
+#include <cassert>
+#include <filesystem>
+#include <fstream>
+#include <chrono>
+int main() {
+    using namespace Gallery;
+    {
+        using namespace OutfitWeaponReturn;
+        const auto hands=[](unsigned id,unsigned uid,const char* hand="right") {
+            Hands h;h.weapons.weapons=true;Item i;i.plugin="Pack.esp";i.localID=id;i.kind="weapon";i.hand=hand;i.name="Saved weapon";i.preferred={true,42,static_cast<std::uint16_t>(uid),{}};h.weapons.items={i};return h;
+        };
+        const auto bow=hands(10,1),sword=hands(20,2),axe=hands(30,3),manual=hands(20,4);
+        State chain;chain.Begin(bow,true,true);chain.Applied(sword);chain.Begin(sword,true,true);chain.Applied(axe);chain.Begin(axe,false,true);
+        assert(chain.active && SameHands(chain.original,bow) && SameHands(chain.expected,axe));
+        auto consumed=axe;Item arrow;arrow.plugin="Arrows.esp";arrow.localID=50;arrow.kind="ammo";consumed.weapons.items.push_back(arrow);
+        assert(SameHands(consumed,axe));
+        auto smithing=axe;smithing.weapons.items[0].smithing.health=2.f;assert(SameHands(smithing,axe));
+        const auto identity=[](std::uint32_t id)->std::optional<std::uint32_t>{return id;};
+        const auto bytes=Encode(chain);auto loaded=Decode(bytes,identity);
+        assert(loaded.active && SameHands(loaded.original,bow) && SameHands(loaded.expected,axe));
+        loaded.Begin(manual,false,true);assert(!loaded.active); // deliberate change wins, no restore
+        chain.Begin(manual,true,true);assert(SameHands(chain.original,manual)); // new baseline after manual choice
+        chain.Begin(manual,false,false);assert(!chain.active);
+        State naked;naked.Begin(Hands{},true,true);naked.Applied(sword);
+        assert(Decode(Encode(naked),identity).original.weapons.items.empty());
+        State spell;auto magic=Hands{};magic.spells={100,200};spell.Begin(magic,true,true);spell.Applied(sword);
+        const auto remapped=Decode(Encode(spell),[](std::uint32_t id)->std::optional<std::uint32_t>{return id+1;});
+        assert(remapped.original.spells[0]==101 && remapped.original.spells[1]==201);
+        auto changedSpell=sword;changedSpell.spells[1]=100;spell.Begin(changedSpell,false,true);assert(!spell.active);
+        const auto rejects=[&](const std::string& input) {bool rejected=false;try{Decode(input,identity);}catch(...){rejected=true;}assert(rejected);};
+        auto json=nlohmann::json::parse(bytes);
+        for(const auto* field:{"uid","scope"}) {auto bad=json;bad["original"]["items"][0][field]=0;rejects(bad.dump());}
+        {auto bad=json;bad["original"]["items"][0]["uid"]=65536;rejects(bad.dump());}
+        {auto bad=json;bad["original"]["items"][0]["id"]=-1;rejects(bad.dump());}
+        {auto bad=json;bad["original"]["items"][0]["kind"]="spell";rejects(bad.dump());}
+        {auto bad=json;bad["expected"]["items"].push_back(bad["expected"]["items"][0]);rejects(bad.dump());}
+        {auto bad=json;bad["original"]["spells"]={1};rejects(bad.dump());}
+        {auto bad=json;bad["original"]["items"][0]["plugin"]="../bad.esp";rejects(bad.dump());}
+        rejects("{");rejects(std::string(maxBytes+1,'x'));
+        bool unresolved=false;try {State x;x.Begin(magic,true,true);x.Applied(sword);Decode(Encode(x),[](std::uint32_t)->std::optional<std::uint32_t>{return {};});}catch(...){unresolved=true;}assert(unresolved);
+        loaded.Cancel();assert(!loaded.active); // load/revert/NewGame reset
+    }
+
+    {
+        using WeaponPolicy::ClearForUnlinkedOutfit;
+        assert(ClearForUnlinkedOutfit(true,true,true,true,false));
+        assert(!ClearForUnlinkedOutfit(false,true,true,true,false));
+        assert(!ClearForUnlinkedOutfit(true,false,true,true,false));
+        assert(!ClearForUnlinkedOutfit(true,true,false,true,false));
+        assert(!ClearForUnlinkedOutfit(true,true,true,false,false));
+        assert(!ClearForUnlinkedOutfit(true,true,true,true,true));
+    }
+    {
+        using namespace WeaponPolicy;
+        const HeldState swordShield{10,20,0};
+        assert(CanToggleOff(true,false,false,2,true,swordShield,swordShield,false));
+        assert(!CanToggleOff(false,false,false,2,true,swordShield,swordShield,false));
+        assert(!CanToggleOff(true,true,false,2,true,swordShield,swordShield,false));
+        assert(!CanToggleOff(true,false,true,2,true,swordShield,swordShield,false));
+        assert(!CanToggleOff(true,false,false,0,true,{},{},false));
+        assert(!CanToggleOff(true,false,false,2,false,swordShield,swordShield,false)); // same base, different UID
+        assert(!CanToggleOff(true,false,false,2,true,swordShield,{10,21,0},false));
+        assert(!CanToggleOff(true,false,false,1,true,{10,0,0},swordShield,false));
+        assert(CanToggleOff(true,false,false,1,true,{10,0,0},{10,10,0},true));
+        assert(!CanToggleOff(true,false,false,2,true,{10,0,30},{10,0,31},true));
+    }
+    {
+        Item held;held.plugin="SwordPack.esp";held.kind="weapon";
+        Preset weapon;weapon.weapons=true;weapon.items={held};weapon.photo="weapon.png";
+        Item body;body.kind="armor";body.plugin="swordpack.ESP";
+        Preset related;related.photo="related.png";related.name="Renamed freely";related.items={body};
+        Preset other=related;other.photo="other.png";other.items[0].plugin="Other.esp";other.name=weapon.name;
+        Preset partial=related;partial.photo="partial.png";partial.slotMask=8;
+        Library lib;
+        assert(WeaponAssignmentPolicy::RelatedSource(related,weapon));
+        assert(!WeaponAssignmentPolicy::RelatedSource(other,weapon));
+        assert(!WeaponAssignmentPolicy::RelatedSource(partial,weapon));
+        assert(WeaponAssignmentPolicy::RelatedPhotos({other,related,partial},weapon,lib)==std::set<std::string>{"related.png"});
+        auto order=std::vector<Preset>{other,related};
+        WeaponAssignmentPolicy::SortRelatedFirst(order,{"related.png"});
+        assert(order.front().photo=="related.png" && order.back().photo=="other.png");
+        lib.labels[related.photo].deleted=true;
+        assert(WeaponAssignmentPolicy::RelatedPhotos({related},weapon,lib).empty());
+        weapon.items[0].kind="armor";assert(WeaponAssignmentPolicy::RelatedSource(related,weapon));
+        weapon.items[0].kind="ammo";assert(!WeaponAssignmentPolicy::RelatedSource(related,weapon));
+    }
+    {
+        using namespace WeaponSmithingPolicy;
+        assert(GenerationHealth(1.7f,true)==1.7f && GenerationHealth(1.7f,false)==1.f);
+        for(const float health:{1.f,0.f,-2.f,std::numeric_limits<float>::infinity(),std::numeric_limits<float>::quiet_NaN()}) {
+            assert(GenerationHealth(health,true)==1.f);
+            assert(!FreshRequest(true,true,true,0,health));
+        }
+        assert(FreshRequest(true,true,true,0,1.7f));
+        assert(!FreshRequest(false,true,true,0,1.7f));
+        assert(!FreshRequest(true,false,true,0,1.7f));
+        assert(!FreshRequest(true,true,false,0,1.7f));
+        assert(!FreshRequest(true,true,true,1,1.7f));
+        assert(!FreshRequest(true,true,true,-1,1.7f));
+        assert(SavedHealthAllowed(true,false,true,1.7f));
+        assert(SavedHealthAllowed(false,true,false,1.7f));
+        assert(!SavedHealthAllowed(false,false,true,1.7f));
+        assert(!SavedHealthAllowed(true,false,false,1.7f)); // ammo
+    }
+    {
+        const PreferredItem saved{true,1001,1,{}},generated{true,2005,5,{}};
+        WeaponInstanceBindings bindings;
+        // Missing weapon generated as a fresh singleton, then tempered. A second
+        // untempered copy must not make the successfully chosen ID disappear.
+        assert(!bindings.Find(0x12EB7,saved));
+        assert(bindings.Remember(0x12EB7,saved,generated));
+        const auto wanted=bindings.Find(0x12EB7,saved);assert(wanted && wanted->id==5 && wanted->scope==2005);
+        assert(!bindings.Find(0x12EB7,saved,false)); // never redirect preview/live originals
+        assert(WeaponPolicy::ChooseRegistered(true,1,2,1,false,true)==WeaponPolicy::RegisteredChoice::Exact);
+        // A binding is not permission to choose any copy when its target is gone,
+        // duplicated, in a foreign scope, or requested in both hands.
+        for(const auto choice:{WeaponPolicy::ChooseRegistered(true,0,2,1,false,true),
+                              WeaponPolicy::ChooseRegistered(false,1,2,1,false,true),
+                              WeaponPolicy::ChooseRegistered(true,2,2,1,false,true),
+                              WeaponPolicy::ChooseRegistered(true,1,2,1,true,true)})
+            assert(choice==WeaponPolicy::RegisteredChoice::Reject);
+        assert(!bindings.Find(0x12EB8,saved));
+        assert(!bindings.Find(0x12EB7,{true,9999,1,{}}));
+        assert(!bindings.Remember(0,saved,generated));
+        assert(!bindings.Remember(0xFF001234,saved,generated));
+        assert(!bindings.Remember(0x12EB7,{},generated));
+        assert(!bindings.Remember(0x12EB7,saved,{true,0,5,{}}));
+        const auto bytes=bindings.Encode();
+        auto loaded=WeaponInstanceBindings::Decode(bytes,[](std::uint32_t form)->std::optional<std::uint32_t>{return form+0x1000000;});
+        assert(loaded.Find(0x1000000+0x12EB7,saved)->id==5 && !loaded.Find(0x12EB7,saved));
+        auto absent=WeaponInstanceBindings::Decode(bytes,[](std::uint32_t)->std::optional<std::uint32_t>{return {};});assert(absent.Empty());
+        const auto identity=[](std::uint32_t form)->std::optional<std::uint32_t>{return form;};
+        for(const auto& bad:std::vector<std::string>{"{}","[[]]","[[1,1,1,1,65536]]","[[1,0,1,1,1]]","[[1,1,-1,1,1]]","[[1,1,1,1,1.0]]","[[4278190081,1,1,1,1]]",bytes.substr(0,bytes.size()-1),
+             "[[1,1,1,2,2],[1,1,1,3,3]]"}) {
+            bool rejected=false;try{(void)WeaponInstanceBindings::Decode(bad,identity);}catch(...){rejected=true;}assert(rejected);
+        }
+        bool collision=false;try{(void)WeaponInstanceBindings::Decode("[[1,1,1,2,2],[2,1,1,3,3]]",[](std::uint32_t)->std::optional<std::uint32_t>{return 1;});}catch(...){collision=true;}assert(collision);
+        auto sameSave=WeaponInstanceBindings::Decode(bytes,identity);
+        assert(sameSave.Find(0x12EB7,saved)->scope==2005);
+        sameSave={};assert(!sameSave.Find(0x12EB7,saved)); // new game/load reset
+        for(unsigned n=0;n<WeaponInstanceBindings::limit;++n)
+            assert(sameSave.Remember(0x12EB7,{true,10000+n,1,{}},generated));
+        assert(!sameSave.Remember(0x12EB7,{true,999999,1,{}},generated));
+        assert(sameSave.Remember(0x12EB7,{true,10000,1,{}},{true,3006,6,{}}));
+        assert(sameSave.Find(0x12EB7,{true,10000,1,{}})->id==6);
+        assert(WeaponInstanceBindings::Decode(sameSave.Encode(),identity).Size()==WeaponInstanceBindings::limit);
+    }
+    {
+        Preset a;a.photo="a.png";Preset b=a;b.photo="b.png";b.weaponPhoto="missing.png";
+        Preset c=a;c.photo="c.png";c.weaponPhoto="embedded.png";
+        Preset d=a;d.photo="d.png";d.weaponPhoto="embedded.png";
+        Library links;links.labels[c.photo].weaponPhoto="";links.labels[a.photo].weaponPhoto="linked.png";
+        std::vector<Preset> order{c,a,d,b};
+        WeaponAssignmentPolicy::SortRegisteredFirst(order,links,true);
+        assert(order[0].photo==a.photo && order[1].photo==d.photo && order[2].photo==b.photo && order[3].photo==c.photo);
+        // Unavailable links are still registered and must remain easy to clear.
+        assert(links.order.empty() && links.labels[c.photo].weaponPhoto->empty());
+        std::vector<Preset> unchanged{c,a,d,b};WeaponAssignmentPolicy::SortRegisteredFirst(unchanged,links,false);
+        assert(unchanged[0].photo==c.photo && unchanged[1].photo==a.photo);
+    }
+    {
+        Preset outfit;outfit.photo="outfit.png";outfit.weaponPhoto="embedded.png";
+        Preset second=outfit;second.photo="second.png";
+        Preset weapon;weapon.photo="weapon.png";weapon.weapons=true;
+        Preset head=outfit;head.photo="head.png";head.slotMask=1;
+        Preset accessory=outfit;accessory.photo="accessory.png";accessory.accessories=true;
+        Preset nude=outfit;nude.photo="nude.png";nude.bathingNude=true;
+        std::vector<Preset> catalog{outfit,second,weapon,head,accessory,nude};
+        Library links;links.labels[outfit.photo].name="Custom name";
+        links.labels[outfit.photo].categories={"favorites"};links.order={outfit.photo};
+        assert(WeaponAssignmentPolicy::Linked(outfit,links)=="embedded.png");
+        assert(WeaponAssignmentPolicy::Assign(links,catalog,outfit.photo,weapon.photo));
+        assert(WeaponAssignmentPolicy::Assign(links,catalog,second.photo,weapon.photo));
+        assert(WeaponAssignmentPolicy::Linked(outfit,links)==weapon.photo);
+        assert(WeaponAssignmentPolicy::Assign(links,catalog,outfit.photo,""));
+        assert(WeaponAssignmentPolicy::Linked(outfit,links).empty()); // explicit unlink overrides embedded
+        assert(WeaponAssignmentPolicy::Linked(second,links)==weapon.photo); // other outfit unaffected
+        assert(links.labels[outfit.photo].name=="Custom name" && links.labels[outfit.photo].categories==std::vector<std::string>{"favorites"});
+        assert(links.order==std::vector<std::string>{outfit.photo} && outfit.weaponPhoto=="embedded.png");
+        for(const auto& invalid:{head,accessory,nude,weapon})assert(!WeaponAssignmentPolicy::Assign(links,catalog,invalid.photo,weapon.photo));
+        assert(!WeaponAssignmentPolicy::Assign(links,catalog,outfit.photo,"missing.png"));
+        assert(!WeaponAssignmentPolicy::Assign(links,catalog,outfit.photo,second.photo));
+        links.labels[weapon.photo].deleted=true;
+        assert(!WeaponAssignmentPolicy::Assign(links,catalog,outfit.photo,weapon.photo));
+        assert(WeaponAssignmentPolicy::Assign(links,catalog,second.photo,"")); // unavailable link can still be removed
+        links.labels[outfit.photo].deleted=true;
+        assert(!WeaponAssignmentPolicy::Assign(links,catalog,outfit.photo,""));
+        assert(!WeaponAssignmentPolicy::Assign(links,catalog,"absent.png",""));
+    }
+    using G=WeaponGenerationPolicy::Decision;
+    assert(WeaponGenerationPolicy::Decide(0,1,false,true,false,true)==G::Create);
+    assert(WeaponGenerationPolicy::Decide(1,1,false,true,true,false)==G::Reuse); // existing possessions never regenerated
+    assert(WeaponGenerationPolicy::Decide(0,1,false,false,false,true)==G::Refuse);
+    assert(WeaponGenerationPolicy::Decide(0,1,false,true,true,true)==G::Refuse); // failed proof persists
+    assert(WeaponGenerationPolicy::Decide(1,2,false,true,false,true)==G::Refuse); // no merge into owned stack
+    assert(WeaponGenerationPolicy::Decide(0,2,false,true,false,true)==G::Refuse); // singleton proof only
+    assert(WeaponGenerationPolicy::Decide(0,1,false,true,false,false)==G::Refuse);
+    assert(WeaponGenerationPolicy::Decide(0,1,true,true,false,true)==G::OmitAmmo);
+    assert(WeaponGenerationPolicy::Decide(3,1,true,true,false,true)==G::Reuse);
+    assert(WeaponPolicy::RestorationMatches({},{},false));
+    assert(!WeaponPolicy::RestorationMatches({},{0x801,0,0},false));
+    assert(WeaponPolicy::RestorationMatches({0x801,0x802,0x803},{0x801,0x802,0x803},false));
+    assert(!WeaponPolicy::RestorationMatches({0x801,0x802,0},{0x801,0x804,0},false)); // wrong spell/left hand
+    assert(!WeaponPolicy::RestorationMatches({0x801,0,0x803},{0x801,0,0},false)); // missing original ammunition
+    assert(WeaponPolicy::RestorationMatches({0x801,0,0},{0x801,0x801,0},true));
+    assert(WeaponPolicy::RestorationMatches({0x801,0,0},{0x801,0,0},true));
+    assert(!WeaponPolicy::RestorationMatches({0x801,0,0},{0x801,0x802,0},true));
+    // UBE winner must retain the original mod's weapon pool. Sharing an override
+    // patch alone must not admit unrelated weapon owners into that pool.
+    assert(WeaponPolicy::DrawOwnerMatches("PinkyNurse.esp","PinkyNurse.esp","PinkyNurse UBE patch.esp"));
+    assert(WeaponPolicy::DrawOwnerMatches("PinkyNurse UBE patch.esp","PinkyNurse.esp","PinkyNurse UBE patch.esp"));
+    assert(!WeaponPolicy::DrawOwnerMatches("OtherWeapons.esp","PinkyNurse.esp","SharedPatch.esp"));
+    assert(!WeaponPolicy::DrawOwnerMatches("","",""));
+    using A=WeaponAttachmentPolicy::Entry;
+    using D=WeaponAttachmentPolicy::Decision;
+    assert(WeaponAttachmentPolicy::Decide(std::vector<A>{})==D::NoPending);
+    assert(WeaponAttachmentPolicy::Decide(std::vector<A>{{false,false,false}})==D::NoPending);
+    assert(WeaponAttachmentPolicy::Decide(std::vector<A>{{true,true,true},{false,false,false}})==D::Flush);
+    assert(WeaponAttachmentPolicy::Decide(std::vector<A>{{true,true,true},{true,true,true}})==D::Flush);
+    assert(WeaponAttachmentPolicy::Decide(std::vector<A>{{true,true,true},{true,false,true}})==D::ForeignPending);
+    assert(WeaponAttachmentPolicy::Decide(std::vector<A>{{true,true,false}})==D::NotHeld);
+    // Regression: selecting a visible, already-equipped weapon must not detach it.
+    auto operations=[&](std::uint32_t current,std::uint32_t wanted,bool same) {
+        std::string calls;
+        WeaponPolicy::ApplyHeldTransition(WeaponPolicy::HeldTransition(current,wanted,same),[&]{calls+='U';},[&]{calls+='E';});
+        return calls;
+    };
+    assert(operations(0x801,0x801,true).empty());
+    assert(operations(0x801,0x802,false)=="E"); // native replacement, no preliminary removal
+    assert(operations(0,0x801,false)=="E");
+    assert(operations(0x801,0,false)=="U");
+    assert(operations(0x801,0x801,false)=="UE"); // same base, different saved individual
+    assert(operations(0,0,true).empty());
+    using Choice=WeaponPolicy::RegisteredChoice;
+    assert(WeaponPolicy::ChooseRegistered(true,1,3,1,false,true)==Choice::Exact);
+    assert(WeaponPolicy::ChooseRegistered(false,1,1,1,false,true)==Choice::SoleOwned);
+    assert(WeaponPolicy::ChooseRegistered(true,0,1,1,false,true)==Choice::SoleOwned);
+    assert(WeaponPolicy::ChooseRegistered(false,0,0,1,false,true)==Choice::Reject);
+    assert(WeaponPolicy::ChooseRegistered(false,0,2,1,false,true)==Choice::Reject);
+    assert(WeaponPolicy::ChooseRegistered(false,0,1,2,false,true)==Choice::Reject);
+    assert(WeaponPolicy::ChooseRegistered(true,1,1,1,true,true)==Choice::Reject);
+    assert(WeaponPolicy::ChooseRegistered(true,2,1,1,false,true)==Choice::Reject);
+    // Preview recovery must never substitute another owned item for its original.
+    assert(WeaponPolicy::ChooseRegistered(false,1,1,1,false,false)==Choice::Reject);
+    WeaponPolicy::Validate({{"right"},{"left",false,false,true}});
+    WeaponPolicy::Validate({{"right",true},{"",false,true}});
+    WeaponPolicy::Validate({{"right"},{"left"}});
+    for(const auto& bad:std::vector<std::vector<WeaponPolicy::Slot>>{
+        {{"left",true}},{{"right",true},{"left"}},{{"right"},{"right"}},{{"left",false,true}},{{"right",false,false,true}}}) {
+        bool threw=false;try{WeaponPolicy::Validate(bad);}catch(...){threw=true;}assert(threw);
+    }
+    assert(WeaponPolicy::MayApplyLink(WeaponPolicy::Action::ManualOutfit));
+    for(auto action:{WeaponPolicy::Action::Automatic,WeaponPolicy::Action::Crafting,WeaponPolicy::Action::Bathing,WeaponPolicy::Action::Transmog})assert(!WeaponPolicy::MayApplyLink(action));
+    const auto root=std::filesystem::temp_directory_path()/("OG-Weapon-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    Preset p{"Sword and shield","weapon.png",{{"Weapons.esp",0x801,"Sword","weapon","right"},{"Weapons.esp",0x802,"Shield","armor","left"}}};p.weapons=true;
+    p.items[0].preferred={true,12345,55,{}};
+    WritePreset(p,root/"weapon.json");const auto q=ReadPreset(root/"weapon.json");
+    assert(q.weapons && q.items.size()==2 && q.items[0].hand=="right" && q.items[1].hand=="left" && q.items[0].preferred.scope==12345);
+    auto upgraded=p;
+    upgraded.items[0].smithing={1.7f,12345,55};upgraded.items[1].smithing={1.4f,22345,56};
+    WritePreset(upgraded,root/"smithing-weapons.json");
+    const auto savedUpgraded=ReadPreset(root/"smithing-weapons.json");
+    assert(savedUpgraded.weapons && savedUpgraded.items[0].smithing==upgraded.items[0].smithing && savedUpgraded.items[1].smithing==upgraded.items[1].smithing);
+    {std::ifstream f(root/"smithing-weapons.json");nlohmann::json json;f>>json;assert(json.at("schema")==7);}
+    {std::ifstream f(root/"weapon.json");nlohmann::json json;f>>json;assert(json.at("schema")==6);} // legacy remains readable
+    auto roundtrip=savedUpgraded;WritePreset(roundtrip,root/"smithing-weapons-copy.json");
+    assert(ReadPreset(root/"smithing-weapons-copy.json").items[0].smithing.health==1.7f);
+    for(unsigned n=0;n<4;++n) {
+        auto bad=upgraded;
+        if(n==0){bad.items[0].kind="ammo";bad.items[0].hand.clear();}
+        if(n==1){bad.weapons=false;bad.items[1].hand.clear();}
+        if(n==2)bad.items[0].smithing.health=std::numeric_limits<float>::infinity();
+        if(n==3)bad.items[0].smithing.health=-1.f;
+        bool rejected=false;try{Validate(bad);}catch(...){rejected=true;}assert(rejected);
+    }
+    auto dual=p;dual.items[1]=dual.items[0];dual.items[1].hand="left";dual.items[1].preferred.id=56;
+    WritePreset(dual,root/"dual.json");const auto savedDual=ReadPreset(root/"dual.json");assert(savedDual.items.size()==2 && savedDual.items[1].preferred.id==56);
+    auto bow=p;bow.items[1]={"Weapons.esp",0x900,"Arrows","ammo",""};WritePreset(bow,root/"bow.json");assert(ReadPreset(root/"bow.json").items[1].kind=="ammo");
+    assert(CollectionFits(0,"#weapons",false,true));
+    assert(!CollectionFits(0,"",false,true) && !CollectionFits(0,"#head",false,true) && !CollectionFits(0,"#weapons",false,false));
+    for(unsigned n=0;n<5;++n) {
+        auto bad=p;if(n==0)bad.slotMask=4;if(n==1)bad.accessories=true;if(n==2)bad.items[1].hand="right";if(n==3)bad.weaponPhoto="weapon.png";if(n==4)bad.bathingNude=true;
+        bool threw=false;try{Validate(bad);}catch(...){threw=true;}assert(threw);
+    }
+    Preset clothing{"Clothes","clothes.png",{{"Clothes.esp",0x800,"Body","armor",""}}};
+    clothing.weaponPhoto="weapon.png";WritePreset(clothing,root/"clothes.json");assert(ReadPreset(root/"clothes.json").weaponPhoto=="weapon.png");
+    Library lib;lib.labels["clothes.png"].weaponPhoto="weapon.png";WriteLibrary(lib,root/"library.json");assert(ReadLibrary(root/"library.json").labels.at("clothes.png").weaponPhoto=="weapon.png");
+    lib.labels["clothes.png"].weaponPhoto="";WriteLibrary(lib,root/"library.json");const auto noLink=ReadLibrary(root/"library.json").labels.at("clothes.png").weaponPhoto;assert(noLink && noLink->empty());
+    lib.labels["clothes.png"].weaponPhoto="../bad.png";bool threw=false;try{WriteLibrary(lib,root/"library.json");}catch(...){threw=true;}assert(threw);
+    StudioSettings studio;assert(studio.removeUnspecifiedShield);
+    studio.removeUnspecifiedShield=false;WriteStudioSettings(studio,root/"studio.json");
+    assert(!ReadStudioSettings(root/"studio.json").removeUnspecifiedShield);
+    studio.removeUnspecifiedShield=true;WriteStudioSettings(studio,root/"studio.json");
+    assert(ReadStudioSettings(root/"studio.json").removeUnspecifiedShield);
+    {std::ofstream f(root/"old-studio.json");f<<R"({"schema":1,"distance":217,"height":67,"orbit":0,"pitch":0,"fov":60})";}
+    assert(ReadStudioSettings(root/"old-studio.json").removeUnspecifiedShield);
+    AutoOutfitSettings settings;assert(!settings.applyLinkedWeapons);
+    settings.applyLinkedWeapons=true;WriteAutoOutfitSettings(settings,root/"auto.json");
+    assert(ReadAutoOutfitSettings(root/"auto.json").applyLinkedWeapons);
+    {std::ofstream f(root/"old-auto.json");f<<R"({"schema":1,"slots":["","",""]})";}
+    assert(!ReadAutoOutfitSettings(root/"old-auto.json").applyLinkedWeapons);
+    {std::ofstream f(root/"bad-auto.json");f<<R"({"schema":1,"slots":["","",""],"applyLinkedWeapons":1})";}
+    {bool rejected=false;try{ReadAutoOutfitSettings(root/"bad-auto.json");}catch(...){rejected=true;}assert(rejected);}
+    WeaponPolicy::CombatWeaponOnce once;once.Observe(true);
+    assert(!once.Ready(false,true,false,false));assert(once.Ready(true,true,false,false));
+    once.Consume();once.Observe(true);assert(!once.Ready(true,true,false,false));
+    once.Observe(false);once.Observe(true);assert(once.Ready(true,true,false,false));
+    assert(!once.Ready(true,true,true,false) && !once.Ready(true,true,false,true));
+    for(unsigned slot=0;slot<31;++slot) {
+        assert(!WeaponPolicy::AutomaticLinkAllowed(false,slot,false));
+        assert(!WeaponPolicy::AutomaticLinkAllowed(true,slot,true));
+    }
+    assert(WeaponPolicy::AutomaticLinkAllowed(true,0,false));
+    for(unsigned slot:{4u,10u,18u,19u,20u,21u,23u,24u,25u,27u,30u})assert(!WeaponPolicy::AutomaticLinkAllowed(true,slot,false));
+    // Do not allow old mixed clothing files to start equipping weapons implicitly.
+    p.weapons=false;p.items[1].hand.clear();WritePreset(p,root/"legacy.json");assert(ClothingPreset(ReadPreset(root/"legacy.json")).items.size()==1);
+    for(const auto& entry:std::filesystem::directory_iterator(root))std::filesystem::remove(entry.path());std::filesystem::remove(root);
+}

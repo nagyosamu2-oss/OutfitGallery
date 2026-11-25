@@ -1,0 +1,16 @@
+Outfit Gallery weapons-test17 / metadata 2.2.11.12 / 2026-11-24
+MSVC Release completed; 66/66 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+New layout and controller behavior NOT verified in game.
+Release-only tap tests cover single short release, repeat suppression, long hold
+without tap, and cancellation when navigation is blocked. Existing binds take
+priority; default View long hold remains on the existing hold detector.
+Start now selects weapon tab and directs gallery cursor to photos. View short
+release cycles columns. No input setting files or user bindings overwritten.
+Weapon tooltip lists names vertically; right-click has a bounded scrollable
+actions column and aspect-preserving portrait column, weapon selector below.
+Right-click and management background opaque. Shared explanation is a popup.
+Japanese associated-weapon wording changed to registered-weapon wording.
+Equipment/shield/generation/reclaim/persistence/auto/attachment sources unchanged
+from test16. Exports, version, object timestamps and source/ZIP contents verified.
+All previous archives preserved. No MO2 deployment or publication performed.

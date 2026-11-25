@@ -1,5 +1,8 @@
 // Included in Gallery before Tick. Engine state is read only on the game thread.
 std::atomic<bool> autoEnabled{}, autoPaused{}, autoPanelVisible{}, autoCombatEnabled{}; // persisted preferences; transition state remains session-only
+std::atomic<bool> autoLinkedWeapons{}; // persisted player-only, default OFF
+WeaponPolicy::CombatWeaponOnce autoCombatWeapons; // game-thread only
+std::uint64_t autoCombatWeaponSince{};
 std::atomic<bool> autoAppearanceOnly{}; // shared manual/automatic player mode; stored per save, changed on game thread
 std::atomic<bool> autoAppearanceOwned{}; // game thread writes; scheduler reads for pending cleanup
 bool autoPanel{}; // renderer only
@@ -125,7 +128,7 @@ std::atomic<bool> craftActive{};
 void ResetAutoOutfits() {
     ResetCraft(); ResetFollowerAutoRuntime(); autoAppearanceOwned=false;
     // Preserve user preferences across loads; discard old-world transition history.
-    autoCombat={}; autoStyle={}; autoPolicy={}; autoDue=0; autoVerifying=false; autoOutcome="Ready";
+    autoCombat={}; autoCombatWeapons={};autoCombatWeaponSince=0; autoStyle={}; autoPolicy={}; autoDue=0; autoVerifying=false; autoOutcome="Ready";
     ostimSuspend={};
     ostimSceneState=ostimSuspend.Observe(ostimInstalled,ostimSupported,false,GetTickCount64());
     {std::scoped_lock lock(autoMutex);autoEnvironment={};}
@@ -182,6 +185,8 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
     if(MaintainCraft(player,ui,now)) return;
     const auto where=ClassifyAutoPlace(player);
     const bool fighting=player->IsInCombat();
+    if(autoCombatWeapons.active!=fighting)autoCombatWeaponSince=now;
+    autoCombatWeapons.Observe(fighting);
     AutoOutfitSlots slots; {std::scoped_lock lock(autoMutex); slots=autoSlots;}
     const auto environment=ReadAutoEnvironment(player);
     const bool styled=fighting && AutoOutfit::HasCombatStyles(slots);
@@ -199,6 +204,7 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
     if(autoAppearanceOnly && !TransmogAvailable()) {
         autoPolicy.Block();autoStyle.Block();AutoStatus(TransmogUnavailableReason(language==1),place,where.name);return;
     }
+    if(BathingBlocksEquipment(player)) {autoPolicy.Block();autoStyle.Block();AutoStatus("Bathing: automatic outfits suspended",place,where.name);return;}
     if(sceneBlocked) {autoPolicy.Block();autoStyle.Block();AutoStatus(OStimStateLabel(ostimSceneState.load()),place,where.name);return;}
     const bool sleeping=condition==AutoOutfit::Place::Sleeping;
     if(!fighting && !sleeping && !environment.ready) {autoPolicy.Block();autoStyle.Block();AutoStatus("Waiting for environment data",place,where.name);return;}
@@ -213,6 +219,35 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
         (!(camera->IsInFirstPerson() || camera->IsInThirdPerson()) && !sleeping) || !controls ||
         ((!controls->IsMovementControlsEnabled() || !controls->IsActivateControlsEnabled()) && !sleeping);
     if(blocked) {autoPolicy.Block();autoStyle.Block(); AutoStatus("Waiting for normal play",place,where.name); return;}
+    // The base weapon association is a separate one-shot per raw battle, even
+    // when style outfits are assigned. Config edits and style changes never rearm it.
+    if(autoCombatWeapons.Ready(autoLinkedWeapons.load(),autoCombatEnabled.load(),autoAppearanceOnly.load(),autoCombat.manualOverride)) {
+        const auto ws=state->GetWeaponState();
+        if(player->IsAttacking() || CombatCastingBusy(player) ||
+           (ws!=RE::WEAPON_STATE::kDrawn && ws!=RE::WEAPON_STATE::kSheathed) ||
+           now-autoCombatWeaponSince<static_cast<std::uint64_t>(autoDelaySeconds.load())*1000 ||
+           !FollowerAuto::MayApply(now,equipmentLaneDue,verificationTicks.load()!=0))return;
+        autoCombatWeapons.Consume(); // failures are not retried during this battle
+        try {
+            Preset base;bool found=false;
+            {std::scoped_lock lock(presetsMutex);for(const auto& entry:presets)if(entry.photo==slots[4]){base=entry;found=true;break;}}
+            if(found) {
+                const auto libraryFile=std::filesystem::path("Data/SKSE/Plugins/OutfitGallery/Library.json");
+                const auto labels=std::filesystem::exists(libraryFile)?ReadLibrary(libraryFile):Library{};
+                const auto it=labels.labels.find(base.photo);
+                if(base.weapons || base.slotMask || base.accessories || base.exchangeSlots ||
+                   (it!=labels.labels.end() && (it->second.deleted || it->second.exchangeSlots)))
+                    throw std::runtime_error("Invalid combat base outfit");
+                if(auto linked=FindWeaponLink(base)) {
+                    ValidateWeaponSelection(player,*linked,true,true);
+                    equipmentLaneDue=now+1000;ApplyWeaponSet(player,*linked,true,true);
+                    autoStyle.Block();autoPolicy.Block();
+                    SKSE::log::info("OG-AUTO-WEAPON combat base applied once photo={}",base.photo);
+                    return; // classify the actual resulting weapon on the next poll
+                }
+            }
+        }catch(const std::exception& e){SKSE::log::warn("OG-AUTO-WEAPON combat base skipped: {}",e.what());SetStatus(e.what());}
+    }
     if(styled) {
         const auto weaponState=state->GetWeaponState();
         if(!player->GetActorRuntimeData().currentProcess ||
@@ -228,7 +263,9 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
         AutoStatus(autoCombat.manualOverride?"Manual outfit until combat ends":autoCombat.attempted?"Combat outfit already handled":autoCombatEnabled?"No combat outfit assigned; waiting for combat to end":"Combat outfits disabled; waiting for combat to end",place,where.name);
         return;
     }
-    if((styled || condition==AutoOutfit::Place::Sneaking) && (player->IsAttacking() || CombatCastingBusy(player))) {
+    if((styled || condition==AutoOutfit::Place::Sneaking ||
+        WeaponPolicy::AutomaticLinkAllowed(autoLinkedWeapons.load(),static_cast<unsigned>(condition),autoAppearanceOnly.load())) &&
+       (player->IsAttacking() || CombatCastingBusy(player))) {
         autoPolicy.Block();AutoStatus("Waiting for attack or casting to finish",place,where.name);return;
     }
     if(!autoPolicy.Observe(place,now,AutoOutfit::ConditionDelay(condition,static_cast<std::uint64_t>(autoDelaySeconds.load())*1000,static_cast<std::uint64_t>(autoSneakDelaySeconds.load())*1000),static_cast<std::uint64_t>(autoCombatIntervalSeconds.load())*1000)) {
@@ -249,7 +286,7 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
         Preset p; bool found=false;
         {std::scoped_lock lock(presetsMutex); for(const auto& entry:presets) if(entry.photo==photo) {p=entry; found=true; break;}}
         if(!found) throw std::runtime_error("Assigned preset not found");
-        if(p.slotMask || p.accessories || p.exchangeSlots) throw std::runtime_error("Assign a full outfit without slot overrides");
+        if(p.weapons || p.slotMask || p.accessories || p.exchangeSlots) throw std::runtime_error("Assign a full outfit without slot overrides");
         const auto file=std::filesystem::path("Data/SKSE/Plugins/OutfitGallery/Library.json");
         if(std::filesystem::exists(file)) {
             const auto labels=ReadLibrary(file); auto it=labels.labels.find(photo);
@@ -263,9 +300,10 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
         // All records are resolved before ApplyEquipment can change the actor.
         if(p.outfitItems) p=FilterExchangeSlots(p,{});
             if(!autoAppearanceOnly) (void)ResolvePresetSlots(AvailableEquipmentPreset(p));
+        if(!autoAppearanceOnly)PreserveAutomaticHeldItems(p);
         if(ClothingPreset(p).items.empty()) throw std::runtime_error("Assigned outfit has no armor");
         if(autoAppearanceOnly) {
-            if(OStimBlocksAutomatic(player)) {autoPolicy.Block();autoStyle.Block();return;}
+            if(OStimBlocksAutomatic(player) || BathingBlocksEquipment(player)) {autoPolicy.Block();autoStyle.Block();return;}
             ApplyTransmog(p); // full outfit replaces prior partial looks; no inventory mutation
             autoAppearanceOwned=true;
             autoPolicy.Applied(photo);
@@ -274,10 +312,14 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
             SetStatus(language==1?"自動重ね着を適用しました。実際の装備は変更していません。":"Automatic transmog applied. Actual equipment is unchanged.");
             return;
         }
+        std::optional<Preset> linked;
+        if(WeaponPolicy::AutomaticLinkAllowed(autoLinkedWeapons.load(),static_cast<unsigned>(condition),autoAppearanceOnly.load()))
+            linked=FindWeaponLink(p);
+        if(linked)ValidateWeaponSelection(player,*linked,true);
         bool already=false;
         try {already=SameEquipment(ClothingPreset(p),SnapshotEquipment(player));} catch(const std::exception&) {}
-        if(already) {ClearTransmog();autoAppearanceOwned=false;autoPolicy.Applied(photo); autoOutcome="Already wearing assigned outfit"; AutoStatus(autoOutcome,place,where.name); return;}
-        if(OStimBlocksAutomatic(player)) {
+        if(already && !linked) {PrepareEquipmentAppearance(player);autoAppearanceOwned=false;autoPolicy.Applied(photo); autoOutcome="Already wearing assigned outfit"; AutoStatus(autoOutcome,place,where.name); return;}
+        if(OStimBlocksAutomatic(player) || BathingBlocksEquipment(player)) {
             autoPolicy.Block();autoStyle.Block();AutoStatus(OStimStateLabel(ostimSceneState.load()),place,where.name);return;
         }
         const auto start=GetTickCount64();
@@ -285,8 +327,9 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
         // A partial failure must not let the pre-combat photo cache suppress restoration.
         if(fighting) autoPolicy.lastPhoto.clear();
         equipmentLaneDue=now+1000;
-        ClearTransmog(); autoAppearanceOwned=false;
+        PrepareEquipmentAppearance(player); autoAppearanceOwned=false;
         const auto result=ApplyEquipment(player,p,true,verificationPrefer);
+        if(linked) {ApplyWeaponSet(player,*linked,true);SKSE::log::info("OG-AUTO-WEAPON applied photo={} condition={}",photo,place);}
         if(styled) {
             const auto after=ReadCombatStyle(player);
             if(after!=condition) {

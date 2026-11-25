@@ -1,0 +1,15 @@
+Outfit Gallery 2.2.10-bathing-test2 / metadata 2.2.10.5 / 2026-11-22
+MSVC Release build completed; 65/65 selected automated tests passed.
+TrashVirtualPathSafety excluded for known environment limitation; not passed.
+Three SKSE exports, trial string and packed metadata verified.
+test1 log installed=true supported=false: both effects rejected at init.
+CommonLib MGEF inherits the empty TESForm GetFormEditorID implementation.
+Bridge now uses exact active plugin/local IDs, typed EffectSetting lookup,
+non-deleted and Script-archetype validation; runtime EditorID not required.
+Unit tests cover accepted effect, absent/deleted/wrong-archetype exclusions.
+All suspension/rendering/settings/auto/follower/FSMP/reclaim code equals test1.
+Changed-file allowlist and source/object timestamps checked.
+ZIP CRC/member sets/every member byte verified; previous archives unchanged.
+No user data, third-party scripts, game assets or logs included.
+No deployment/GitHub sync/publish performed. In-game detection still unverified.
+DLL SHA256: 8D0E474FE8160048F3B677FA0E780801CDF3BC9399DA415B57D0E3E36E7D7018

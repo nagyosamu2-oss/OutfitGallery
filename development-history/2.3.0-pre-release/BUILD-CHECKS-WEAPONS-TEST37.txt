@@ -1,0 +1,31 @@
+Outfit Gallery weapons-test37 / metadata 2.2.13.0 / 2026-11-25
+MSVC Release completed; 68/68 selected tests passed. TrashVirtualPathSafety
+excluded for known environment limitation, not passed.
+
+Independent Normal/Portrait controls in each assignment pane, with selected
+button coloring, separate mode persistence in the existing layout file.
+Older layouts migrate each main-gallery appearance once on first open; existing
+columns, registered-first sorting and name visibility survive. A missing or
+invalid pair does not partially apply one mode. After migration, no main mode
+reads or writes influence the editor's stored display modes.
+
+Existing real Dear ImGui editor tests extended: each mode button changes the
+correct card height only, main modes remain unchanged, reopening retains modes,
+six-field settings round-trip, older four-field migration preserves all fields,
+invalid/incomplete mode pairs, no metadata commits from display changes.
+Existing mouse/pad/drag/unlink/search/sort/session tests retained and passed.
+
+Only renderer-owned assignment UI/layout settings, its test, release metadata
+and documentation changed. Main.cpp is byte-identical after reversing metadata.
+All engine equipment/model-refresh/native attachment/cleanup/identity/strong
+item/weapon restore/automatic/transmog code byte-identical to36. Test35 cache
+and diagnostics, and test36 refresh coalescing retained unchanged.
+
+Normal mode retains full-image contain rendering; portrait uses existing
+portrait framing. Assigned-weapon badge anchoring and unlink interaction unchanged.
+No new native calls, camera changes, background tasks or gameplay/co-save edits.
+
+Exports, packed metadata, object/header timestamps, exact source scope,
+ZIP contents/integrity and all previous archive hashes verified.
+In-game visual layout and user interaction remain to be verified.
+No MO2 deployment, live user data edits, gameplay or publication performed.

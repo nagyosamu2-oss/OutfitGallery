@@ -1,0 +1,22 @@
+Outfit Gallery weapons-test24 / metadata 2.2.12.3 / 2026-11-24
+MSVC Release build completed; 67/67 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+User confirmed owned upgrade/charge retention and protection of later-upgraded generated
+weapons. Duplicates fail only when original preset is used after fresh generation;
+new registration with two owned works. Live log: old UID1 missing, sole-owned UID5
+selected successfully, then duplicate addition caused refusal while old ID1 reused.
+Bindings now learn source->actual singleton after successful apply, after fresh
+generation claim validation and final instance planning. No preset file edits.
+Game-thread save-local map keyed by base form + original scope + UID. Selection
+still requires current target scope, exactly one matching owned singleton, no
+duplicate hand use. No name/quality guessing and no recreation of customized items.
+Co-save record WBID v1 bounded JSON, 4096 entries/512KiB. FormIDs remapped on load;
+unknown forms skipped; corrupt/truncated/duplicate records fail closed. Reset with
+existing save/load/newgame lifecycle; old saves with no record remain supported.
+Policy tests cover learn/resolve/scope/form isolation, duplicate refusal, persistence
+roundtrip/FormID remapping/reset, malformed identities, resolved collisions, bounds.
+Existing UI/assignment/size/sort and generation tests retained.
+Engine apply/attachment/reclaim implementation remains unchanged apart from learning
+verified values and resolving saved bindings before the existing identity checks.
+DLL exports/version/object timestamps/source scope/ZIP integrity/prior archives checked.
+In-game fix and save/reload verification remain pending. No MO2 deployment or live edits.

@@ -4,6 +4,52 @@
 using namespace Gallery::Organize;
 void Check(bool ok){if(!ok)throw std::runtime_error("Organizer test failed");}
 int main(){try {
+    {
+        using namespace Gallery;
+        Library original;original.categories={{"a","A"},{"acc","Accessories",true},{"b","B"},{"w1","Sword",false,true},{"w2","Bow",false,true}};
+        original.order={"photo","hidden"};original.labels["photo"].categories={"a","b"};original.labels["photo"].weaponPhoto="weapon";
+        auto draft=original;
+        Check(SaveCategory(draft,{"w3","Staff",false,true},true));
+        Check(SaveCategory(draft,{"b","Renamed"},false));
+        Check(!SaveCategory(draft,{"b","Changed type",true},false));
+        Check(!SaveCategory(draft,{"#weapons","Rename builtin",false,true},false));
+        Check(!SaveCategory(draft,{"invalid",""},true));
+        Check(!SaveCategory(draft,{"bad","Both",true,true},true));
+        Check(!SaveCategory(draft,{"b","Duplicate"},true));
+        Check(MoveCategory(draft,"b","a",false));
+        Check(draft.categories[0].id=="b" && draft.categories[1].id=="acc" && draft.categories[2].id=="a");
+        Check(MoveCategory(draft,"w3","w1",false));
+        Check(draft.categories[3].id=="w3" && draft.categories[4].id=="w1" && draft.categories[5].id=="w2");
+        Check(MoveCategory(draft,"w3","w2",true));
+        Check(draft.categories[3].id=="w1" && draft.categories[4].id=="w2" && draft.categories[5].id=="w3");
+        Check(!MoveCategory(draft,"w1","b",false) && !MoveCategory(draft,"a","#head",true));
+        Check(!MoveCategory(draft,"a","a",false));
+        Check(RemoveCategory(draft,"b"));
+        Check(draft.labels["photo"].categories==std::vector<std::string>{"a"});
+        Check(draft.labels["photo"].weaponPhoto==std::optional<std::string>{"weapon"});
+        Check(draft.order==original.order && !draft.labels["photo"].deleted);
+        Check(original.categories[0].id=="a" && original.labels["photo"].categories.size()==2); // Cancel leaves original intact
+        Check(!RemoveCategory(draft,"#weapons"));
+        Library full;for(int n=0;n<64;++n)full.categories.push_back({"tab"+std::to_string(n),"Tab"});
+        Check(!SaveCategory(full,{"extra","Extra"},true));
+    }
+    {
+        using namespace Gallery;
+        Library draft;draft.order={"plain","hidden","linked","variation","plain2"};
+        Preset a;a.photo="plain";
+        Preset b;b.photo="linked";b.weaponPhoto="sword";
+        Preset c;c.photo="variation";
+        Preset d;d.photo="plain2";d.weaponPhoto="old";
+        draft.labels[d.photo].weaponPhoto=""; // explicit unlink overrides old embedded link
+        draft.variations={{"linked","variation"}};
+        const auto unchanged=draft.order;
+        Check(RegisteredWeaponsFirst(draft,{a,b,c,d}));
+        Check(draft.order==std::vector<std::string>({"linked","hidden","variation","plain","plain2"}));
+        Check(unchanged==std::vector<std::string>({"plain","hidden","linked","variation","plain2"}));
+        Check(draft.variations==std::vector<std::vector<std::string>>({{"linked","variation"}}));
+        Check(!RegisteredWeaponsFirst(draft,{b,c,a,d})); // idempotent with existing order
+        Check(draft.labels[d.photo].weaponPhoto==std::optional<std::string>{""});
+    }
     const std::vector<std::string> original{"a","hidden1","b","c","hidden2","d","e"};
     const std::vector<std::string> view{"a","b","c","d","e"};
     Check(TrashTargets(view,{"b","d"},"b")==std::vector<std::string>({"b","d"}));

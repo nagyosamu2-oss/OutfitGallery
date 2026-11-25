@@ -1,4 +1,6 @@
 #include "Presets.h"
+#include "WeaponSmithingPolicy.h"
+#include "AppearanceSuspend.h"
 #include "UiScale.h"
 #include "EnchantmentRecipe.h"
 #include "PresetEditing.h"
@@ -62,12 +64,13 @@ AutoOutfitSettings ReadAutoOutfitSettings(const std::filesystem::path& path) {
     settings.slots[27]=j.value("sleepPhoto",std::string{});
     settings.slots[28]=j.value("coldRegionPhoto",std::string{});
     settings.slots[29]=j.value("coldWeatherPhoto",std::string{});
+    settings.slots[30]=j.value("bathingPhoto",std::string{});
     if(j.contains("coldMode") && (!j["coldMode"].is_number_integer() || j["coldMode"]<0 || j["coldMode"]>1))throw std::runtime_error("Invalid cold outfit mode");
     // Migrate test2's two assignments by retaining the explicitly selected rule.
     if(!settings.slots[28].empty() && !settings.slots[29].empty())settings.slots[j.value("coldMode",0)==1?28:29].clear();
-    for(const auto* key:{"enabled","paused","combatEnabled","hideAssignButtons"}) if(j.contains(key) && !j.at(key).is_boolean())
+    for(const auto* key:{"enabled","paused","combatEnabled","hideAssignButtons","applyLinkedWeapons"}) if(j.contains(key) && !j.at(key).is_boolean())
         throw std::runtime_error("Invalid auto outfit toggle setting");
-    settings.hideAssignButtons=j.value("hideAssignButtons",false); settings.enabled=j.value("enabled",false); settings.paused=j.value("paused",false); settings.combatEnabled=j.value("combatEnabled",false);
+    settings.applyLinkedWeapons=j.value("applyLinkedWeapons",false); settings.hideAssignButtons=j.value("hideAssignButtons",false); settings.enabled=j.value("enabled",false); settings.paused=j.value("paused",false); settings.combatEnabled=j.value("combatEnabled",false);
     ValidateAutoSlots(settings.slots);
     for(const auto* key:{"delaySeconds","columns","ostimRecoverySeconds","sneakDelaySeconds","combatIntervalSeconds"}) if(j.contains(key) && !j.at(key).is_number_integer())
         throw std::runtime_error("Invalid auto outfit numeric setting");
@@ -91,7 +94,7 @@ void WriteAutoOutfitSettings(const AutoOutfitSettings& settings,const std::files
         throw std::runtime_error("Auto outfit setting out of range");
     // Keep schema-1's original three slots so earlier trial versions can still read them.
     const std::array<std::string,3> legacySlots{settings.slots[0],settings.slots[1],settings.slots[2]};
-    Json j={{"schema",1},{"slots",legacySlots},{"innPhoto",settings.slots[3]},{"combatPhoto",settings.slots[4]},{"nightPhoto",settings.slots[5]},{"rainPhoto",settings.slots[6]},{"snowPhoto",settings.slots[7]},{"dungeonPhoto",settings.slots[8]},{"templePhoto",settings.slots[9]},{"swimmingPhoto",settings.slots[10]},{"dawnguardPhoto",settings.slots[11]},{"collegePhoto",settings.slots[12]},{"brotherhoodPhoto",settings.slots[13]},{"companionsPhoto",settings.slots[14]},{"bardsPhoto",settings.slots[15]},{"thievesPhoto",settings.slots[16]},{"bluePalacePhoto",settings.slots[17]},{"meleePhoto",settings.slots[18]},{"magicPhoto",settings.slots[19]},{"archeryPhoto",settings.slots[20]},{"unarmedPhoto",settings.slots[21]},{"sneakingPhoto",settings.slots[22]},{"smithingPhoto",settings.slots[23]},{"alchemyPhoto",settings.slots[24]},{"enchantingPhoto",settings.slots[25]},{"shopPhoto",settings.slots[26]},{ "sleepPhoto",settings.slots[27]},{"coldRegionPhoto",settings.slots[28]},{"coldWeatherPhoto",settings.slots[29]},{"combatIntervalSeconds",settings.combatIntervalSeconds},{"delaySeconds",settings.delaySeconds},{"sneakDelaySeconds",settings.sneakDelaySeconds},{"columns",settings.columns},{"ostimRecoverySeconds",settings.ostimRecoverySeconds},{"enabled",settings.enabled},{"paused",settings.paused},{"combatEnabled",settings.combatEnabled},{"hideAssignButtons",settings.hideAssignButtons}};
+    Json j={{"schema",1},{"applyLinkedWeapons",settings.applyLinkedWeapons},{"slots",legacySlots},{"innPhoto",settings.slots[3]},{"combatPhoto",settings.slots[4]},{"nightPhoto",settings.slots[5]},{"rainPhoto",settings.slots[6]},{"snowPhoto",settings.slots[7]},{"dungeonPhoto",settings.slots[8]},{"templePhoto",settings.slots[9]},{"swimmingPhoto",settings.slots[10]},{"dawnguardPhoto",settings.slots[11]},{"collegePhoto",settings.slots[12]},{"brotherhoodPhoto",settings.slots[13]},{"companionsPhoto",settings.slots[14]},{"bardsPhoto",settings.slots[15]},{"thievesPhoto",settings.slots[16]},{"bluePalacePhoto",settings.slots[17]},{"meleePhoto",settings.slots[18]},{"magicPhoto",settings.slots[19]},{"archeryPhoto",settings.slots[20]},{"unarmedPhoto",settings.slots[21]},{"sneakingPhoto",settings.slots[22]},{"smithingPhoto",settings.slots[23]},{"alchemyPhoto",settings.slots[24]},{"enchantingPhoto",settings.slots[25]},{"shopPhoto",settings.slots[26]},{ "sleepPhoto",settings.slots[27]},{"coldRegionPhoto",settings.slots[28]},{"coldWeatherPhoto",settings.slots[29]},{"bathingPhoto",settings.slots[30]},{"combatIntervalSeconds",settings.combatIntervalSeconds},{"delaySeconds",settings.delaySeconds},{"sneakDelaySeconds",settings.sneakDelaySeconds},{"columns",settings.columns},{"ostimRecoverySeconds",settings.ostimRecoverySeconds},{"enabled",settings.enabled},{"paused",settings.paused},{"combatEnabled",settings.combatEnabled},{"hideAssignButtons",settings.hideAssignButtons}};
     std::filesystem::create_directories(path.parent_path()); auto tmp=path; tmp+=".tmp";
     {std::ofstream out(tmp,std::ios::binary); out.exceptions(std::ios::failbit|std::ios::badbit); out<<j.dump(2); out.close();}
     if(!MoveFileExW(tmp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))
@@ -154,6 +157,11 @@ StudioSettings ReadStudioSettings(const std::filesystem::path& path) {
     s.uiZoom=NormalizeUiZoom(j.value("uiZoom",1.f));
     s.uiBackgroundOpacity=NormalizeUiBackgroundOpacity(j.value("uiBackgroundOpacity",-1.f));
     s.fullOutfitToggle=j.value("fullOutfitToggle",false);
+    s.keepTransmogOnEquip=j.value("keepTransmogOnEquip",false);
+    s.removeUnspecifiedShield=j.value("removeUnspecifiedShield",true);
+    s.clearUnlinkedWeapons=j.value("clearUnlinkedWeapons",true);
+    s.pauseForBathing=j.value("pauseForBathing",true);
+    s.bathingRecoverySeconds=NormalizeBathingRecoverySeconds(j.value("bathingRecoverySeconds",1.5f));
     s.upscalerCompatibility=j.value("upscalerCompatibility",false);
     s.showEquipmentTools=j.value("showEquipmentTools",true);
     s.hoverVariations=j.value("hoverVariations",false);
@@ -168,7 +176,7 @@ StudioSettings ReadStudioSettings(const std::filesystem::path& path) {
 }
 void WriteStudioSettings(const StudioSettings& s,const std::filesystem::path& path) {
     ValidateSettings(s);
-    Json j={{"schema",1},{"uiZoom",NormalizeUiZoom(s.uiZoom)},{"uiBackgroundOpacity",NormalizeUiBackgroundOpacity(s.uiBackgroundOpacity)},{"distance",s.distance},{"height",s.height},{"orbit",s.orbit},{"pitch",s.pitch},{"fov",s.fov},{"columns",s.columns},{"showNames",s.showNames},{"showCounts",s.showCounts},{"language",s.language},{"allowFreeCamera",s.allowFreeCamera},{"addMissing",s.addMissing},{"reproduceUpgrades",s.reproduceUpgrades},{"skipUpgradePrompt",s.skipUpgradePrompt},{"preferEnchanted",s.preferEnchanted},{"portraitThumbnails",s.portraitThumbnails},{"cleanupCompatibility",s.cleanupCompatibility},{"allowCombatGallery",s.allowCombatGallery},{"compactGallery",s.compactGallery},{"reclaimRenamedGeneratedItems",s.reclaimRenamedGeneratedItems},{"lateral",s.lateral},{"elevation",s.elevation},{"headSlots",s.headSlots},{"startupTab",s.startupTab},{"detachedPreview",s.detachedPreview},{"previewRect",s.previewRect},{"followerTargeting",s.followerTargeting},{"followerTargetingDefaultVersion",1},{"fullOutfitToggle",s.fullOutfitToggle},{"upscalerCompatibility",s.upscalerCompatibility},{"showEquipmentTools",s.showEquipmentTools},{"hoverVariations",s.hoverVariations}};
+    Json j={{"schema",1},{"uiZoom",NormalizeUiZoom(s.uiZoom)},{"uiBackgroundOpacity",NormalizeUiBackgroundOpacity(s.uiBackgroundOpacity)},{"distance",s.distance},{"height",s.height},{"orbit",s.orbit},{"pitch",s.pitch},{"fov",s.fov},{"columns",s.columns},{"showNames",s.showNames},{"showCounts",s.showCounts},{"language",s.language},{"allowFreeCamera",s.allowFreeCamera},{"addMissing",s.addMissing},{"reproduceUpgrades",s.reproduceUpgrades},{"skipUpgradePrompt",s.skipUpgradePrompt},{"preferEnchanted",s.preferEnchanted},{"portraitThumbnails",s.portraitThumbnails},{"cleanupCompatibility",s.cleanupCompatibility},{"allowCombatGallery",s.allowCombatGallery},{"compactGallery",s.compactGallery},{"reclaimRenamedGeneratedItems",s.reclaimRenamedGeneratedItems},{"lateral",s.lateral},{"elevation",s.elevation},{"headSlots",s.headSlots},{"startupTab",s.startupTab},{"detachedPreview",s.detachedPreview},{"previewRect",s.previewRect},{"followerTargeting",s.followerTargeting},{"followerTargetingDefaultVersion",1},{"fullOutfitToggle",s.fullOutfitToggle},{"keepTransmogOnEquip",s.keepTransmogOnEquip},{"removeUnspecifiedShield",s.removeUnspecifiedShield},{"clearUnlinkedWeapons",s.clearUnlinkedWeapons},{"pauseForBathing",s.pauseForBathing},{"bathingRecoverySeconds",NormalizeBathingRecoverySeconds(s.bathingRecoverySeconds)},{"upscalerCompatibility",s.upscalerCompatibility},{"showEquipmentTools",s.showEquipmentTools},{"hoverVariations",s.hoverVariations}};
     std::filesystem::create_directories(path.parent_path());
     auto tmp=path; tmp+=".tmp";
     {std::ofstream out(tmp,std::ios::binary|std::ios::trunc); out.exceptions(std::ios::badbit|std::ios::failbit); out<<j.dump(2); out.close();}
@@ -224,9 +232,10 @@ void CheckLibrary(const Library& l) {
     if(l.categories.size()>64 || l.labels.size()>10000) throw std::runtime_error("Library too large");
     std::set<std::string> ids;
     for(const auto& c:l.categories) {
-        if(c.id.empty() || c.id.size()>80 || c.name.empty() || c.name.size()>240 || !ids.insert(c.id).second) throw std::runtime_error("Invalid category");
+        if((c.accessories && c.weapons) || c.id.empty() || c.id.size()>80 || c.name.empty() || c.name.size()>240 || !ids.insert(c.id).second) throw std::runtime_error("Invalid category");
     }
     for(const auto& [photo,label]:l.labels) {
+        if(label.weaponPhoto && !label.weaponPhoto->empty() && (label.weaponPhoto->size()>240 || label.weaponPhoto->find_first_of("/\\:")!=std::string::npos || label.weaponPhoto->find('\0')!=std::string::npos || std::filesystem::path(*label.weaponPhoto).extension()!=".png"))throw std::runtime_error("Invalid weapon-set link");
         if(photo.empty() || photo.find_first_of("/\\:")!=std::string::npos || std::filesystem::path(photo).extension()!=".png" || label.name.size()>240 || label.categories.size()>64) throw std::runtime_error("Invalid library entry");
         for(const auto& id:label.categories) if(!ids.contains(id)) throw std::runtime_error("Unknown category");
     }
@@ -234,11 +243,11 @@ void CheckLibrary(const Library& l) {
 Library ReadLibrary(const std::filesystem::path& path) {
     if(std::filesystem::file_size(path)>4*1024*1024) throw std::runtime_error("Library file too large");
     std::ifstream in(path); Json j; in>>j;
-    if(j.at("schema").get<int>()!=1) throw std::runtime_error("Unsupported library schema");
+    if(j.at("schema").get<int>()!=1 && j.at("schema").get<int>()!=2) throw std::runtime_error("Unsupported library schema");
     Library l;
     l.order=j.value("order",std::vector<std::string>{});
     l.variations=j.value("variations",std::vector<std::vector<std::string>>{});
-    for(const auto& c:j.at("categories")) l.categories.push_back({c.at("id"),c.at("name"),c.value("accessories",false)});
+    for(const auto& c:j.at("categories")) l.categories.push_back({c.at("id"),c.at("name"),c.value("accessories",false),c.value("weapons",false)});
     for(const auto& [key,value]:j.at("labels").items()) l.labels[key]={value.at("name"),value.at("categories").get<std::vector<std::string>>(),value.at("deleted")};
     for(const auto& [key,value]:j.at("labels").items()) if(value.contains("exchangeSlots")) {
         const auto& m=value.at("exchangeSlots");
@@ -256,6 +265,7 @@ Library ReadLibrary(const std::filesystem::path& path) {
         for(const auto& id:selected) if(id.empty() || id.size()>280) throw std::runtime_error("Invalid exchange slots.");
         l.labels[key].outfitItems=std::move(selected);
     }
+    for(const auto& [key,value]:j.at("labels").items())if(value.contains("weaponPhoto"))l.labels[key].weaponPhoto=value.at("weaponPhoto").get<std::string>();
     CheckLibrary(l); return l;
 }
 // Diagnostic observers do not authorize deletion or alter the safety decision.
@@ -403,15 +413,18 @@ void DeleteTrashedFiles(const std::string& photo,const Library& library,const st
 }
 void WriteLibrary(const Library& l,const std::filesystem::path& path) {
     CheckLibrary(l);
-    Json j={{"schema",1},{"categories",Json::array()},{"labels",Json::object()}};
+    const bool weaponTabs=std::any_of(l.categories.begin(),l.categories.end(),[](const auto& c){return c.weapons;});
+    Json j={{"schema",weaponTabs?2:1},{"categories",Json::array()},{"labels",Json::object()}};
     j["order"]=l.order;
     if(!l.variations.empty()) j["variations"]=l.variations;
     for(const auto& c:l.categories) {
         Json category={{"id",c.id},{"name",c.name}};
         if(c.accessories) category["accessories"]=true;
+        if(c.weapons) category["weapons"]=true;
         j["categories"].push_back(std::move(category));
     }
     for(const auto& [key,value]:l.labels) j["labels"][key]={{"name",value.name},{"categories",value.categories},{"deleted",value.deleted}};
+    for(const auto& [key,value]:l.labels)if(value.weaponPhoto)j["labels"][key]["weaponPhoto"]=*value.weaponPhoto;
     for(const auto& [key,value]:l.labels) if(value.outfitItems) j["labels"][key]["outfitItems"]=*value.outfitItems;
     for(const auto& [key,value]:l.labels) if(value.exchangeSlots) {j["labels"][key]["exchangeSlots"]=*value.exchangeSlots;j["labels"][key]["exchangeSlotless"]=value.exchangeSlotless;}
     std::filesystem::create_directories(path.parent_path()); auto tmp=path; tmp+=".tmp";
@@ -419,31 +432,40 @@ void WriteLibrary(const Library& l,const std::filesystem::path& path) {
     if(!MoveFileExW(tmp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)) throw std::runtime_error("Could not save library");
 }
 void Validate(const Preset& p) {
-    if (p.name.empty() || p.name.size() > 240 || p.items.empty() || p.items.size() > 64)
+    if (p.name.empty() || p.name.size() > 240 || (p.items.empty() && !p.bathingNude) || p.items.size() > 64)
         throw std::runtime_error("Invalid preset name or item count");
     if (p.photo.empty() || p.photo.find_first_of("/\\:") != std::string::npos || std::filesystem::path(p.photo).extension() != ".png")
         throw std::runtime_error("Invalid preset photo path");
+    if(p.bathingNude && (!p.items.empty() || p.slotMask || p.accessories || p.exchangeSlots || p.outfitItems))
+        throw std::runtime_error("Invalid bathing-only undressed preset");
+    const auto photoValid=[](const std::string& v){return v.size()<=240 && v.find_first_of("/\\:")==std::string::npos && v.find('\0')==std::string::npos && std::filesystem::path(v).extension()==".png";};
+    if(!p.weaponPhoto.empty() && (!photoValid(p.weaponPhoto) || p.weapons || p.accessories || p.slotMask || p.bathingNude))throw std::runtime_error("Invalid weapon-set link");
+    if(p.weapons && (p.accessories || p.slotMask || p.bathingNude || p.exchangeSlots || p.outfitItems || p.items.size()>4))throw std::runtime_error("Invalid weapon set");
+    std::set<std::string> weaponHands;
     std::set<std::string> seen;
     for (const auto& i : p.items) {
+        if(p.weapons && ((i.kind=="ammo" && !i.hand.empty()) || (i.kind!="ammo" && i.hand!="left" && i.hand!="right") || !weaponHands.insert(i.kind=="ammo"?"ammo":i.hand).second))throw std::runtime_error("Invalid weapon hand");
         if((p.slotMask || p.accessories) && i.kind!="armor") throw std::runtime_error("Partial presets support armor slots only");
         if (i.plugin.empty() || i.plugin.size() > 260 || i.plugin.find_first_of("/\\:") != std::string::npos || !i.localID || i.localID > 0xFFFFFF)
             throw std::runtime_error("Invalid plugin or local FormID");
-        if ((i.kind != "armor" && i.kind != "weapon" && i.kind != "ammo") || (i.hand != "" && i.hand != "left" && i.hand != "right") || (i.kind != "weapon" && !i.hand.empty()))
+        if ((i.kind != "armor" && i.kind != "weapon" && i.kind != "ammo") || (i.hand != "" && i.hand != "left" && i.hand != "right") || (i.kind != "weapon" && !(p.weapons && i.kind=="armor") && !i.hand.empty()))
             throw std::runtime_error("Unsupported item kind or hand");
         if(!i.enchantment.empty()) {
             const auto recipe=EnchantProbe::ParseSignature(i.enchantment);
             if(i.kind!="armor" || EnchantProbe::FloatBits(recipe[13])!=i.smithing.health)throw std::runtime_error("Enchantment/smithing recipe mismatch");
         }
-        if(i.smithing.health!=1.f && (i.kind!="armor" || !ValidSmithing(i.smithing.health))) throw std::runtime_error("Invalid smithing recipe");
+        if(!WeaponSmithingPolicy::SavedHealthAllowed(p.weapons,i.kind=="armor",i.kind=="weapon",i.smithing.health)) throw std::runtime_error("Invalid smithing recipe");
         if (!seen.insert(i.plugin + ":" + std::to_string(i.localID) + ":" + i.hand).second)
             throw std::runtime_error("Duplicate preset item");
     }
 }
 void WritePreset(const Preset& p, const std::filesystem::path& path) {
     Validate(p);
-    Json j = {{"schema",p.accessories?4:(p.slotMask?2:1)},{"name",p.name},{"photo",p.photo},{"items",Json::array()}};
+    const bool weaponSmithing=p.weapons && std::any_of(p.items.begin(),p.items.end(),[](const auto& item){return ValidSmithing(item.smithing.health);});
+    Json j = {{"schema",p.weapons?(weaponSmithing?7:6):(p.bathingNude?5:(p.accessories?4:(p.slotMask?2:1)))},{"name",p.name},{"photo",p.photo},{"items",Json::array()}};
     if(p.slotMask || p.accessories) j["slotMask"]=p.slotMask;
     if(p.equipmentEdited) j["equipmentEdited"]=true;
+    if(!p.weaponPhoto.empty())j["weaponPhoto"]=p.weaponPhoto;
     for (const auto& i : p.items) {
         Json item={{"plugin",i.plugin},{"localID",i.localID},{"name",i.name},{"kind",i.kind},{"hand",i.hand}};
         if(ValidRegisteredName(i.registeredName)) item["registeredName"]={{"version",1},{"base",i.registeredName.base},{"display",i.registeredName.display}};
@@ -465,11 +487,14 @@ Preset ReadPreset(const std::filesystem::path& path) {
     if (std::filesystem::file_size(path) > 256*1024) throw std::runtime_error("Preset too large");
     std::ifstream in(path, std::ios::binary); Json j; in >> j;
     const int schema=j.at("schema").get<int>();
-    if (schema!=1 && schema!=2 && schema!=3 && schema!=4) throw std::runtime_error("Unsupported preset schema");
+    if (schema!=1 && schema!=2 && schema!=3 && schema!=4 && schema!=5 && schema!=6 && schema!=7) throw std::runtime_error("Unsupported preset schema");
     Preset p{j.at("name").get<std::string>(),j.at("photo").get<std::string>(),{}};
+    p.weapons=schema==6 || schema==7;
+    p.weaponPhoto=j.value("weaponPhoto",std::string{});
+    p.bathingNude=schema==5;
     p.accessories=schema==3 || schema==4;
     p.equipmentEdited=j.value("equipmentEdited",false);
-    if(schema>=2) {
+    if(schema>=2 && schema<=4) {
         const auto mask=j.at("slotMask").get<std::int64_t>();
         if(mask<0 || (mask==0 && schema!=4) || mask>UINT32_MAX) throw std::runtime_error("Invalid partial preset slots");
         p.slotMask=static_cast<std::uint32_t>(mask);

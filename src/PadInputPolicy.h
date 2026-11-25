@@ -27,4 +27,17 @@ struct RepeatState {
         return repeat;
     }
 };
+// Release-only tap: a held open/close binding must not also change columns.
+struct ShortPress {
+    bool armed{};std::uint64_t since{};
+    void Reset(){armed=false;}
+    bool Update(bool edge,bool held,bool allowed,std::uint64_t now,std::uint64_t limit) {
+        if(!allowed){Reset();return false;}
+        if(edge){armed=true;since=now;}
+        if(!armed)return false;
+        if(held && now-since>=limit){Reset();return false;}
+        if(!held){const bool tap=now-since<limit;Reset();return tap;}
+        return false;
+    }
+};
 }

@@ -1,0 +1,28 @@
+Outfit Gallery2.3.1-assignment-test1 / metadata2.3.1.1 / 2026-11-25
+
+MSVC Release build and68/68 selected tests passed. TrashVirtualPathSafety is
+excluded for the known environment limitation and is not counted passing.
+Real ImGui editor tests cover upper-right positioning, automatic/manual search,
+selection changes, no repeated search for stable selection, explicit manual
+refresh, reset/OFF order restoration, lost selection, settings persistence,
+legacy six-field settings and existing click/drag/pad/assignment operations.
+
+Changes limited to assignment UI/layout, two translated UI strings/template,
+editor test, version metadata and trial documentation. Main.cpp reverses to the
+release exactly after removing labels/metadata. All other source, including
+equipment, weapons, managed cleanup, model refresh batching, transmog,
+automatic outfits, strong-item selection and save codecs, matches2.3.0.
+No gameplay commands or new native/engine traversal added to the renderer.
+
+Auto candidate discovery uses existing registered source-plugin metadata only
+on enabling or selecting a different weapon. The manual Find outfits button
+remains and can explicitly refresh. OFF/Reset restores browsing order; Reset
+also disables auto mode. No assignment or saved photo-order commit from these
+display controls. Mode buttons stay independent and move to each pane header's
+right edge, with wrapping when needed. Existing size/name/filter settings kept.
+
+Exports/packed metadata/object-header timestamps/source scope checked.
+Exact ZIP members/bytes/CRC and all prior archive hashes verified.
+2.3.0 public archives preserved unchanged. Trial is not publicly uploaded.
+In-game Japanese layout and operation remain to be verified by the user.
+No MO2 deployment, live data edits, gameplay launch, GitHub sync or upload.

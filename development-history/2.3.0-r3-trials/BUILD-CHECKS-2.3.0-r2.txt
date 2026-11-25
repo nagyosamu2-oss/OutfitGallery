@@ -1,0 +1,34 @@
+Outfit Gallery2.3.0 r2 / DLL metadata2.3.0.1 / 2026-11-25
+
+Fresh MSVC Release build completed;68/68 selected tests passed.
+TrashVirtualPathSafety excluded for its known managed-workspace junction-fixture
+limitation, not counted as passing. Existing real ImGui assignment tests cover
+upper-right mode controls and manual/automatic candidate sorting.
+
+Baseline: user-confirmed2.3.1-assignment-test1. The user reported the UI working
+and requested its inclusion in the public release. Functional source, tests,
+translations, default INI, integration headers and dependencies match that
+baseline exactly except main release metadata/labels and CMake project version.
+This release step introduces no additional functionality.
+
+Retain manual Find outfits. Auto sort by selected weapon is OFF by default,
+persistent, selection-change-only, and changes candidate order without assigning.
+OFF/Reset restores browsing order; Reset disables auto. Each pane's independent
+Normal/Portrait controls are at the upper right with narrow-width wrapping.
+All native equipment/model-refresh/cleanup/identity/save behavior remains the
+same as the first2.3.0 candidate.
+
+Current Japanese/English README and notes include both UI improvements. Trial
+instructions and old build reports are archived intact under development-history.
+Three SKSE exports, packed version0x02030001 and fresh object timestamps checked.
+Exact runtime/source ZIP members, contents, CRC and hashes verified. Runtime
+contains one DLL, standard INI, current docs, template and license notices, no
+user photos/presets/settings/saves, other-mod binaries or debug build artifacts.
+Prior2.3.0 and trial ZIP hashes remain unchanged.
+
+Gameplay evidence comes from targeted user-confirmed trials, mainly1.6.1170.
+Release-labelled DLL gameplay and other runtime/modlist matrices are not newly
+tested here. No new performance claim is made.
+No MO2 deployment, live data edits, game launch, upload or GitHub sync.
+
+DLL SHA256: 803AAB487D7A12A3CE8533C049AF3D8204A41116557034CB4C6D69EE6D79CA51

@@ -24,6 +24,19 @@ inline std::string MatchEquipmentPlugin(std::string_view origin, std::string_vie
     return {};
 }
 
+inline bool HasWeaponPlugin(std::string_view search,const std::set<std::string>& names) {
+    while(!search.empty()) {
+        const auto end=search.find('\n');
+        if(names.contains(std::string(search.substr(0,end))))return true;
+        if(end==std::string_view::npos)break;search.remove_prefix(end+1);
+    }
+    return false;
+}
+
+inline bool WeaponPluginAllowed(std::string_view origin,std::string_view winner,const std::set<std::string>* names) {
+    return !names || HasWeaponPlugin(LowerAscii(origin)+"\n"+LowerAscii(winner),*names);
+}
+
 struct EquipmentPluginEntry {
     std::size_t count{};
     bool tryOnBody{};

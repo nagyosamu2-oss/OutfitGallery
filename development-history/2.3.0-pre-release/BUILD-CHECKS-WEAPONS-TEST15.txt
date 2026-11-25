@@ -1,0 +1,13 @@
+Outfit Gallery weapons-test15 / metadata 2.2.11.10 / 2026-11-24
+MSVC Release completed. 66/66 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+UI help organization only; new popup in-game layout NOT verified.
+User confirmed test14 shield preview, icon and checkbox layout worked.
+General help popup body matches pre-weapon-addition test12 byte for byte.
+Separate linked-weapon help popup reuses existing explanation with a short
+note that outfits without associations keep current weapons.
+All engine/equipment/weapon/shield/reclaim/automatic/persistence source remains
+byte-identical to test14. Version and UI/localization are the only source edits.
+No new tests for this reversible UI-only change; existing required checks run.
+Exports, metadata, owner object timestamps, source scope and ZIP verified.
+All previous archives preserved. No MO2 deployment or publication performed.

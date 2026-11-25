@@ -1,0 +1,16 @@
+Outfit Gallery weapons-test14 / metadata 2.2.11.9 / 2026-11-24
+MSVC Release build completed; 66/66 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+New shield preview update and in-game UI layout NOT verified in game.
+test13 generation/identity/reclaim/persistence/automatic policy source unchanged.
+Shield transitions use the existing normal-armor Update3DModel path, once after
+native equipment changes, only living loaded player outside combat in free camera.
+The native queued weapon attachment helper and policy body remain unchanged.
+No new engine address/hook, camera transition, manual nodes or queue mutation.
+Shield biped model included in diagnostics. Real exported DLL version logged.
+Target/pause row and compact checkbox row retain narrow-width wrapping.
+Weapon-link explanation moved to help popup with a short hover hint.
+Small render-only sword badge respects effective Library links and explicit
+unlinks, including organizer draft. No photo/image files modified.
+Exports, metadata, object timestamps, source scope and ZIP integrity verified.
+Existing archives preserved. No game deployment or publication performed.

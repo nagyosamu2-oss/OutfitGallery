@@ -1,0 +1,15 @@
+Outfit Gallery 2.2.10-bathing-test3 / metadata 2.2.10.6 / 2026-11-22
+MSVC Release build completed; 65/65 selected automated tests passed.
+TrashVirtualPathSafety excluded for known environment limitation; not passed.
+Three SKSE exports, trial string and packed metadata verified.
+Crash test2: Actor+0x78 was passed to MagicTarget::HasMagicEffect (34517)
+on 1.6.1170. Runtime-aware Actor::AsMagicTarget selects 0xA0 on that version.
+New helper obtains MagicTarget via this accessor, never inherited Actor cast.
+Regression fake Actor traps inherited calls; tests both effects and null cases.
+test2 detection fix retained. All renderer/suspension/settings/auto/FSMP/reclaim
+code unchanged from test2. No new hooks or memory writes added.
+Changed-file allowlist, object timestamps, ZIP CRC/member sets/bytes verified.
+No logs, crash data, user data or third-party game scripts/assets bundled.
+Previous ZIPs unchanged; no deployment/GitHub sync/publish performed.
+In-game CTD correction and bathing lifecycle still require runtime verification.
+DLL SHA256: 106F808BC61409ABDD85B043E17599B225FCC7BAEB85C6EA03BE03DD2017FDD8

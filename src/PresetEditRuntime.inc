@@ -3,6 +3,7 @@ struct EditSnapshot {
     PresetEditFile file;
     Preset worn;
     std::vector<std::uint32_t> oldMasks,wornMasks;
+    std::vector<bool> oldMissing;
     std::string error;
     bool ready{},saved{},registeredEnchanted{};
     std::optional<PresetEditOrigin> origin;
@@ -25,9 +26,9 @@ void ProcessPresetEdit(unsigned request,RE::Actor* actor) {
             if(request==13) {
                 state.origin=ReadPresetEditOrigin(state.file.path,photo);
                 if(!state.origin)throw std::runtime_error("No original equipment record is available.");
-                (void)ResolvePresetSlots(state.origin->preset);
+                (void)ResolvePresetSlotsForEditing(state.origin->preset);
             } else {
-            state.oldMasks=ResolvePresetSlots(state.file.original);
+            state.oldMasks=ResolvePresetSlotsForEditing(state.file.original,&state.oldMissing);
             state.worn=SnapshotEquipment(actor,0,false,true);
             RememberSelectedEnchanted(actor,state.worn,false);
             state.wornMasks=ResolvePresetSlots(state.worn);
@@ -35,7 +36,7 @@ void ProcessPresetEdit(unsigned request,RE::Actor* actor) {
         } else if(request==14) {
             if(!state.ready || !state.error.empty() || !state.origin)throw std::runtime_error("Reopen the editor before saving.");
             auto restored=state.file.original;restored.items=state.origin->preset.items;
-            (void)ResolvePresetSlots(restored);
+            (void)ResolvePresetSlotsForEditing(restored);
             const auto saved=SaveEditedPreset(state.file,restored);restored.equipmentEdited=saved.equipmentEdited;
             {std::scoped_lock lock(presetsMutex);for(auto& p:presets)if(p.photo==photo)p=restored;++presetRevision;}
             state.saved=true;
@@ -55,8 +56,8 @@ void ProcessPresetEdit(unsigned request,RE::Actor* actor) {
                     throw std::runtime_error("Worn equipment changed. Reopen the editor.");
                 chosen.items.push_back(*it);chosenMasks.push_back(currentMasks[it-current.items.begin()]);
             }
-            auto oldMasks=ResolvePresetSlots(state.file.original);
-            if(oldMasks!=state.oldMasks) throw std::runtime_error("Equipment slots changed. Reopen the editor.");
+            std::vector<bool> missing;auto oldMasks=ResolvePresetSlotsForEditing(state.file.original,&missing);
+            if(oldMasks!=state.oldMasks || missing!=state.oldMissing) throw std::runtime_error("Equipment slots changed. Reopen the editor.");
             std::vector<unsigned> all;for(unsigned n=0;n<chosen.items.size();++n)all.push_back(n);
             (void)MergePresetEquipment(state.file.original,oldMasks,chosen,chosenMasks,all);
             // Confirm the backing file still represents this draft before adding any identity tags.

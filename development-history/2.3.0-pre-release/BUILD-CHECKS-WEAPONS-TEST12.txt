@@ -1,0 +1,25 @@
+Outfit Gallery weapons-test12 / metadata 2.2.11.7 / 2026-11-24
+First standard unowned-weapon generation/reclaim trial; game behavior NOT verified.
+MSVC Release build completed; 66/66 selected tests passed, with generation-policy cases.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Generate one ordinary base weapon only when that base is entirely absent and exactly
+one is needed. No generation into an owned stack, duplicate-base missing dual wield,
+bound/dynamic/non-playable forms, shields or ammunition. Existing owned items reused.
+Owned individual metadata retained; missing saved individuals recreate standard base
+performance only. No copying/reproduction of custom health/enchantment/poison/charge.
+Use the existing fresh-add/worn-singleton/unique-ID managed-item evidence pipeline.
+Generation failure is blocked before addition and cleared only after a tracked claim
+is confirmed. Unverified additions are preserved; blocked forms serialized boundedly.
+Reclaim only unique tracked unused instances after confirmed equipment/restoration.
+Preview originals protected. Weapon/shield transfer claims never re-adopted. Quest,
+modified health/enchantment/name/favorite/poison/charge and worn/held items protected.
+Exact-instance RemoveItem path reused; no base-form removal fallback or new native address.
+Random draw scans definitions in the clothing owner/winner pool, with owned shields/ammo.
+Manual photo/linked equipment generation obeys Add missing base items.
+Automatic/crafting/bathing paths never apply/generate weapon selections.
+Native model helper/policy unchanged; remains measured and gated for 1.6.1170 only.
+No game deployment, gameplay operation, synchronization or publication performed.
+Source allowlist, old files, object timestamps, exports/version, native helper identity,
+archive hashes and ZIP contents verified. In-game generation, cleanup, properties,
+transfers and save/load still require validation; tests are not an in-game safety proof.
+DLL SHA256: 0143064AE2340A0D23A5A3E1410B1BD8A5DA302445BF70C9863124E8DC479D3A

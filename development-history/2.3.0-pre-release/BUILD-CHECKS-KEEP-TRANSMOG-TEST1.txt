@@ -1,0 +1,15 @@
+Outfit Gallery 2.2.10-keep-transmog-test1 / metadata 2.2.10.1 / 2026-11-21
+MSVC Release build completed; 64/64 selected automated tests passed.
+TrashVirtualPathSafety excluded for known environment limitation; not passed.
+Three SKSE exports, trial string and packed metadata verified.
+Default OFF / legacy settings / ON-OFF persistence covered by PresetTest.
+Manual equipment, try-on wear, player/follower automatic equipment and normal
+mode transition use the shared appearance preparation helper.
+Explicit restore button still clears appearance regardless of the option.
+Transmog render/hooks, FSMP, equipment apply, generated-item cleanup unchanged.
+Only allowed source/settings/UI/test/document files differ from public 2.2.9.
+Final main object timestamp checked against changed include files.
+ZIP CRC, exact members and all member bytes verified; old archives unchanged.
+No INI/user data included; no deployment/GitHub sync/publish performed.
+Game UI, hair rendering, follower switching and save/load need runtime testing.
+DLL SHA256: 897847D1EF1AA4E75A2094115E4DF4BF753F5D7B9485A10C6DB7CB09CC0E07CF

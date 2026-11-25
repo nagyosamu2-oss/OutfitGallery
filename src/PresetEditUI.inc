@@ -51,6 +51,8 @@ bool RenderPresetEditor(const Preset& target,bool allowed) {
             if(UI::Button(Label("Confirm equipment restoration"))) {editPending=true;command=14;}
         }
         else {
+            if(std::any_of(state.oldMissing.begin(),state.oldMissing.end(),[](bool value){return value;}))
+                UI::TextWrapped("%s",Tr("Missing saved items stay registered. Disable them in Equipment to wear."));
             UI::TextUnformatted(Tr("Select equipment to add or replace"));
             const float choicesHeight=std::max(UI::GetFrameHeightWithSpacing()*2.f,UI::GetContentRegionAvail().y*(confirming?.44f:.68f));
             UI::BeginChild("Worn editor choices",{0,choicesHeight});

@@ -1,0 +1,21 @@
+Outfit Gallery weapons-test30 / metadata 2.2.12.9 / 2026-11-25
+MSVC Release completed; 67/67 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Draw and try on respects the active weapons-present plugin filter alongside text
+and exact-plugin filtering, using the existing cached immutable metadata snapshot.
+The engine catalog is restricted before building random candidate pools; no fallback
+outside the restriction. Reroll retains its displayed-body-plugin behavior.
+Include weapons still independently controls weapon preview. Acquisition unchanged.
+Assignment Find outfits is an explicit button, per user choice. It caches matching
+photo identities from saved source plugin metadata; no engine lookup, name heuristic,
+assignment write or library order write. Right weapon selection alone never searches.
+Case-insensitive source matching covers weapons/shields, ignores ammo and partial,
+accessory, weapon, bathing and trashed outfit candidates. Packs can contain other series.
+Source-search priority precedes registered-first, with stable order inside groups.
+Tests cover restricted plugin allowlists, aliases, empty/no-filter policy, related
+source metadata vs names/case/types/trash, actual Find/reset ImGui buttons and unchanged
+assignment commit count and saved order, plus all existing UI/native policy tests.
+Equipment/smithing/bindings/cleanup/automatic outfits and Tick unchanged from test29.
+Exports/version/object timestamps/source scope/ZIP integrity/prior archives checked.
+New in-game filtered random draws and source-candidate sorting need user verification.
+No MO2 deployment, live user data edits, gameplay or publication performed.

@@ -18,6 +18,90 @@ void LoadExternalTranslation() {
     }
 }
 const std::map<std::string,std::string> japanese{
+{"Auto sort by selected weapon","選択武器で自動ソート"},
+{"When enabled, changing the selected weapon raises outfits sharing its original plugin. Assignments stay manual. Turning this off or resetting search restores browsing order.","ONでは右の武器を選び直すと、同じ元プラグインの装備を含む衣装を先頭へ表示します。割り当ては手動です。OFFまたは検索順を解除すると通常の表示順へ戻ります。"},
+
+{"Records cleanup, weapon models and outfit timing in OutfitGallery.log. Turns OFF when the game restarts. Timing includes diagnostic overhead; compare using the same logging setting. Logging does not change equipment or deletion behavior.","回収・武器モデル・着替えの区間時間をOutfitGallery.logへ記録します。再起動でOFFになります。計測には診断処理の負荷も含むため、同じログ設定で比較してください。装備や削除の動作は変えません。"},
+
+{"Restore original weapons for outfits without linked weapons","武器未登録の衣装では元の武器に戻す"},
+{"On by default. Remember original hands before manually equipping an outfit with linked weapons. An unlinked outfit restores those owned items. Manual weapon changes take priority; unavailable originals are never generated. Automatic outfits, transmog, try-on, followers and partial changes do not start or finish this return session.","初期オン。武器付き衣装へ手動で通常着替えする前の武器・盾・矢弾を記録し、武器未登録の衣装で所持している元の個体へ戻します。手動の持ち替えを優先し、失われた元の品は生成しません。自動着替え・重ね着・試着・フォロワー・部分着替えでは記録や復元を開始しません。"},
+{"Original weapons unavailable; current weapons retained.","元の武器を所持していないため、現在の武器を維持しました。"},
+{"Original weapons restored.","元の武器に戻しました。"},
+{"Original weapon restoration could not be confirmed. Current hands were retained where possible.","元の武器の復元を確認できませんでした。可能な範囲で変更前の装備を維持しています。"},
+
+{"Tab changes are applied with Save and close. Cancel discards them.","タブの変更は「保存して終了」で確定します。整理画面の「キャンセル」で取り消せます。"},
+{"Invalid tab name or tab limit reached.","タブ名が無効か、タブ数の上限に達しています。"},
+
+{"Move visible outfits with registered weapons to the top. Hidden photo positions stay unchanged. Save to keep the order; Cancel discards it.","表示中の衣装を武器登録ありから先頭へ並べます。表示外の写真の位置は維持します。「保存して終了」で確定し、「キャンセル」で取り消します。"},
+{"Unequip weapons for outfits without linked weapons","武器未登録の衣装では武器も外す"},
+{"On by default. Manual normal full-outfit changes without linked weapons unequip weapons, shields and ammunition. Owned items stay in inventory; generated items follow existing cleanup and protection. Automatic outfits, transmog, try-on, followers and partial changes are unaffected. The shield setting below remains independent.","初期オン。武器未登録の全身衣装へ通常着替えで手動変更すると武器・盾・矢弾を外します。所持品は持ち物に残り、生成品は既存の回収・保護ルールに従います。自動着替え・重ね着・試着・フォロワー・部分着替えは対象外です。下の盾の設定は独立しています。"},
+
+{"Select the same equipped weapon set again to unequip it. Clothing stays unchanged.","装備中と同じ武器セットをもう一度選ぶと解除します。衣装は変更しません。"},
+
+{"Weapon removal requested. Clothing unchanged.","武器の解除を要求しました。衣装は変更していません。"},
+{"Weapon removal was not confirmed. See OG-WEAPON in OutfitGallery.log.","武器の解除を確認できませんでした。OutfitGallery.logのOG-WEAPONを確認してください。"},
+
+{"Find outfits","装備を探す"},
+{"Reset search order","検索順を解除"},
+{"Related source: %s (%zu candidates)","候補の基準: %s（%zu件）"},
+{"Move outfits sharing the selected weapon's original plugin to the top. Large packs may include other series. This only sorts candidates; assignments stay manual.","選択武器と元プラグインが共通する衣装を先頭へ並べます。大きな装備パックでは別シリーズも候補になります。並べ替えのみで、割り当ては手動です。"},
+
+{"Show preset names","プリセット名を表示"},
+
+{"Weapon sets","武器セット"},
+{"Weapon tabs: change held equipment only.","武器タブでは手持ち装備だけを切り替えます。"},
+{"Register weapon sets in Weapons first, then classify them here.","武器セットは「武器」で登録し、このタブへ分類してください。"},
+
+{"Weapons and shields reproduce smithing only; custom weapon enchantments are not restored.","武器・盾は鍛冶強化のみ再現します。武器セットの自作付呪は再現しません。"},
+{"Register upgraded weapons again to save their smithing value. Only newly generated items receive saved smithing.","強化値を保存するには、強化した武器を装備してセットを登録し直してください。保存値は新しく生成する品だけに反映します。"},
+
+{"Registered weapons first","武器登録ありを先頭"},
+{"Show outfits with registered weapons first. Saved gallery order stays unchanged. R3 in the left pane toggles sorting.","武器を登録した衣装を先に表示します。元の写真順は変わりません。左側を選択してR3でも切り替えられます。"},
+{"Display settings changed. Could not save them.","表示設定を変更しました。設定は保存できませんでした。"},
+
+{"Photos: %d columns","写真：%d列"},
+{"Click to cycle 2-8 columns. More columns make photos smaller. LT/RT adjusts the focused pane.","クリックで2～8列を切り替えます。列数を増やすと写真が小さくなります。LT/RTで選択中の一覧を調整できます。"},
+{"Photo size changed. Could not save the display setting.","写真の大きさを変更しました。表示設定は保存できませんでした。"},
+
+{"R3 on the Weapons tab opens assignment.","「武器」タブにカーソルを置いてR3で、割り当て画面を開きます。"},
+{"Assign to outfits","衣装に割り当て"},
+{"Assign weapons to outfits","武器の割り当て"},
+{"Weapon assignments","武器の割り当て"},
+{"Select a weapon, then an outfit, or drag it onto an outfit. Equipment stays unchanged.","武器写真→衣装写真の順に選択、または衣装へドラッグで登録。実際の装備は変わりません。"},
+{"LB/RB: pane  A: select/assign  X: unlink  B: back","LB/RB: 左右の一覧へ  A: 選択・登録  X: 登録解除  B: 戻る"},
+{"Choose a weapon photo. X on an outfit removes only its assignment.","武器写真を選んで衣装へ登録。衣装の×は関連付けだけを解除します。"},
+{"Remove assignment (keep weapon set)","登録を解除（武器セットは残します）"},
+{"Selected weapon","選択中の武器"},
+{"Select a weapon photo on the right first.","先に右側の武器写真を選んでください。"},
+{"Weapon assignment saved.","武器の割り当てを保存しました。"},
+{"Weapon assignment removed.","武器の割り当てを解除しました。"},
+{"Assignment unavailable. Refresh the gallery.","対象が見つかりません。画面を開き直してください。"},
+{"Could not save assignment. Previous settings kept.","保存できませんでした。以前の設定を維持しています。"},
+{"No weapon sets registered.","武器セットが登録されていません。"},
+{"No outfits match this filter.","条件に一致する衣装がありません。"},
+{"Search outfits","衣装名で検索"},
+{"Missing equipment","不足装備"},
+{"Missing saved items stay registered. Disable them in Equipment to wear.","不足している登録装備は残します。使用しない項目は「着替えに使用する装備」のチェックを外してください。"},
+
+{"Registered items","登録内容"},
+{"Right hand","右手"},
+{"Left hand","左手"},
+
+{"Weapons and shields only; arrows must be owned.","武器と盾のみ切り替え。矢は所持品から使用。"},
+{"A weapon set without a shield unequips the current shield. Owned items stay in inventory.","盾のない武器セットでは、現在の盾を外します。所持品は削除しません。"},
+{"Shields follow the Unequip shields outside the set option.", "盾は「セット外の盾を外す」の設定に従います。"},
+{"Choose the weapon set to use with this outfit. Selecting no set keeps current weapons.","この衣装で使う武器セットを選びます。未登録なら現在の武器を維持します。"},
+{"Unequip shields outside the set","セット外の盾を外す"},
+{"Linked weapon set unavailable","登録武器セットが見つからないか、ゴミ箱にあります"},
+{"On by default. Manual full-outfit changes unequip shields not specified by the outfit or its linked weapons. Owned shields stay in inventory. Unused generated shields follow normal cleanup. Automatic outfits, head/accessory changes and transmog are unaffected. Weapon photos still apply their registered hand configuration.","初期値はONです。手動の通常着替えで、衣装や登録武器に指定のない盾を外します。所持品の盾は削除しません。不要な生成盾は通常の回収対象です。自動着替え・頭装備や小物だけの変更・重ね着には適用しません。武器写真は従来どおり登録した左右の構成を再現します。"},
+
+{"Applies the outfit's linked weapons. Outfits without a link keep current weapons.","衣装に関連付けた武器も装備します。関連付けがなければ現在の武器を維持します。"},
+{"Apply linked weapons","登録武器セットも適用"},
+{"Apply associated weapons during automatic outfits. See ? for details.","自動着替えで登録武器も適用します。詳しくは「?」をご覧ください。"},
+
+{"Apply linked weapon sets automatically","自動着替えで登録武器セットも適用"},
+{"Off by default. Combat base weapons apply once per battle. Weapon-style, sleeping, swimming, crafting and bathing outfits keep current weapons. Transmog keeps actual equipment.","初期値はOFFです。戦闘ベースの武器は戦闘ごとに一度だけ適用します。武器別・睡眠・水泳・作業・入浴では武器を維持します。重ね着モードでは実装備を変更しません。"},
+
     {"Gallery variation expansion","通常画面の差分展開"},
     {"On click","クリック"},
     {"On hover","ホバー"},
@@ -131,6 +215,48 @@ const std::map<std::string,std::string> japanese{
  {"Trash changes are also applied only when saved.","ゴミ箱への移動・復元も保存時に反映します。"},
  {"Register to","登録先"},
  {"Browse / register","表示／登録先"},
+ {"Weapons","武器"},
+ {"Linked weapons: manual equip, optional automatic equip","登録武器"},
+ {"Linked weapon set","組み合わせる武器セット"},
+ {"Keep current weapons","現在の武器を維持"},
+ {"Linked weapon set unavailable","関連付けた武器セットが見つかりません"},
+ {"Automatic outfits keep current weapons unless linked weapons are enabled. Transmog never changes actual weapons.","自動着替えは登録武器の適用がOFFなら現在の武器・魔法を維持します。重ね着では実武器を変更しません。"},
+ {"Weapon sets change held equipment only. Missing standard weapons and shields follow Add missing base items; ammunition must be owned.","写真を選ぶと武器・盾・弾薬だけを実装備で切り替えます。「不足している装備を追加して復元」が有効なら標準武器・盾を生成します。弾薬は所持済み品のみです。"},
+ {"Register weapon set","武器セットを登録"},
+ {"Weapon equip was not confirmed. See OG-WEAPON in OutfitGallery.log.","武器の装備を確認できませんでした。ログのOG-WEAPONをご確認ください。"},
+ {"Weapon equip requested. Clothing unchanged.","武器セットの装備を要求しました。衣装は変更していません。"},
+ {"Weapon trial requires the living player outside combat.","武器の試験機能は、戦闘中ではない生存中のプレイヤーが対象です。"},
+ {"Weapon changes are suspended during bathing or scenes.","入浴中・対応シーン中は武器の切替を一時停止しています。"},
+ {"No equipped weapon or shield to register","登録する武器・盾が装備されていません。"},
+ {"Weapon instance cannot be identified safely","武器の個体を安全に識別できません。試験版では変更を中止します。"},
+ {"Weapon identity belongs to another scope; this trial will not replace it","他の管理範囲の個体識別を持つ武器です。試験版では識別情報を上書きしません。"},
+ {"Registered weapon instance is missing or duplicated","登録した武器の個体が見つからないか、個体識別が重複しています。"},
+ {"Ambiguous weapon stack; equip and register it first","武器の束から個体を特定できません。装備してから武器セットを登録してください。"},
+ {"Linked weapon set is in Trash","関連付けた武器セットがごみ箱にあります。"},
+ {"Linked photo is not a weapon set","関連付けた写真は武器セットではありません。"},
+ {"Linked weapon set was not found","関連付けた武器セットが見つかりません。"},
+ {"Weapon photo destination already exists","武器写真の保存先がすでに存在します。既存ファイルは変更していません。"},
+ {"Weapon preview restore pending: ","試着前の武器への復帰を保留しています："},
+ {"Weapon is not owned: ","所持していない武器です："},
+ {"Registered weapon instance is not owned: ","登録した武器の個体を所持していません："},
+ {"Missing or changed weapon/shield: ","武器・盾の参照が見つからないか、種類が変更されています："},
+
+ {"Bathing","入浴"},
+ {"Undressed (bathing appearance)","脱衣（入浴用の見た目）"},
+ {"This undressed preset is for the Bathing appearance slot only.","この脱衣セットは「入浴」の見た目専用です。"},
+ {"Appearance only while bathing.\nSave an undressed outfit, swimsuit or towel.\nRequires automatic outfits and bathing pause ON.","入浴中の見た目専用\n脱衣・水着・タオルなどを登録\n自動着替えと入浴中の一時停止をONにしてください。"},
+
+ {"Resume delay after bathing (seconds)","入浴後の復帰待ち時間（秒）"},
+ {"Default: 1.5 seconds. Wait before restoring transmog and automatic outfits after bathing. Shorter delays may overlap the bathing mod's dressing process and cause brief outfit flashes. Adjust for your setup; shorter delays may not work reliably in every setup. Zero resumes on the next check. Does not change the start of bathing.","初期値は1.5秒です。入浴後に重ね着と自動着替えを再開するまで待機します。短くすると入浴MODの着衣処理と重なり、服が一瞬切り替わる場合があります。短い待機時間での動作は環境によって異なるため、環境に合わせて調整してください。0秒では次の確認時に再開します。入浴開始時の表示は変わりません。"},
+ {"Reset bathing delay to 1.5 seconds","復帰待ち時間を1.5秒に戻す"},
+
+ {"Pause transmog and automatic outfits while bathing","入浴中は重ね着と自動着替えを一時停止"},
+ {"Enabled by default. Supports the verified Bathing in Skyrim - Renewed bathing effects. Temporarily shows actual equipment and pauses automatic/fixed outfit maintenance. Keeps the latest transmog selection, including manual changes or removal. Resumes after bathing and a short settling delay. Bathing scripts and equipment are not modified. Unsupported bathing mods are not detected.","初期値はONです。確認済みのBathing in Skyrim - Renewedの入浴効果に対応します。入浴中は実装備の外見を表示し、自動着替えとフォロワーの固定装備維持を停止します。重ね着の変更・解除は維持し、入浴終了後の短い待機を経て復帰します。入浴MODのスクリプトや装備は変更しません。未対応の入浴MODは判定しません。"},
+ {"Bathing: automatic outfits suspended","入浴中：自動着替えを一時停止"},
+
+ {"Keep transmog when changing equipment","通常着替え時も重ね着を維持"},
+ {"OFF by default. Keep the current transmog during manual and automatic equipment changes, for player and followers. Actual equipment and its stats still change. Full-body transmog may hide the new outfit. Use Restore actual appearance to remove it. Turning this option OFF does not immediately remove the current look.","初期値はOFFです。ONではプレイヤー・フォロワーの手動／自動の通常着替えでも現在の重ね着を維持します。実装備と性能は変更されます。全身の重ね着では新しい衣装が見えない場合があります。「実際の装備の外見に戻す」で解除できます。この設定をOFFにするだけでは現在の重ね着は解除しません。"},
+
  {"Region, night, rain and snow determine the rule.\nWorks with Survival Mode OFF.","地域・夜・雨・雪で判定\nサバイバルOFFでも使用可"},
  {"Uses the official-style environmental cold calculation for region, night, rain and snow. Works with Survival Mode OFF.","公式サバイバル相当の環境の寒さを、地域・夜・雨・雪から判定します。サバイバルモードOFFでも使用できます。"},
 
@@ -228,7 +354,7 @@ const std::map<std::string,std::string> japanese{
  {"Blue Palace","ブルー・パレス"},
  {"Supports Ctrl, Shift and Alt combinations. Bind a key alone to remove modifiers. Other mods may still react to the same key.","Ctrl・Shift・Altとの組み合わせに対応。単独キーを再登録すると修飾キーを解除します。他MODも同じキーに反応する場合があります。"},
  {"Hold Ctrl, Shift or Alt and press a key, or press a key alone. Escape cancels.","Ctrl・Shift・Altを押しながら起動キーを押してください。単独キーも登録可能です。Escで中止。"},
- {"Combat auto-switch","戦闘の自動切り替え"},
+ {"Combat auto-switch","戦闘の自動着替え"},
  {"Dark Brotherhood","闇の一党"},
  {"Mage College","魔法大学"},
  {"Resume","再開"},
@@ -291,7 +417,7 @@ const std::map<std::string,std::string> japanese{
  {"Auto outfit settings","自動着替え設定"},
  {"Select or drag a photo to assign it. Clicking photos here does not equip them.","写真を選ぶか、右の枠へドラッグして割り当てます。この画面では写真をクリックしても着替えません。"},
  {"Location outfits (test)","場所別の自動着替え（試験版）"},
- {"Enable automatic outfits","自動着替えを有効化"},
+ {"Enable automatic outfits","自動着替え有効化"},
  {"Pause automatic outfits","一時停止"},
  {"Assignments are saved. Automatic outfits turn OFF after loading a save.","割り当ては保存されます。セーブ読み込み後、自動着替えはOFFになります。"},
  {"Current location","現在の判定"},
@@ -618,12 +744,14 @@ const char* Label(const char* key) {
     return it->second.c_str();
 }
 std::string CategoryTitle(const Category& c) {
-    if(c.id=="#head" || c.id=="#legacy" || c.id=="#accessories") return Tr(c.name.c_str());
+    if(c.id=="#head" || c.id=="#legacy" || c.id=="#accessories" || c.id=="#weapons") return Tr(c.name.c_str());
     if(c.id=="dress" && (c.name=="Dress" || c.name=="Custom")) return Tr("Custom");
     if(c.id.empty() || c.id=="#trash" || (c.id=="favorites"&&c.name=="Favorites") || (c.id=="everyday"&&c.name=="Everyday") || (c.id=="battle"&&c.name=="Battle") || (c.id=="dress"&&c.name=="Dress")) return Tr(c.name.c_str());
     return c.name;
 }
 std::string StatusText(const std::string& text) {
+    if(const auto pos=text.find(" Weapon return: ");pos!=std::string::npos)return StatusText(text.substr(0,pos))+" "+Tr(text.substr(pos+16).c_str());
+    for(const char* prefix:{"Weapon preview restore pending: ","Weapon is not owned: ","Registered weapon instance is not owned: ","Missing or changed weapon/shield: "})if(text.starts_with(prefix))return std::string(Tr(prefix))+text.substr(std::char_traits<char>::length(prefix));
     const std::string omittedMarker=" Saved enchantment omitted: ";
     if(const auto pos=text.find(omittedMarker);pos!=std::string::npos)
         return StatusText(text.substr(0,pos))+" "+Tr("Saved enchantment omitted: ")+text.substr(pos+omittedMarker.size());
@@ -656,6 +784,8 @@ std::string StatusText(const std::string& text) {
         {"Worn item also uses unselected slots: ","現在の装備が選択範囲外のスロットも使用しています："},
         {"Item uses unselected slots: ","未選択のスロットも使う装備があります。対象スロットを確認してください："},
         {"Camera preset saved: ","カメラプリセットを保存しました："},{"Empty camera slot: ","未登録の番号です。カメラ設定から現在の構図を保存してください："},
+        {"Weapon is not owned: ","手持ちにない武器："},
+        {"Weapon instance is unavailable or ambiguous; equip the intended weapon and register its set again: ","登録した個体を特定できません。使いたい武器を装備して武器セットを登録し直してください："},
         {"Photo + outfit saved: ","写真と装備を保存しました："},{"Outfit restored: ","装備の復元を確認しました："},
         {"Equipment differs after apply: ","装備に未反映の項目があります："},{"Missing or changed mod item: ","元のMODまたは装備が見つかりません："},
         {"Equip requests sent: ","装備の変更を要求しました："},{"Cannot open studio: ","画面を開けません："}
@@ -667,6 +797,8 @@ std::string StatusText(const std::string& text) {
     for(const auto& [prefix,translated]:prefixes) if(text.starts_with(prefix)) return translated+text.substr(prefix.size());
     return text; // Low-level diagnostics retain their original detail in the log/UI.
 }
+
+
 
 
 

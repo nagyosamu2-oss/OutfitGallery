@@ -237,9 +237,13 @@ inline std::string_view CommonSeriesPrefix(std::string_view torso, std::string_v
 }
 
 // Lower values are preferred. Different explicit colors cannot fill the same set.
-inline int FillMatch(FillName torso, FillName part, std::string_view color) {
-    if (!part.color.empty() && part.color != color) return -1;
+inline int FillMatch(FillName torso, FillName part, std::string_view color, bool mixColors = false) {
     const bool sameSeries = !torso.series.empty() && torso.series == part.series;
+    // Only recognized color differences within the existing series are relaxed.
+    // Unrelated filler series retain the old color filter and ranking.
+    if(mixColors && (HasSeriesPrefix(torso.series,part.series) || HasSeriesPrefix(part.series,torso.series)))
+        return sameSeries ? 0 : 2;
+    if (!part.color.empty() && part.color != color) return -1;
     const bool sameColor = torso.color == part.color;
     if (sameSeries) return sameColor ? 0 : 1;
     return sameColor ? 2 : 3;

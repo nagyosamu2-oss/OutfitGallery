@@ -1,0 +1,20 @@
+Outfit Gallery weapons-test25 / metadata 2.2.12.4 / 2026-11-24
+MSVC Release completed; 67/67 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Weapon/shield capture stores smithing health + existing identity. No portable custom
+enchantment capture. Upgraded weapon-set schema7; schema6/old armor formats retained.
+Only previously absent standard singleton generation receives saved health, gated
+by existing RestoreSavedUpgrades choice. Owned instances follow unchanged identity
+selection, bindings and native equip; no existing ExtraHealth/charge/enchantment edits.
+Shared smithing generation implementation retains armor's allocation, proof, ID
+repair, ledger baseline and verification. Original armor wrapper passes false.
+New weapon wrapper: player only, playable unbound static weapon or shield, absent
+inventory, valid health. Common implementation rechecks zero before adding.
+Shared reclaim and transfer protections unchanged. Actual native delta/attachment
+and test24 binding persistence retained. Failure/claim guards prevent repeated adds.
+Tests: strong weapon/shield preset roundtrip, schema6 compatibility, invalid health,
+ammo/legacy rejection, generation toggle and zero-ownership restrictions; existing
+smithing proof/retag/performance guards, bindings, UI and auto tests retained.
+Exports/version/object timestamps/source bounds/ZIP bytes/prior hashes checked.
+Runtime smithing generation, damage display, reclaim, ID persistence and armor
+regression checks remain pending in game. No deployment/live preset edits/publication.

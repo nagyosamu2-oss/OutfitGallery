@@ -1,0 +1,22 @@
+Outfit Gallery weapons-test26 / metadata 2.2.12.5 / 2026-11-25
+MSVC Release completed; 67/67 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+User test25: strong generation, owned instance choice, restart, reclaim/protection,
+armor reproduction and shield generation passed. Additional shield test showed two
+reproduced shields preserved after clothes change: both had name display data.
+Weapon-like name guard treated smithing display caches as customization. New narrow
+exception requires tracked reproduction with unchanged health and exact default
+cache match against separate temporary engine-generated display data.
+Owner must be uninitialized (-1), custom name length zero, no quest/message owner,
+finite matching temper cache and exact stored text; no suffix/language guessing.
+Original inventory name getters never called. No name data or health is rewritten.
+Other identity/ownership/quest/favorite/charge/poison/enchantment/performance/worn
+checks remain. General armor name policy is unchanged. Explicit renames protected.
+CPU tests cover automatic cache, changed/missing baseline, custom/quest/message
+name markers, text/temper mismatch, NaN and independent remaining protections.
+Detailed OG-SMITHING-NAME logs retain actual/expected fields for runtime diagnosis.
+Already-protected released claims are never readopted; recreate for verification.
+Generation/attachment/bindings/preset/UI code unchanged from confirmed test25.
+Exports/version/object timestamps/ZIP integrity/prior archives checked.
+Actual engine default-cache metadata and shield cleanup fix need in-game testing.
+No MO2 deployment, live preset changes or publication performed.

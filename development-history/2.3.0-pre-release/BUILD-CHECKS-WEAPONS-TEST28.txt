@@ -1,0 +1,16 @@
+Outfit Gallery weapons-test28 / metadata 2.2.12.7 / 2026-11-25
+MSVC Release completed; 67/67 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Weapon categories are opt-in. Initial category list is unchanged. Membership,
+batch targets and cross-category moves distinguish outfits/accessories/weapons.
+Legacy Library schema 1 remains readable; weapon tabs require schema 2 on save.
+Weapon normal/portrait and columns persist separately in WeaponDisplay.txt.
+Outfit StudioSettings fields remain the outfit profile. Weapon preview and
+assignment weapon pane use weapon aspect settings; assignment columns unchanged.
+Tests cover weapon category routing, typed batch/move policy, schema round-trip,
+invalid mixed types, preference defaults/validation/round-trip and actual ImGui
+weapon-pane independence. Existing tests retained. Engine equipment, smithing,
+bindings, cleanup, automatic outfits and Tick dispatch byte-identical to test27.
+Exports/version/object timestamps/source scope/ZIP integrity/prior archives checked.
+In-game tab creation/membership/display persistence require user verification.
+No MO2 deployment, live user data edits, gameplay or publication performed.

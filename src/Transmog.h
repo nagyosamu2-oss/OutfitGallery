@@ -1,5 +1,6 @@
 #pragma once
 #include "Presets.h"
+#include "AppearanceSuspend.h"
 namespace Gallery {
 // Appearance state is saved per actor in the existing SKSE co-save section.
 void SaveTransmog(SKSE::SerializationInterface*);
@@ -19,7 +20,12 @@ void SetTransmogAutoOwned(RE::Actor*,bool);
 std::vector<std::uint32_t> TransmogAutoOwnedActors();
 void ClearActorTransmog(RE::Actor*,bool refresh=true);
 void ClearAllTransmog();
+bool BathingBlocksEquipment(RE::Actor*); // game-thread only, includes settling delay
+void ResetBathingRecovery();
+void SetActorAppearancePaused(RE::Actor*,AppearancePauseReason,bool);
 bool TransmogMaintenanceDue();
+// Transient full-body appearance, never equipment or serialized logical look.
+void SetBathingTransmog(const Preset*,RE::Actor*);
 void ApplyTransmog(const Preset&,RE::Actor* actor=nullptr,bool tryOn=false);
 bool EndTransmogTryOn(RE::Actor*);
 bool TransmogTryOnActive(std::uint32_t actorID);

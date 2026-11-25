@@ -1,0 +1,15 @@
+Outfit Gallery weapons-test18 / metadata 2.2.11.13 / 2026-11-24
+MSVC Release completed; 66/66 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+New context layout and shield absence handling NOT verified in game.
+Context actions now above categories/portrait row; category height depends on
+actual count, no large fixed actions child. Portrait width increased with aspect
+ratio retained. Registered-weapon selector remains below.
+Weapon explanation uses a new short, matching translated key; long details in ?.
+No-shield weapon plans inspect worn shield ARMO inventory as well as hand state.
+Each worn instance reacquired before native unequip; duplicate hand removal skipped.
+Shield absence checked during settled verification, in addition to selected items.
+No extra item deletion/generation/reclaim or camera/native-hook/address path.
+Native queue attachment helper/policy unchanged. Auto, managed-item, preset and
+gamepad policy/behavior source unchanged. Exports/version/object times/ZIP checked.
+Previous archives preserved. No deployment or publication performed.

@@ -15,6 +15,9 @@ struct OrganizerState {
     std::string registrationTab;
     unsigned registrationAdded{},registrationExisting{},registrationRemoved{};
     unsigned registrationMoved{};
+    bool tabOpen{},tabNew{},tabAccessories{},tabWeapons{};
+    std::string tabID,tabError;
+    char tabName[256]{};
     char search[160]{};
     std::vector<std::string> loaded;
     std::optional<std::string> disk;
@@ -125,7 +128,7 @@ void RenderOrganizer() {
     std::erase_if(cards,[&](const auto& p){
         auto it=organizer.draft.labels.find(p.photo);
         const bool deleted=it!=organizer.draft.labels.end() && it->second.deleted;
-        return deleted!=(organizer.category=="#trash") || !CollectionFits(p.slotMask,organizer.category,p.accessories,organizer.draft) ||
+        return deleted!=(organizer.category=="#trash") || !CollectionFits(p.slotMask,organizer.category,p.accessories,organizer.draft,p.weapons) ||
             (!organizer.category.empty() && !organizer.category.starts_with("#") && (it==organizer.draft.labels.end() || std::find(it->second.categories.begin(),it->second.categories.end(),organizer.category)==it->second.categories.end())) ||
             (organizer.search[0] && p.name.find(organizer.search)==std::string::npos);
     });
@@ -142,7 +145,7 @@ void RenderOrganizer() {
     }
     bool variationHover=false,variationAnchor=false,openVariation=false;
     const auto now=GetTickCount64();
-    const bool padOK=!UI::IsPopupOpen("Organizer variations") && !UI::GetIO()->WantTextInput && !UI::IsAnyItemActive() && !UI::IsPopupOpen("Organizer details");
+    const bool padOK=!UI::IsPopupOpen("Organizer tab editor") && !UI::IsPopupOpen("Organizer variations") && !UI::GetIO()->WantTextInput && !UI::IsAnyItemActive() && !UI::IsPopupOpen("Organizer details");
     auto pad=[&](auto key,bool repeat=false){return padOK && PadPressed(key,repeat);};
     const bool confirm=pad(UI::ImGuiKey_GamepadFaceDown);
     const bool left=pad(UI::ImGuiKey_GamepadDpadLeft,true)||pad(UI::ImGuiKey_GamepadLStickLeft,true);
@@ -151,7 +154,7 @@ void RenderOrganizer() {
     const bool down=pad(UI::ImGuiKey_GamepadDpadDown,true)||pad(UI::ImGuiKey_GamepadLStickDown,true);
     bool scrolled=false;
     if(organizer.toolbar) {
-        if(left||right)organizer.action=(organizer.action+(right?1:9))%10;
+        if(left||right)organizer.action=(organizer.action+(right?1:10))%11;
         if(down){organizer.toolbar=false;organizer.targetBar=true;}
     } else if(organizer.targetBar) {
         const auto count=static_cast<int>(targetTabs.size());
@@ -166,7 +169,7 @@ void RenderOrganizer() {
     }
     organizer.focus=std::clamp(organizer.focus,0,std::max(0,static_cast<int>(cards.size())-1));
     if(pad(UI::ImGuiKey_GamepadL1)||pad(UI::ImGuiKey_GamepadR1)) nextCategory=tabs[(tab+(pad(UI::ImGuiKey_GamepadR1)?1:static_cast<int>(tabs.size())-1))%tabs.size()].id;
-    if(!UI::IsPopupOpen("Organizer details") && !UI::IsPopupOpen("Organizer variations") && (pad(UI::ImGuiKey_GamepadFaceRight)||UI::IsKeyPressed(UI::ImGuiKey_Escape,false))) {
+    if(!UI::IsPopupOpen("Organizer tab editor") && !UI::IsPopupOpen("Organizer details") && !UI::IsPopupOpen("Organizer variations") && (pad(UI::ImGuiKey_GamepadFaceRight)||UI::IsKeyPressed(UI::ImGuiKey_Escape,false))) {
         if(organizer.destination)organizer.destination=false;else close=true;
     }
     auto button=[&](const char* label,int action,bool enabled=true) {
@@ -226,12 +229,23 @@ void RenderOrganizer() {
         if(confirm){organizerShowNames=!organizerShowNames;namesChanged=true;}
     }
     if(namesChanged)SaveOrganizerNames();
+    const float sortWidth=UI::CalcTextSize(Tr("Registered weapons first")).x+UiPx(24.f);
+    if(UI::GetWindowWidth()-(UI::GetItemRectMax().x-UI::GetWindowPos().x)>sortWidth+UiPx(24.f))UI::SameLine();
+    const bool canSortWeapons=!conflict && libraryWritable && !missingCheckMode && organizer.category!="#trash" &&
+        std::any_of(allCards.begin(),allCards.end(),[](const auto& p){return WeaponAssignmentPolicy::Outfit(p);});
+    if(button("Registered weapons first",10,canSortWeapons)) {
+        if(Organize::RegisteredWeaponsFirst(organizer.draft,allCards)) {
+            organizer.selection.clear();organizer.anchor.clear();organizer.destination=false;organizer.registrationTab.clear();organizer.focus=0;
+        }
+    }
+    if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("Move visible outfits with registered weapons to the top. Hidden photo positions stay unchanged. Save to keep the order; Cancel discards it."));
 
     const float variationButtonsWidth=UI::CalcTextSize(Tr("Group variations")).x+UI::CalcTextSize(Tr("Ungroup variations")).x+
         UI::GetStyle()->FramePadding.x*4+UI::GetStyle()->ItemSpacing.x;
     UI::SameLine();
     const float variationRight=UI::GetWindowWidth()-UI::GetStyle()->WindowPadding.x-variationButtonsWidth;
-    UI::SetCursorPosX(std::max(UI::GetCursorPosX(),variationRight));
+    if(UI::GetCursorPosX()>variationRight)UI::NewLine();
+    UI::SetCursorPosX(std::max(UI::GetStyle()->WindowPadding.x,variationRight));
     UI::BeginDisabled(conflict || !libraryWritable || organizer.category=="#trash" || missingCheckMode);
     auto groupSelection=[&](const std::set<std::string>& targets) {
         if(Variations::GroupAndClearSelection(organizer.draft,allCards,targets,organizer.selection)) {
@@ -258,6 +272,7 @@ void RenderOrganizer() {
     // Registration edits the same draft as ordering/trash. Only Save commits it.
     const auto outfitTargets=Organize::CategoryTargets(organizer.draft,allCards,organizer.selection);
     const auto accessoryTargets=Organize::CategoryTargets(organizer.draft,allCards,organizer.selection,true);
+    const auto weaponTargets=Organize::CategoryTargets(organizer.draft,allCards,organizer.selection,false,true);
     UI::AlignTextToFramePadding();UI::TextUnformatted(Tr("Browse / register"));UI::SameLine();
     const auto* stripStyle=UI::GetStyle();
     const auto targetIcon=[](const Category& c){return c.id=="#head" || c.id=="#accessories" || c.id=="#trash";};
@@ -270,10 +285,12 @@ void RenderOrganizer() {
     const bool dragging=drag && std::strcmp(drag->DataType,"OUTFIT_ORGANIZE")==0;
     UI::BeginChild("Organizer registration tabs",{0,targetHeight},0,UI::ImGuiWindowFlags_HorizontalScrollbar|UI::ImGuiWindowFlags_NoNavInputs);
     organizer.targetFocus=std::clamp(organizer.targetFocus,0,std::max(0,static_cast<int>(targetTabs.size())-1));
+    struct TabMove {std::string source,target;bool after{};};
+    std::optional<TabMove> tabMove;
     for(std::size_t n=0;n<targetTabs.size();++n) {
         if(n)UI::SameLine();
         const auto& c=targetTabs[n];
-        const auto& registrationTargets=c.accessories?accessoryTargets:outfitTargets;
+        const auto& registrationTargets=c.weapons?weaponTargets:c.accessories?accessoryTargets:outfitTargets;
         const bool canRegister=Organize::IsCategory(organizer.draft,c.id) && !conflict && libraryWritable && !registrationTargets.empty();
         const auto title=CategoryTitle(c);
         const bool focused=organizer.targetBar && organizer.targetFocus==static_cast<int>(n);
@@ -283,6 +300,32 @@ void RenderOrganizer() {
         const bool clicked=UI::Button(((targetIcon(c)?std::string{}:title)+"###org-register-"+c.id).c_str(),{targetWidth(c),UI::GetFrameHeight()});
         UI::PopStyleColor(3);
         const auto a=UI::GetItemRectMin(),b=UI::GetItemRectMax();
+        const bool editableTab=Organize::IsCategory(organizer.draft,c.id);
+        if(c.id!="#trash" && UI::BeginPopupContextItem(("Organizer tab actions##"+c.id).c_str())) {
+            if(UI::MenuItem(Label("Create tab"),nullptr,false,!conflict && libraryWritable && organizer.draft.categories.size()<64)) {
+                organizer.tabNew=true;organizer.tabAccessories=c.accessories || c.id=="#accessories";organizer.tabWeapons=c.weapons || c.id=="#weapons";
+                organizer.tabName[0]=0;organizer.tabError.clear();organizer.tabOpen=true;UI::CloseCurrentPopup();
+            }
+            if(editableTab && UI::MenuItem(Label("Edit current tab"),nullptr,false,!conflict && libraryWritable)) {
+                organizer.tabNew=false;organizer.tabID=c.id;organizer.tabAccessories=c.accessories;organizer.tabWeapons=c.weapons;
+                strcpy_s(organizer.tabName,c.name.c_str());organizer.tabError.clear();organizer.tabOpen=true;UI::CloseCurrentPopup();
+            }
+            UI::EndPopup();
+        }
+        if(editableTab && !conflict && libraryWritable && UI::BeginDragDropSource()) {
+            UI::SetDragDropPayload("OG_ORGANIZER_TAB",c.id.c_str(),c.id.size()+1);
+            UI::TextUnformatted(title.c_str());UI::EndDragDropSource();
+        }
+        const auto* incomingTab=UI::GetDragDropPayload();
+        const bool validTabDrop=incomingTab && std::strcmp(incomingTab->DataType,"OG_ORGANIZER_TAB")==0 && incomingTab->Data &&
+            incomingTab->DataSize>1 && incomingTab->DataSize<=81 && static_cast<const char*>(incomingTab->Data)[incomingTab->DataSize-1]==0 &&
+            Organize::CanMoveToCategory(organizer.draft,std::string(static_cast<const char*>(incomingTab->Data),incomingTab->DataSize-1),c.id);
+        if(editableTab && validTabDrop && !conflict && libraryWritable && UI::BeginDragDropTarget()) {
+            if(const auto* payload=UI::AcceptDragDropPayload("OG_ORGANIZER_TAB"))
+                if(payload->Data && payload->DataSize>1 && payload->DataSize<=81 && static_cast<const char*>(payload->Data)[payload->DataSize-1]==0 && payload->Delivery)
+                    tabMove=TabMove{std::string(static_cast<const char*>(payload->Data),payload->DataSize-1),c.id,UI::GetIO()->MousePos.x>(a.x+b.x)*.5f};
+            UI::EndDragDropTarget();
+        }
         if(targetIcon(c)) {
             auto* draw=UI::GetWindowDrawList();const float height=b.y-a.y,x=(a.x+b.x)*.5f;
             if(c.id=="#head") {
@@ -343,7 +386,9 @@ void RenderOrganizer() {
     }
     if(organizer.draft.categories.empty())UI::TextUnformatted(Tr("Create a category tab in the gallery options first."));
     // Keep distant tabs reachable without releasing a multi-photo drag.
-    if(dragging && targetOverflow) {
+    const auto* tabPayload=UI::GetDragDropPayload();
+    const bool draggingTab=tabPayload && std::strcmp(tabPayload->DataType,"OG_ORGANIZER_TAB")==0;
+    if((dragging || draggingTab) && targetOverflow) {
         const auto pos=UI::GetWindowPos(),size=UI::GetWindowSize(),mouse=UI::GetIO()->MousePos;
         const float edge=std::min(UiPx(32.f),size.x*.2f);
         if(mouse.y>=pos.y && mouse.y<pos.y+size.y-stripStyle->ScrollbarSize && mouse.x>=pos.x && mouse.x<pos.x+size.x) {
@@ -352,6 +397,37 @@ void RenderOrganizer() {
         }
     }
     UI::EndChild();
+    if(tabMove && Organize::MoveCategory(organizer.draft,tabMove->source,tabMove->target,tabMove->after))organizer.registrationTab.clear();
+    if(organizer.tabOpen) {UI::OpenPopup("Organizer tab editor");organizer.tabOpen=false;}
+    if(UI::BeginPopup("Organizer tab editor")) {
+        UI::BeginDisabled(conflict || !libraryWritable);
+        UI::InputText(Label("Tab name"),organizer.tabName,sizeof(organizer.tabName));
+        if(organizer.tabNew) {
+            if(UI::BeginCombo(Label("Tab contents"),Tr(organizer.tabWeapons?"Weapon sets":organizer.tabAccessories?"Accessory sets":"Full outfit sets"))) {
+                if(UI::Selectable(Label("Full outfit sets"),!organizer.tabAccessories && !organizer.tabWeapons)){organizer.tabAccessories=false;organizer.tabWeapons=false;}
+                if(UI::Selectable(Label("Accessory sets"),organizer.tabAccessories)){organizer.tabAccessories=true;organizer.tabWeapons=false;}
+                if(UI::Selectable(Label("Weapon sets"),organizer.tabWeapons)){organizer.tabAccessories=false;organizer.tabWeapons=true;}
+                UI::EndCombo();
+            }
+        } else UI::TextUnformatted(Tr(organizer.tabWeapons?"Weapon sets":organizer.tabAccessories?"Accessory sets":"Full outfit sets"));
+        UI::TextWrapped("%s",Tr("Tab changes are applied with Save and close. Cancel discards them."));
+        if(!organizer.tabError.empty())UI::TextWrapped("%s",organizer.tabError.c_str());
+        if(UI::Button(Label("Save tab"))) {
+            const auto id=organizer.tabNew?"tab-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()):organizer.tabID;
+            if(Organize::SaveCategory(organizer.draft,{id,organizer.tabName,organizer.tabAccessories,organizer.tabWeapons},organizer.tabNew)) {
+                nextCategory=id;organizer.registrationTab.clear();UI::CloseCurrentPopup();
+            } else organizer.tabError=Tr("Invalid tab name or tab limit reached.");
+        }
+        if(!organizer.tabNew && UI::Button(Label("Remove tab (keep outfits)"))) {
+            if(Organize::RemoveCategory(organizer.draft,organizer.tabID)) {
+                if(organizer.category==organizer.tabID)nextCategory="";
+                organizer.registrationTab.clear();UI::CloseCurrentPopup();
+            }
+        }
+        UI::EndDisabled();
+        if(UI::Button(Label("Cancel")))UI::CloseCurrentPopup();
+        UI::EndPopup();
+    }
     if(!organizer.registrationTab.empty()) {
         if(organizer.registrationMoved)UI::TextWrapped(Tr("%s: moved %u from the current tab. Other tabs are kept. Applied when saved."),organizer.registrationTab.c_str(),organizer.registrationMoved);
         else if(organizer.registrationRemoved)UI::TextWrapped(Tr("%s: removed %u from this tab. Photos are kept. Applied when saved."),organizer.registrationTab.c_str(),organizer.registrationRemoved);
@@ -386,9 +462,13 @@ void RenderOrganizer() {
     UI::SetNextWindowSizeConstraints({popupWidth,0},{dims.width*.90f,dims.height*.88f});
     UI::SetNextWindowPos({std::clamp(organizer.contextPos.x,UiPx(8.f),std::max(UiPx(8.f),dims.width-popupWidth-UiPx(8.f))),
         std::clamp(organizer.contextPos.y,UiPx(8.f),dims.height-UiPx(80.f))},UI::ImGuiCond_Appearing);
+    UI::SetNextWindowBgAlpha(1.f);
     if(UI::BeginPopup(popupID,UI::ImGuiWindowFlags_NoSavedSettings)) {
         const auto found=std::find_if(allCards.begin(),allCards.end(),[](const auto& p){return p.photo==organizer.context;});
-        if(found!=allCards.end())UI::TextWrapped("%s",found->name.c_str());
+        if(found!=allCards.end()) {
+            UI::TextWrapped("%s",found->name.c_str());
+            if(organizer.category!="#trash")RenderWeaponLink(*found,&organizer.draft);
+        }
         if(missingCheckMode && !missingCheckPending) {
             auto it=missingResults.find(organizer.context);
             if(it!=missingResults.end())for(const auto& item:it->second){UI::TextWrapped("%s",item.name.c_str());UI::TextWrapped("%s / %06X",item.plugin.c_str(),item.localID);}
@@ -398,7 +478,7 @@ void RenderOrganizer() {
         if(organizer.category!="#trash") {
             bool heading=false;
             for(const auto& c:registrationTabs) {
-                const auto compatible=Organize::CategoryTargets(organizer.draft,allCards,contextSelection,c.accessories);
+                const auto compatible=Organize::CategoryTargets(organizer.draft,allCards,contextSelection,c.accessories,c.weapons);
                 if(compatible.empty())continue;
                 if(!heading){UI::Separator();UI::TextUnformatted(Tr("Categories (multiple allowed)"));heading=true;}
                 bool member=std::all_of(compatible.begin(),compatible.end(),[&](const auto& photo){
@@ -433,7 +513,7 @@ void RenderOrganizer() {
             if(UI::BeginMenu(Tr("Move to another tab"),canTrash && !targets.empty())) {
                 bool any=false;
                 for(const auto& dest:registrationTabs) {
-                    if(dest.id==organizer.category || dest.accessories!=source->accessories) continue;
+                    if(dest.id==organizer.category || dest.accessories!=source->accessories || dest.weapons!=source->weapons) continue;
                     any=true;
                     if(UI::MenuItem((CategoryTitle(dest)+"##move-"+dest.id).c_str())) {
                         const auto count=Organize::MoveToCategory(organizer.draft,targets,organizer.category,dest.id);
@@ -499,6 +579,7 @@ void RenderOrganizer() {
         const bool clicked=texture?UI::ImageButton(("org"+p.photo).c_str(),texture,{w,h},uv0,uv1):UI::Button((std::string(Tr("Missing photo"))+"##org"+p.photo).c_str(),{w,h});
         if(selected)UI::PopStyleColor();
         const auto a=UI::GetItemRectMin(),b=UI::GetItemRectMax();auto* draw=UI::GetWindowDrawList();
+        DrawLinkedWeaponMark(p,a,b,w,organizer.draft);
         if(const auto g=groups.find(p.photo);g!=groups.end()) {
             const auto badge="+"+std::to_string(g->second.size()-1);
             const float bw=UI::CalcTextSize(badge.c_str()).x+12.f,bh=UI::GetTextLineHeightWithSpacing()+4.f;
@@ -518,7 +599,7 @@ void RenderOrganizer() {
         previewRects.push_back({n,a,b});
         if(organizer.destination && !selected && !conflict && !missingCheckMode &&
            (UI::IsItemHovered()))previewTarget=p.photo;
-        if(UI::IsItemHovered() && !organizer.destination)UI::SetTooltip("%s",p.name.c_str());
+        if(UI::IsItemHovered() && !organizer.destination)UI::SetTooltip("%s",OutfitPhotoTooltip(p,organizer.draft).c_str());
         // A nonmodal popup blocks its parent widgets even where the source
         // remains exposed. Permit only this source card's blocked selection click.
         const bool sourceSelectionClick=organizer.variation.photo==p.photo && !organizer.variation.context &&
@@ -666,8 +747,9 @@ void RenderOrganizer() {
                 }
                 const bool clicked=texture?UI::ImageButton(id.c_str(),texture,{tw,th},uv0,uv1):UI::Button(id.c_str(),{strip.cardWidth,strip.cardHeight});
                 DrawOrganizerFavorite(p,UI::GetItemRectMin(),UI::GetItemRectMax(),tw);
+                DrawLinkedWeaponMark(p,UI::GetItemRectMin(),UI::GetItemRectMax(),tw,organizer.draft);
                 if(organizer.selection.contains(p.photo))UI::ImDrawListManager::AddRect(UI::GetWindowDrawList(),UI::GetItemRectMin(),UI::GetItemRectMax(),0xFF70E8FF,0,0,3.f);
-                if(UI::IsItemHovered())UI::SetTooltip("%s",p.name.c_str());
+                if(UI::IsItemHovered())UI::SetTooltip("%s",OutfitPhotoTooltip(p,organizer.draft).c_str());
                 if(clicked){if(!organizer.selection.erase(p.photo))organizer.selection.insert(p.photo);}
                 if(UI::IsItemClicked(1)){organizer.context=p.photo;organizer.contextPos=UI::GetIO()->MousePos;variationDetails=true;organizer.variation.context=true;}
                 UI::Text("%u / %u",static_cast<unsigned>(i+1),static_cast<unsigned>(choices.size()));UI::EndGroup();

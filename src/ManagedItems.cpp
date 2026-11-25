@@ -14,6 +14,8 @@
 #include "FollowerOutfits.h"
 #include "FollowerAutoOutfits.h"
 #include "Transmog.h"
+#include "Weapons.h"
+#include "WeaponSmithingPolicy.h"
 #include <mutex>
 #include <set>
 #include <map>
@@ -135,6 +137,7 @@ void Forget(const Identity& key,bool retain=false) {std::scoped_lock lock(ledger
 void Revert(SKSE::SerializationInterface*) {
     ResetUpgradeChoice();
     ResetTransmogPersistence();
+    ResetWeaponPreview();
     {std::scoped_lock lock(ledgerMutex); ledger.Clear(); pendingNames.clear(); registeredNames.clear(); generatedPerformance.clear(); smithingCreation.reset(); ordinaryAddition.reset(); unverifiedSmithing.clear(); transferObservation.Clear(); transferChain.Clear(); transferEventSequence=0; generatedEvidence.clear(); preferredScopes.clear(); reservedPreferredIDs.clear(); smithingScopes.clear();}
     ClearFollowerOutfits();
     ClearFollowerAutoOutfits();
@@ -144,6 +147,7 @@ void Save(SKSE::SerializationInterface* s) {
     if(choice && (!s->OpenRecord(0x55504752,1) || !s->WriteRecordData(choice))) {
         SKSE::log::error("Upgrade reproduction choice save failed");return;
     }
+    SaveWeaponPreview(s);
     SaveTransmog(s);
     SaveFollowerOutfits(s);
     SaveFollowerAutoOutfits(s);
@@ -193,6 +197,7 @@ void Save(SKSE::SerializationInterface* s) {
 void Load(SKSE::SerializationInterface* s) {
     ResetUpgradeChoice();unsigned choiceRecords{};std::uint8_t loadedChoice{};
     ResetTransmogPersistence();
+    ResetWeaponPreview();
     ClearFollowerOutfits();
     ClearFollowerAutoOutfits();
     preferredScopes.clear(); reservedPreferredIDs.clear(); smithingScopes.clear();
@@ -265,6 +270,7 @@ void Load(SKSE::SerializationInterface* s) {
         }
         if(LoadFollowerOutfit(s,type,version,length)) continue;
         if(LoadFollowerAutoOutfit(s,type,version,length)) continue;
+        if(LoadWeaponPreview(s,type,version,length))continue;
         if(LoadTransmog(s,type,version,length)) continue;
         if(type!=itemRecord || (version!=1 && version!=2) || length!=10) continue;
         Identity old, current;
@@ -460,13 +466,14 @@ std::uint16_t FindSmithingInstance(RE::Actor* actor,RE::TESBoundObject* obj,cons
     GALLERY_DIAG("OG-SMITHING select actor={:08X} form={:08X} uid={} originalScope={} health={}",actor->GetFormID(),obj->GetFormID(),selected,original,recipe.health);
     return selected;
 }
-std::uint16_t PrepareSmithingInstance(RE::Actor* actor,RE::TESBoundObject* obj,const SmithingRecipe& recipe,bool allowGeneration,const std::string& enchantment) {
-    if(const auto existing=FindSmithingInstance(actor,obj,recipe,enchantment)) return existing;
+static std::uint16_t PrepareSmithingInstanceImpl(RE::Actor* actor,RE::TESBoundObject* obj,const SmithingRecipe& recipe,bool allowGeneration,const std::string& enchantment,bool weaponGeneration) {
+    if(!weaponGeneration)if(const auto existing=FindSmithingInstance(actor,obj,recipe,enchantment)) return existing;
     if(!allowGeneration) throw std::runtime_error(enchantment.empty()?"Registered smithing item is missing; enable Add missing base items to reproduce it":"Registered enchanted item is missing; enable Add missing base items to reproduce it");
-    if(!actor || !obj || !obj->As<RE::TESObjectARMO>() || (!ValidSmithing(recipe.health) && !(recipe.health==1.f && !enchantment.empty()))) throw std::runtime_error("Invalid smithing reproduction request");
+    if(!actor || !obj || (!obj->As<RE::TESObjectARMO>() && !(weaponGeneration && obj->As<RE::TESObjectWEAP>() && enchantment.empty())) || (!ValidSmithing(recipe.health) && !(recipe.health==1.f && !enchantment.empty()))) throw std::runtime_error("Invalid smithing reproduction request");
     const auto beforeInventory=actor->GetInventory([obj](RE::TESBoundObject& candidate){return &candidate==obj;});
     const auto beforeEntry=beforeInventory.find(obj);
     const int beforeCount=beforeEntry==beforeInventory.end()?0:std::max(0,beforeEntry->second.first);
+    if(weaponGeneration && beforeCount!=0)throw std::runtime_error("Weapon inventory changed before smithing generation");
     std::set<std::pair<std::uint32_t,std::uint16_t>> beforeIDs;
     if(beforeEntry!=beforeInventory.end() && beforeEntry->second.second && beforeEntry->second.second->extraLists)
         for(auto* e:*beforeEntry->second.second->extraLists) if(e) if(const auto* uid=e->GetByType<RE::ExtraUniqueID>()) beforeIDs.emplace(uid->baseID,uid->uniqueID);
@@ -579,6 +586,22 @@ std::uint16_t PrepareSmithingInstance(RE::Actor* actor,RE::TESBoundObject* obj,c
     }
     SKSE::log::info("OG-SMITHING generated actor={:08X} form={:08X} uid={} health={}",actual.owner,actual.form,actual.id,recipe.health);
     return actual.id;
+}
+std::uint16_t PrepareSmithingInstance(RE::Actor* actor,RE::TESBoundObject* obj,const SmithingRecipe& recipe,bool allowGeneration,const std::string& enchantment) {
+    return PrepareSmithingInstanceImpl(actor,obj,recipe,allowGeneration,enchantment,false);
+}
+std::uint16_t PrepareWeaponSmithingInstance(RE::Actor* actor,RE::TESBoundObject* obj,float health) {
+    if(!actor || !obj)throw std::runtime_error("Invalid weapon smithing request");
+    const auto inventory=actor->GetInventory([&](RE::TESBoundObject& candidate){return &candidate==obj;});
+    const auto it=inventory.find(obj);const int count=it==inventory.end()?0:it->second.first;
+    const auto* weapon=obj->As<RE::TESObjectWEAP>();const auto* armor=obj->As<RE::TESObjectARMO>();
+    const bool supported=(weapon && weapon->GetPlayable() && !weapon->IsBound()) || (armor && armor->IsShield() && armor->GetPlayable());
+    const bool ordinary=(obj->GetFormID()>>24)!=0xFF && !obj->IsDeleted() && !obj->IsIgnored();
+    if(!WeaponSmithingPolicy::FreshRequest(actor->GetFormID()==0x14,ordinary,supported,count,health))
+        throw std::runtime_error("Weapon smithing generation requires an absent standard player item");
+    // Same proven fresh-extra-list construction, ID repair, performance baseline,
+    // post-add checks and claim handling as armor. No custom enchantment recipe.
+    return PrepareSmithingInstanceImpl(actor,obj,SmithingRecipe{health},true,{},true);
 }
 void BeginManagedAddition(RE::Actor* actor) {
     if(actor) {std::scoped_lock lock(ledgerMutex); ledger.Begin(actor->GetFormID()); std::erase_if(pendingNames,[&](const auto& n){return n.first.first==actor->GetFormID();}); std::erase_if(generatedEvidence,[&](const auto& e){return e.first.first==actor->GetFormID();});}
@@ -722,7 +745,21 @@ void TrackNewManagedItems(RE::Actor* actor, bool compatibility) {
         }
     }
 }
-void ReclaimManagedItems(RE::Actor* actor) {
+bool HasManagedItemClaim(RE::Actor* actor,RE::TESBoundObject* object) {
+    if(!actor || !object)return false;
+    const auto inventory=actor->GetInventory([&](RE::TESBoundObject& o){return &o==object;});
+    const auto it=inventory.find(object);
+    if(it==inventory.end() || it->second.first!=1 || !it->second.second || !it->second.second->extraLists)return false;
+    unsigned lists{},claims{};
+    for(auto* extra:*it->second.second->extraLists)if(extra) {
+        ++lists;const auto* id=extra->GetByType<RE::ExtraUniqueID>();
+        if(extra->GetCount()!=1 || !id || id->baseID!=actor->GetFormID())continue;
+        std::scoped_lock lock(ledgerMutex);
+        claims+=ledger.items.contains({object->GetFormID(),id->baseID,id->uniqueID});
+    }
+    return lists==1 && claims==1;
+}
+void ReclaimManagedItems(RE::Actor* actor,bool reclaimShields) {
     CleanupTiming timing{"reclaim"};
     if(!actor || !actor->Get3D() || actor->IsDead() || actor->IsDisabled()) return;
     if(actor!=RE::PlayerCharacter::GetSingleton() && (!IsCurrentOutfitFollower(actor) || actor->IsInCombat())) return;
@@ -736,6 +773,7 @@ void ReclaimManagedItems(RE::Actor* actor) {
     timing.items=static_cast<unsigned>(copy.size()); timing.inventoryScan=!copy.empty();
     GALLERY_DIAG("OG-DIAG reclaim actor={:08X} tracked={}",actor->GetFormID(),copy.size());
     for(const auto& key:copy) {
+        if(WeaponPreviewProtectsItem(key.owner,key.form,key.id))continue;
         // Re-read after each removal: removing an item can invalidate extra lists.
         auto inventory=actor->GetInventory();
         RE::TESBoundObject* object{};
@@ -748,14 +786,24 @@ void ReclaimManagedItems(RE::Actor* actor) {
                 if(uid->baseID==key.owner && uid->uniqueID==key.id) {object=obj; instance=extra; ++matches;}
             }
         }
-        if(matches!=1 || !instance || instance->GetCount()!=1 || beforeCount<=0 || !object || !object->As<RE::TESObjectARMO>()) {
+        auto* weapon=object?object->As<RE::TESObjectWEAP>():nullptr;
+        const auto* armor=object?object->As<RE::TESObjectARMO>():nullptr;
+        const bool weaponLike=weapon || (armor && armor->IsShield());
+        if(armor && armor->IsShield() && !reclaimShields)continue;
+        if(matches!=1 || !instance || instance->GetCount()!=1 || beforeCount<=0 || !object || (!object->As<RE::TESObjectARMO>() && !weapon)) {
             SKSE::log::info("Preserving ambiguous gallery item {:08X}, instance {}, matches={}, count={}",key.form,key.id,matches,instance?instance->GetCount():0);
             Forget(key); continue;
+        }
+        if(weaponLike) {
+            // Weapon transfer claims are never re-adopted. Protect a currently
+            // held base even when another mod temporarily changes worn flags.
+            {std::scoped_lock lock(ledgerMutex);if(!ledger.items.contains(key))continue;}
+            if(actor->IsInCombat() || actor->GetEquippedObject(false)==object || actor->GetEquippedObject(true)==object)continue;
         }
         LogGeneratedName("before-reclaim",object,instance,actor->GetFormID());
         GeneratedPerformance baseline;bool knownPerformance=false;
         {std::scoped_lock lock(ledgerMutex);const auto it=generatedPerformance.find(key);if(it!=generatedPerformance.end() && !it->second.retained) {baseline=it->second;knownPerformance=true;}}
-        const bool ignoreName=knownPerformance || reclaimRenamedGeneratedItems.load();
+        const bool ignoreName=!weaponLike && (knownPerformance || reclaimRenamedGeneratedItems.load());
         const bool hasName=instance->HasType<RE::ExtraTextDisplayData>();
         if(ignoreName && hasName) GALLERY_DIAG("OG-NAME-COMPAT bypass form={:08X} uid={} reason=name-only-protection-disabled",key.form,key.id);
         // Compatibility ignores text changes only. Identity and ownership are
@@ -764,10 +812,17 @@ void ReclaimManagedItems(RE::Actor* actor) {
             key.owner,key.form,key.id,baseline.health,ReadSmithingQuality(instance),baseline.reproduction,instance->HasType<RE::ExtraEnchantment>(),hasName);
         const bool changedEnchantment=knownPerformance && !baseline.enchantment.empty()?
             !EnchantProbe::SameEnchant(baseline.enchantment,EnchantmentSignature(instance)):instance->HasType<RE::ExtraEnchantment>();
-        if(ProtectGeneratedItem(ignoreName,protectedItem,
-            knownPerformance?ProtectPerformance(baseline.health,ReadSmithingQuality(instance),false):instance->HasType<RE::ExtraHealth>(),changedEnchantment,
-            hasName,instance->HasType<RE::ExtraHotkey>(),instance->HasType<RE::ExtraPoison>())) {
-            SKSE::log::info("Preserving customized gallery item {:08X}, instance {}: quest={}, health={}, enchant={}, name={}, favorite={}, poison={}",key.form,key.id,protectedItem,instance->HasType<RE::ExtraHealth>(),instance->HasType<RE::ExtraEnchantment>(),instance->HasType<RE::ExtraTextDisplayData>(),instance->HasType<RE::ExtraHotkey>(),instance->HasType<RE::ExtraPoison>());
+        const bool improved=knownPerformance?ProtectPerformance(baseline.health,ReadSmithingQuality(instance),false):instance->HasType<RE::ExtraHealth>();
+        const bool favorite=instance->HasType<RE::ExtraHotkey>();
+        // The exact generated identity was proved above. Weapon/shield cleanup
+        // does not depend on external names, charge bookkeeping or poison data.
+        const bool preserve=weaponLike?ProtectGeneratedWeapon(protectedItem,improved,changedEnchantment,favorite):
+            ProtectGeneratedItem(ignoreName,protectedItem,improved,changedEnchantment,hasName,favorite,instance->HasType<RE::ExtraPoison>());
+        if(preserve) {
+            SKSE::log::info("Preserving customized gallery item {:08X}, instance {}: quest={}, improved={}, enchantChanged={}, favorite={}, nameProtected={}, poisonProtected={}, chargeData={}, weaponPolicy={}",
+                key.form,key.id,protectedItem,improved,changedEnchantment,favorite,
+                !weaponLike && hasName && !ignoreName,!weaponLike && instance->HasType<RE::ExtraPoison>(),
+                instance->HasType<RE::ExtraCharge>(),weaponLike);
             Forget(key,knownPerformance && baseline.reproduction); continue;
         }
         if(instance->HasType<RE::ExtraWorn>() || instance->HasType<RE::ExtraWornLeft>()) {

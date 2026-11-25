@@ -4,7 +4,7 @@
 #include <cstdint>
 namespace Gallery::AutoOutfit {
 enum class Place : unsigned { Normal, Town, Home, Inn, Combat, Night, Rain, Snow, Dungeon, Temple, Swimming, Dawnguard, College, Brotherhood, Companions, Bards, Thieves, BluePalace, Melee, Magic, Archery, Unarmed, Sneaking, Smithing, Alchemy, Enchanting, Shop, Sleeping, ColdRegion, ColdWeather };
-using Slots=std::array<std::string,30>;
+using Slots=std::array<std::string,31>;
 inline bool IsCombat(Place p) {return p==Place::Combat || (p>=Place::Melee && p<=Place::Unarmed);}
 inline bool HasCombatStyles(const Slots& slots) {
     for(unsigned i=18;i<=static_cast<unsigned>(Place::Unarmed);++i) if(!slots[i].empty()) return true;

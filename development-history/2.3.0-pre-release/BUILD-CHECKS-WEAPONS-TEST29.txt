@@ -1,0 +1,22 @@
+Outfit Gallery weapons-test29 / metadata 2.2.12.8 / 2026-11-25
+MSVC Release completed; 67/67 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Normal assignment photos are contained in square cells with complete source UVs;
+portrait mode retains crop. Both panes follow their own normal/portrait profile.
+Preset name visibility persists in an optional fourth assignment preference field;
+legacy 2/3 field files retain names by default. Hidden names consume no label rows.
+Weapon profile already defaults to Normal independently of outfit StudioSettings.
+Weapon tab description now explicitly says weapons and shields in both languages.
+Equipment plugin dropdown supports a weapons-present filter. Its metadata scan is
+requested only after choosing text-filter/weapon mode, performed on the game thread,
+then reused for the gallery session. Renderer reads immutable snapshots under mutex.
+No extra weapon scan during startup or ordinary dropdown opening; scanMs logged.
+Filter matches origin/winner aliases in the existing armor plugin catalog, keeping
+its newest-first order. This does not add weapon-only plugins to the armor catalog.
+Tests cover contained portrait/landscape math, name setting persistence, actual
+assignment mouse/pad/drag controls, independent display, alias exact matching.
+Engine equipment, smithing, bindings, cleanup, automatic outfits unchanged from28.
+Tick unchanged except explicit requested read-only weapon plugin metadata dispatch.
+Exports/version/object timestamps/source scope/ZIP integrity/prior archives checked.
+New in-game UI/display and scan latency require user verification.
+No MO2 deployment, live user data edits, gameplay or publication performed.

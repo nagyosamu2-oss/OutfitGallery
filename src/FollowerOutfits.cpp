@@ -5,6 +5,7 @@
 #include "StudioSafety.h"
 #include "FollowerOutfitState.h"
 #include "ManagedItems.h"
+#include "Transmog.h"
 #include <mutex>
 #include <map>
 #include <set>
@@ -47,7 +48,7 @@ std::atomic<bool> hasOutfits{};
 std::atomic<ULONGLONG> nextPoll{};
 
 bool Eligible(RE::Actor* actor) {
-    return IsCurrentOutfitFollower(actor) && !FollowerUnsafeReason(actor) && !actor->IsInCombat();
+    return IsCurrentOutfitFollower(actor) && !FollowerUnsafeReason(actor) && !actor->IsInCombat() && !BathingBlocksEquipment(actor);
 }
 Item ArmorItem(RE::TESObjectARMO* armor) {
     auto* file=armor?ItemOwner(armor):nullptr;

@@ -1,0 +1,40 @@
+Outfit Gallery 2.2.10-weapons-test6 / metadata 2.2.11.1 / 2026-11-23
+MSVC Release build completed; 66/66 selected automated tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Test6: held-equipment delta keeps matching exact instances untouched.
+Native replacement of different bases without preliminary unequip; model diagnostics.
+Regression scenarios assert no native calls for same instance, equip-only for different base.
+Previous Test5: weapon native attachment updates only; no armor-wide model refresh.
+Random try-on completes armor transmog before applying weapons.
+Previous Test4: prefer registered exact instance; otherwise only a sole owned item.
+Ambiguous or duplicate instances refused; preview recovery remains strict.
+Identity rejection logging and Japanese guidance; policy cases tested.
+Previous Test3: linked weapon image uses actual texture aspect and gallery UV crop.
+Previous Test2: final model refresh after weapon apply; two-handed removal once.
+Deferred exact-instance native equip observation, no verification mutations.
+Weapon links at top of normal context and organizer draft context.
+Owned weapon draw plugin/candidate and selection diagnostics.
+Player/noncombat/owned-items trial. New schema 6 for weapon-only presets.
+Clothing schema/legacy weapon filtering retained; optional weaponPhoto links
+can be overridden/cleared in Library. Dedicated Weapons gallery/capture/apply.
+Weapon native equip path preflights counts, hand conflicts and exact UID scope;
+does not generate/remove weapons or recreate charge/enchantment/poison/health.
+Fresh extra-list pointers acquired across every native equipment mutation.
+Preview snapshots original weapons/ammo/spells; close/end restores; wear commits;
+save/load stores a bounded preview-original record for deferred recovery.
+Scene/combat pauses do not consume recovery attempts; unsafe missing originals
+stop with diagnostics instead of creating/substituting/deleting other items.
+Random try-on uses owned weapons in the clothing owner/winner plugin pool.
+Saving trial creates separate clothing/weapon records and PNG copies, linked.
+Automatic and crafting/bathing paths never call weapon application/link lookup.
+Automatic normal clothing also ignores shields; explicit legacy shield checks
+remain available for ordinary manual/partial/accessory verification.
+Tests cover hand/two-handed conflicts, schema isolation, exact-ID metadata,
+dual same-base forms, ammo, link persistence/clear/path validation and legacy
+clothing filtering. Existing 65 selected tests also pass.
+Optional Hair Colour Sync NG recommendation added; internal hair tint NOT merged.
+Changed-file allowlist, old-file retention, object timestamps, SKSE exports,
+version metadata, weapon no-generation audit and ZIP integrity verified.
+Game equip/preview/reload/instance-property behavior NOT verified in game.
+No deployment, GitHub synchronization or publishing performed.
+DLL SHA256: 780B4EAF894C0C89BF5B864176881A35F29AFADA1869FE9ADD0B80379427F9E8

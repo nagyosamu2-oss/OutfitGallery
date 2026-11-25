@@ -1,4 +1,5 @@
 #include "RegisteredName.h"
+#include "Smithing.h"
 #include "Presets.h"
 #include <nlohmann/json.hpp>
 #include <fstream>
@@ -7,6 +8,20 @@
 using namespace Gallery;
 void Require(bool ok,const char* why) {if(!ok) throw std::runtime_error(why);}
 int main() {
+ // Reproduced weapon/shield cleanup ignores name/poison/charge variations.
+ // Quest/favorite/added smithing/custom enchantment remain meaningful protections.
+ for(unsigned flags=0;flags<16;++flags) {
+  const bool quest=flags&1,tempered=flags&2,enchanted=flags&4,favorite=flags&8;
+  Require(ProtectGeneratedWeapon(quest,tempered,enchanted,favorite)==bool(flags&15),
+    "weapon cleanup depends only on retained protection reasons");
+ }
+ Require(!ProtectGeneratedWeapon(false,false,false,false),"unmodified tracked generated shield reclaimed despite cached smithing name");
+ Require(!ProtectGeneratedWeapon(false,ProtectPerformance(1.3f,1.3f,false),false,false),"saved strong generation itself is not a later upgrade");
+ Require(ProtectGeneratedWeapon(false,ProtectPerformance(1.3f,1.4f,false),false,false),"later smithing beyond generated baseline retained");
+ Require(ProtectGeneratedWeapon(false,true,false,false),"further smithing retained");
+ Require(ProtectGeneratedWeapon(false,false,true,false),"user-added enchantment retained");
+ Require(ProtectGeneratedWeapon(false,false,false,true),"favorite retained");
+ // General armor behavior stays unchanged.
  // Exhaustively exercise all combinations of the independent protection flags.
  for(unsigned flags=0;flags<64;++flags) for(bool compatibility:{false,true}) {
   const bool quest=flags&1, tempered=flags&2, enchanted=flags&4;

@@ -3,6 +3,7 @@
 #include "ItemIdentity.h"
 #include "Presets.h"
 #include "Diagnostics.h"
+#include "ModelRefreshBatch.h"
 #include "ManagedItems.h"
 #include "UpgradeReproduction.h"
 #include "MissingUpgradePolicy.h"
@@ -84,6 +85,24 @@ Preset AvailableEquipmentPreset(const Preset& source,std::string* skipped) {
         return mask;
     },skipped);
 }
+std::vector<std::uint32_t> ResolvePresetSlotsForEditing(const Preset& p,std::vector<bool>* missing) {
+    if(p.weapons)throw std::runtime_error("Editing requires a full outfit preset.");
+    if(p.slotMask || p.accessories) {
+        auto masks=ResolvePresetSlots(p);if(missing)missing->assign(masks.size(),false);return masks;
+    }
+    auto* handler=RE::TESDataHandler::GetSingleton();
+    if(!handler)throw std::runtime_error("Equipment manager unavailable");
+    std::vector<std::uint32_t> masks;if(missing)missing->clear();
+    for(const auto& item:p.items) {
+        if(item.kind!="armor") {masks.push_back(0);if(missing)missing->push_back(false);continue;}
+        auto* form=ResolveItem(item);auto* armor=form?form->As<RE::TESObjectARMO>():nullptr;
+        if(!armor && handler->LookupForm(item.localID,item.plugin))
+            throw std::runtime_error("Missing or changed mod item: "+item.plugin+" / "+item.name);
+        masks.push_back(armor?armor->GetSlotMask().underlying():0);
+        if(missing)missing->push_back(!armor);
+    }
+    return masks; // unknown masks stay unmodified in the saved full preset
+}
 std::vector<std::uint32_t> ResolvePresetSlots(const Preset& p) {
     auto* handler=RE::TESDataHandler::GetSingleton();
     if(!handler) throw std::runtime_error("Equipment manager unavailable");
@@ -99,13 +118,14 @@ std::vector<std::uint32_t> ResolvePresetSlots(const Preset& p) {
     }
     return masks;
 }
-Preset SnapshotEquipment(RE::Actor* actor, std::uint32_t slotMask, bool rememberEnchanted, bool rememberNames) {
+Preset SnapshotEquipment(RE::Actor* actor, std::uint32_t slotMask, bool rememberEnchanted, bool rememberNames, bool allowBathingNude) {
     if (!actor) throw std::runtime_error("Target unavailable");
     Preset p;
     p.slotMask=slotMask;
     for (const auto& [obj, data] : actor->GetInventory()) {
         const auto& [count, entry] = data;
         if (!obj || count <= 0 || !entry || !entry->IsWorn() || !obj->As<RE::TESObjectARMO>()) continue;
+        if(!slotMask && obj->As<RE::TESObjectARMO>()->IsShield())continue;
         if(slotMask) {
             const auto* armor=obj->As<RE::TESObjectARMO>();
             if(!armor || !SlotIntersects(armor->GetSlotMask().underlying(),slotMask)) continue;
@@ -119,7 +139,10 @@ Preset SnapshotEquipment(RE::Actor* actor, std::uint32_t slotMask, bool remember
             if(countWorn==1) {p.items.back().preferred=RememberEnchanted(actor,worn);p.items.back().smithing=RememberSmithing(actor,worn);p.items.back().enchantment=CapturePortableEnchantment(worn);}
         }
     }
-    if (p.items.empty()) throw std::runtime_error("No equipped armor or clothing to save");
+    if(p.items.empty()) {
+        if(!allowBathingNude || slotMask) throw std::runtime_error("No equipped armor or clothing to save");
+        p.bathingNude=true;
+    }
     return p;
 }
 Preset SnapshotAccessories(RE::Actor* actor, bool rememberEnchanted, bool rememberNames) {
@@ -142,8 +165,17 @@ Preset SnapshotAccessories(RE::Actor* actor, bool rememberEnchanted, bool rememb
     return p;
 }
 Preset SnapshotForVerification(RE::Actor* actor,const Preset& target) {
-    if(!target.accessories) return SnapshotEquipment(actor,target.slotMask);
-    auto actual=SnapshotEquipment(actor);
+    const bool wantsShield=std::any_of(target.items.begin(),target.items.end(),[](const auto& item){
+        if(item.kind!="armor")return false;
+        auto* form=ResolveItem(item);auto* armor=form?form->As<RE::TESObjectARMO>():nullptr;return armor && armor->IsShield();
+    });
+    const bool separateShield=wantsShield && (!target.slotMask || target.accessories);
+    auto actual=SnapshotEquipment(actor,target.accessories?0:target.slotMask,false,false,separateShield);
+    if(separateShield) {
+        actual.bathingNude=false;
+        if(auto* form=actor->GetEquippedObject(true))if(auto* armor=form->As<RE::TESObjectARMO>();armor && armor->IsShield())actual.items.push_back(Encode(armor,{}));
+    }
+    if(!target.accessories)return actual;
     const auto masks=ResolvePresetSlots(actual);
     Preset selected=target;selected.items.clear();
     for(std::size_t n=0;n<actual.items.size();++n) {
@@ -301,9 +333,11 @@ std::string VerifyPreferredEquipment(RE::Actor* actor,const Preset& p) {
     return missing.empty()?std::string{}:" Registered enchantment not restored: "+missing;
 }
 std::string ApplyEquipment(RE::Actor* actor, const Preset& source, bool addMissing, bool preferEnchanted,
-    const std::function<bool()>& mayMutate) {
+    const std::function<bool()>& mayMutate,bool removeUnspecifiedShield) {
     if(actor && actor->GetFormID()!=0x14)
         GALLERY_DIAG("OG-ARRIVAL-DIAG og-apply-enter tick={} actor={:08X} photo={} preset={}",GetTickCount64(),actor->GetFormID(),source.photo,source.name);
+    if(source.weapons)throw std::runtime_error("Use weapon-set equipment path");
+    if(source.bathingNude) throw std::runtime_error("This undressed preset is for the Bathing appearance slot only.");
     const auto checkDeadline=[&] {
         if(mayMutate && !mayMutate())
             throw std::runtime_error("Crafting menu or scene started during equipment preparation; stopped until next use");
@@ -311,6 +345,7 @@ std::string ApplyEquipment(RE::Actor* actor, const Preset& source, bool addMissi
     checkDeadline();
     const bool compatibility=cleanupCompatibility.load(); // snapshot for the whole transaction
     CleanupTiming timing{"apply"};
+    EquipTiming performance{"apply-equipment"};
     GALLERY_DIAG("OG-DIAG apply preset={} photo={} actor={:08X} compatibility={} addMissing={} preferEnchanted={}",source.name,source.photo,actor?actor->GetFormID():0,compatibility,addMissing,preferEnchanted);
     if(source.exchangeSlots && !*source.exchangeSlots && source.exchangeSlotless.empty()) return "No exchange slots selected. Equipment unchanged.";
     std::string skipped;
@@ -393,10 +428,17 @@ std::string ApplyEquipment(RE::Actor* actor, const Preset& source, bool addMissi
     // Crafting can now generate items. Do not reuse pre-add extra-list pointers.
     if(mayMutate || hasSmithing) inventory=actor->GetInventory();
     checkDeadline();
+    performance.Mark("resolve-and-generate");
     // Use each worn instance when unequipping; never destroy inventory items.
     for (const auto& [obj,data] : inventory) {
         const auto& entry = data.second;
         if (!obj || !entry || !entry->extraLists || !obj->As<RE::TESObjectARMO>()) continue;
+        if(obj->As<RE::TESObjectARMO>()->IsShield() && !p.slotMask && !p.accessories) {
+            // Only the explicit manual full-outfit caller opts in. No inventory
+            // removal: the existing worn-instance unequip and model refresh suffice.
+            if(!removeUnspecifiedShield || actor->GetFormID()!=0x14 || p.exchangeSlots || needed.contains(obj))continue;
+            SKSE::log::info("OG-WEAPON manual outfit unequips unspecified shield form={:08X}",obj->GetFormID());
+        }
         if(p.slotMask || p.accessories) {
             const auto* armor=obj->As<RE::TESObjectARMO>();
             if(!armor || !(p.accessories?AccessoryItemInScope(armor->GetSlotMask().underlying(),p.slotMask,needed.contains(obj)):ReplaceWornForScope(armor->GetSlotMask().underlying(),p.slotMask))) continue;
@@ -415,6 +457,7 @@ std::string ApplyEquipment(RE::Actor* actor, const Preset& source, bool addMissi
             }
         }
     }
+    performance.Mark("unequip");
     const bool search=preferEnchanted && actor->GetFormID()==0x14 && std::any_of(p.items.begin(),p.items.end(),[](const Item& i){return i.preferred.custom;});
     // Unequip may destroy/rebuild extra lists. Obtain fresh entries only AFTER
     // all unequips; never carry an ExtraDataList pointer across those mutations.
@@ -456,11 +499,14 @@ std::string ApplyEquipment(RE::Actor* actor, const Preset& source, bool addMissi
             manager->EquipObject(actor,obj,nullptr,1,slot,false,false,false,true);
         }
     }
+    performance.Mark("equip");
     TrackNewManagedItems(actor,compatibility);
-    // The blocking gallery can defer the normal actor model refresh until close.
-    // Refresh once after the complete outfit, on the game task thread. CommonLib
-    // also dispatches NiNodeUpdateEvent for consumers such as appearance plugins.
-    actor->Update3DModel();
+    performance.Mark("track-generated");
+    // Keep immediate refresh for ordinary outfits. A manual full outfit with
+    // a linked shield completes the same refresh after its shield delta instead.
+    const bool deferred=ModelRefreshBatch::Request(actor,[&]{actor->Update3DModel();});
+    GALLERY_DIAG("OG-PERF outfit-model-refresh deferred={}",deferred);
+    performance.Mark(deferred?"model-refresh-deferred":"model-refresh");
     if(actor->GetFormID()!=0x14)
         GALLERY_DIAG("OG-ARRIVAL-DIAG og-apply-return tick={} actor={:08X}",GetTickCount64(),actor->GetFormID());
     return "Equip requests sent: " + p.name + ". Check the preview."+(missing.empty()?std::string{}:" Registered enchantment not restored: "+missing)+(skipped.empty()?std::string{}:" Skipped unavailable equipment: "+skipped)+(omitted.empty()?std::string{}:" Saved enchantment omitted: "+omitted);

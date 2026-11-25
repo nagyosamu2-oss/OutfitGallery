@@ -1,0 +1,25 @@
+Outfit Gallery2.3.1-order-test1 / metadata2.3.1.2 / 2026-11-25
+
+MSVC Release and68/68 selected tests passed. TrashVirtualPathSafety excluded
+for the known managed-workspace limitation, not counted as passing.
+
+The sole assignment renderer change replaces its Catalog comparator with the
+same ranking as the main gallery. Unsaved-order photos come first in existing
+load order; saved positions follow. Both outfit and weapon panes use this list.
+Sorting statements lexically match the actual main gallery after normalizing
+variable names/whitespace. Reversing only this block restores the old UI exactly.
+
+Real UI tests check empty, partial and complete saved order, stale and duplicate
+photo IDs, new outfits first on the left and new weapons first on the right,
+and no write to saved order or assignments. Existing auto/manual candidate
+sorting, controls, persistence, click/drag/pad behavior retained and passed.
+
+All source/tests/translations/defaults/dependencies unchanged except the sorting
+block, release metadata/CMake, the UI test and documentation. No native equipment,
+model refresh, generated cleanup, save codec or main gallery behavior changed.
+Explicit registered-first/related-candidate priority remains user-controlled.
+No Trash drop feature added; it remains a separate next-update item.
+
+Exports/version/object-header timestamps/source scope/ZIP contents/CRC checked.
+All previous public and trial archives preserved. In-game order verification
+is pending. No deployment, live settings edit, game launch, sync or upload.

@@ -1,0 +1,15 @@
+Outfit Gallery 2.2.10-bathing-test4 / metadata 2.2.10.7 / 2026-11-22
+MSVC Release build completed; 65/65 selected automated tests passed.
+TrashVirtualPathSafety excluded for known environment limitation; not passed.
+Three SKSE exports, trial string and packed metadata verified.
+User confirmed bathing-test3 works, with brief real-equipment transitions.
+Configurable post-bathing delay: 0..5 seconds, default/legacy 1.5, reset button.
+Tests cover delay boundaries, zero/subsecond/default/max, bounds/nonfinite,
+latest preference during recovery, persistence and legacy defaults.
+Runtime-aware MagicTarget access and all renderer/suspension/FSMP/reclaim code
+unchanged from test3. Start-of-bathing detection and clothing timing unchanged.
+Changed-file allowlist, object timestamps, ZIP CRC/member sets/bytes verified.
+No user data, logs, third-party scripts or game assets bundled.
+Previous archives unchanged; no deployment/GitHub sync/publish performed.
+New slider/reset appearance and shortened waits need in-game confirmation.
+DLL SHA256: DE39B7806B4D287374294C3A818C18827C2B9CE0227AA22ED7EA8AED6AEA9E84

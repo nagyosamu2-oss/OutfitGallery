@@ -1,0 +1,13 @@
+CPU/file-only benchmark, MSVC Release / 2026-11-25
+Synthetic Library.json with one linked photo and 150 or 2000 named labels.
+200 repeated old full ReadLibrary calls vs 200 warm cache lookups after one cold parse.
+New cache retains link/deletion projection only. Both methods return the same link;
+checksum401 includes the200 old calls,1 cold call and200 warm calls.
+Includes filesystem metadata checks; uses this workspace filesystem, not Skyrim/MO2.
+This measures only metadata lookup, not native equipment, GPU, SMP or frame presentation.
+One local run per input size; results are not a whole-mod speedup or a cross-mod ranking.
+
+OG-CACHE-BENCH labels=150 iterations=200 uncached_us=86716 cached_cold_us=590 cached_warm_us=24669 checksum=401
+per-call average: uncached_ms=0.433580, warm_cached_ms=0.123345; first_cached_ms=0.590
+OG-CACHE-BENCH labels=2000 iterations=200 uncached_us=838068 cached_cold_us=4130 cached_warm_us=23401 checksum=401
+per-call average: uncached_ms=4.190340, warm_cached_ms=0.117005; first_cached_ms=4.130

@@ -1,0 +1,20 @@
+Outfit Gallery weapons-test31 / metadata 2.2.12.10 / 2026-11-25
+MSVC Release completed; 67/67 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Manual photo selection alone opts into exact-equipped-set removal via a non-null
+out-parameter. Automatic, linked clothing, and preview calls keep the default null.
+Selection validation, concrete UID bindings, snapshot and rollback remain in place.
+Toggle requires no missing items, nonempty plan, every registered instance held and
+matching weapon/shield/ammo configuration (including two-handed left-hand semantics).
+Same base/different individual still uses the existing replacement path.
+Removal reuses byte-identical ApplyPlan(empty) and existing delayed observer; removal
+verification additionally requires empty weapon/shield/ammo state, then normal cleanup.
+No direct new equip/unequip calls, camera transition, node edits or inventory deletion.
+Generation/smithing/binding-learning and rollback suffix is byte-identical to test30.
+Managed item cleanup/protection, automatic outfits and random trial behavior unchanged.
+Assignment linked badge dimensions grow to half the outfit cell in both directions.
+Tests cover opt-in/automatic/missing/empty/UID mismatch/config/ammo/two-hand toggle
+policy and existing identity, generation, smithing, cleanup and actual editor actions.
+Exports/version/object timestamps/source scope/ZIP integrity/prior archives checked.
+In-game manual toggles, rapid clicks and badge appearance need user verification.
+No MO2 deployment, live user data edits, gameplay or publication performed.

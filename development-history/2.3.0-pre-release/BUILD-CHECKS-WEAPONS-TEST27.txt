@@ -1,0 +1,19 @@
+Outfit Gallery weapons-test27 / metadata 2.2.12.6 / 2026-11-25
+MSVC Release completed; 67/67 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+User requested permissive generated weapon/shield cleanup, following armor's intent:
+names/external metadata should not accumulate generated items. User explicitly chose
+to retain protection for custom enchantments added after generation.
+Abandoned test26 strict automatic-name matching. No temp display-name calls remain.
+After exact tracked singleton/ownership checks, weapon-like items retain favorite,
+added smithing and added enchantment protection; quest/combat/current-held/worn and
+preview protections remain. Names, charge and poison no longer block weapon cleanup.
+General armor protection policy remains identical. No new adoption of old released
+claims and no base-form-only removal fallback. Logs report actual protection reasons.
+Tests cover all retained weapon protections and general armor's original flags;
+existing identity, generation, smithing, save codec, UI and auto tests retained.
+Source guards verify pre-proof checks and removal transaction are byte-identical;
+generation/attachment/bindings/preset/UI code unchanged from test26.
+Exports/version/object timestamps/source scope/ZIP integrity/prior archives checked.
+In-game cleanup and favorite/upgrade/enchantment preservation need verification.
+No MO2 deployment, live user data edits, adoption repair or publication performed.

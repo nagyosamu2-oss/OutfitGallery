@@ -1,4 +1,5 @@
 #include "TransmogIdentity.h"
+#include "SecondaryTailIdentity.h"
 #include <iostream>
 int main() {
     using namespace Gallery;
@@ -70,5 +71,20 @@ int main() {
     if(FirstPersonAppearanceSlots(~0u)!=0x1Cu) ++failures;
     if(FirstPersonAppearanceSlots((1u<<0)|(1u<<1)|(1u<<7)|(1u<<9)|(1u<<23))) ++failures;
     if(FirstPersonAppearanceSlots((1u<<2)|(1u<<3)|(1u<<4))!=0x1Cu) ++failures;
+    // Observed combined skirt: ARMO49, modeled ARMA40+49, shared primary.
+    if(!PreserveSecondaryTailIdentity(10,~0u,false,true,true,1,1u<<19,true)) ++failures;
+    // Independent tail40 uses its primary ARMO path; real tails stay untouched.
+    if(PreserveSecondaryTailIdentity(10,~0u,false,true,true,1,1u<<10,true)) ++failures;
+    if(PreserveSecondaryTailIdentity(10,~0u,true,true,true,1,1u<<19,true)) ++failures;
+    // Never widen partial looks, overwrite hair markers, or trust an orphan.
+    for(unsigned slot:{1u,9u,11u,19u,32u})
+        if(PreserveSecondaryTailIdentity(slot,~0u,false,true,true,1,1u<<19,true)) ++failures;
+    if(PreserveSecondaryTailIdentity(10,1u<<19,false,true,true,1,1u<<19,true)) ++failures;
+    if(PreserveSecondaryTailIdentity(10,1u<<10,false,true,true,1,1u<<19,true)) ++failures;
+    for(unsigned owners:{0u,2u})
+        if(PreserveSecondaryTailIdentity(10,~0u,false,true,true,owners,1u<<19,true)) ++failures;
+    if(PreserveSecondaryTailIdentity(10,~0u,false,false,true,1,1u<<19,true)) ++failures;
+    if(PreserveSecondaryTailIdentity(10,~0u,false,true,false,1,1u<<19,true)) ++failures;
+    if(PreserveSecondaryTailIdentity(10,~0u,false,true,true,1,1u<<19,false)) ++failures;
     return failures?1:0;
 }

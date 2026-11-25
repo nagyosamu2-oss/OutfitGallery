@@ -60,4 +60,13 @@ int main() {
     AddEquipmentPlugin(combined, "B.esp", "Final.esp", false, 0x200001);
     assert(CollapseEquipmentPlugins(combined).size() == 3);
     assert(CollapseEquipmentPlugins({}).empty());
+    assert(HasWeaponPlugin("patch.esp\nbase.esp",{"base.esp"}));
+    assert(!HasWeaponPlugin("base.esp2",{"base.esp"}));
+    assert(!HasWeaponPlugin("armor.esp",{"weapon.esp"}));
+    const std::set<std::string> weaponPlugins{"sword.esp","patch.esp"},empty;
+    assert(WeaponPluginAllowed("Armor.esp","Armor.esp",nullptr));
+    assert(!WeaponPluginAllowed("Armor.esp","Armor.esp",&empty));
+    assert(!WeaponPluginAllowed("Armor.esp","Other.esp",&weaponPlugins));
+    assert(WeaponPluginAllowed("Sword.esp","Override.esp",&weaponPlugins));
+    assert(WeaponPluginAllowed("Armor.esp","Patch.esp",&weaponPlugins));
 }

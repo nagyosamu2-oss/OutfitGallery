@@ -89,6 +89,7 @@ void ProcessTryOnCustomization(unsigned request, RE::Actor* actor) {
             for (std::size_t n = 0; n < state.rows.size(); ++n)
                 state.seen[n] = state.seen[n] || state.selected[n];
             state.current = *applied;
+            UpdateWeaponPreviewModels(actor);
             SKSE::log::info("Random try-on customized plugin={} items={}", state.plugin, applied->items.size());
         }
     } catch (const std::exception& e) { state.error = e.what(); }

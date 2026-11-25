@@ -14,20 +14,20 @@
 #include "RegisteredName.h"
 namespace RE { class Actor; }
 namespace Gallery {
-using AutoOutfitSlots=std::array<std::string,30>; // Cold region appended at 28; existing saved indices stay stable.
+using AutoOutfitSlots=std::array<std::string,31>; // Cold region appended at 28; existing saved indices stay stable.
 inline bool AssignAutoOutfitSlot(AutoOutfitSlots& slots,unsigned slot,const std::string& photo) {
     if(slot>=slots.size())return false;
     slots[slot]=photo;
     if(!photo.empty() && (slot==28 || slot==29))slots[slot==28?29:28].clear();
     return true;
 }
-struct AutoOutfitSettings { AutoOutfitSlots slots; int delaySeconds{0}; int columns{3}; int ostimRecoverySeconds{10}; bool enabled{}, paused{}, combatEnabled{}, hideAssignButtons{}; int sneakDelaySeconds{1}; int combatIntervalSeconds{2}; };
+struct AutoOutfitSettings { AutoOutfitSlots slots; int delaySeconds{0}; int columns{3}; int ostimRecoverySeconds{10}; bool enabled{}, paused{}, combatEnabled{}, hideAssignButtons{}; int sneakDelaySeconds{1}; int combatIntervalSeconds{2}; bool applyLinkedWeapons{}; };
 AutoOutfitSettings ReadAutoOutfitSettings(const std::filesystem::path&);
 void WriteAutoOutfitSettings(const AutoOutfitSettings&,const std::filesystem::path&);
 struct InputSettings { unsigned keyboard{66}, gamepad{32}; float holdSeconds{0.8f}; std::array<unsigned,3> captureKeys{67,68,87}; std::array<unsigned,3> capturePads{32768,16384,64}; unsigned keyboardModifiers{}; unsigned autoKeyboard{}, autoModifiers{}, autoGamepad{}; float autoHoldSeconds{.8f}; };
 InputSettings ReadInputSettings(const std::filesystem::path&);
 void WriteInputSettings(const InputSettings&,const std::filesystem::path&);
-struct StudioSettings { float distance{217.130f}, height{67.619f}, orbit{-22.831f}, pitch{0.350f}, fov{60.060f}; int columns{3}; bool showNames{true}, showCounts{false}; int language{0}; bool allowFreeCamera{true}; bool addMissing{true}; float lateral{13.929f}, elevation{0.000f}; std::uint32_t headSlots{0x1803}; std::string startupTab{}; bool detachedPreview{}; std::array<float,4> previewRect{.54f,.08f,.45f,.84f}; bool followerTargeting{true}; bool preferEnchanted{true}; bool portraitThumbnails{}; bool cleanupCompatibility{}; bool allowCombatGallery{true}; bool compactGallery{}; bool reclaimRenamedGeneratedItems{}; float uiZoom{1.f}; bool fullOutfitToggle{}; bool upscalerCompatibility{}; bool showEquipmentTools{true}; bool hoverVariations{}; float uiBackgroundOpacity{-1.f}; bool followerTargetingMigrationPending{}; bool reproduceUpgrades{true},skipUpgradePrompt{}; };
+struct StudioSettings { float distance{217.130f}, height{67.619f}, orbit{-22.831f}, pitch{0.350f}, fov{60.060f}; int columns{3}; bool showNames{true}, showCounts{false}; int language{0}; bool allowFreeCamera{true}; bool addMissing{true}; float lateral{13.929f}, elevation{0.000f}; std::uint32_t headSlots{0x1803}; std::string startupTab{}; bool detachedPreview{}; std::array<float,4> previewRect{.54f,.08f,.45f,.84f}; bool followerTargeting{true}; bool preferEnchanted{true}; bool portraitThumbnails{}; bool cleanupCompatibility{}; bool allowCombatGallery{true}; bool compactGallery{}; bool reclaimRenamedGeneratedItems{}; float uiZoom{1.f}; bool fullOutfitToggle{}; bool upscalerCompatibility{}; bool showEquipmentTools{true}; bool hoverVariations{}; float uiBackgroundOpacity{-1.f}; bool followerTargetingMigrationPending{}; bool reproduceUpgrades{true},skipUpgradePrompt{}; bool keepTransmogOnEquip{}; bool pauseForBathing{true}; float bathingRecoverySeconds{1.5f}; bool removeUnspecifiedShield{true}; bool clearUnlinkedWeapons{true}; };
 struct CameraBank {
     std::array<std::optional<StudioSettings>,7> slots;
     std::array<std::string,7> names;
@@ -38,23 +38,26 @@ struct CameraBank {
 };
 CameraBank ReadCameraBank(const std::filesystem::path&);
 void WriteCameraBank(const CameraBank&,const std::filesystem::path&);
-struct Category { std::string id, name; bool accessories{}; };
-struct PresetLabel { std::string name; std::vector<std::string> categories; bool deleted{}; std::optional<std::uint32_t> exchangeSlots; std::vector<std::string> exchangeSlotless; std::optional<std::vector<std::string>> outfitItems; };
+struct Category { std::string id, name; bool accessories{},weapons{}; };
+struct PresetLabel { std::string name; std::vector<std::string> categories; bool deleted{}; std::optional<std::uint32_t> exchangeSlots; std::vector<std::string> exchangeSlotless; std::optional<std::vector<std::string>> outfitItems; std::optional<std::string> weaponPhoto; };
 struct Library { std::vector<Category> categories; std::map<std::string,PresetLabel> labels; std::vector<std::string> order; std::vector<std::vector<std::string>> variations; };
 // Stable display order, shared by organizer targets and gallery groups.
 inline std::vector<Category> RegistrationTabs(const Library& library) {
     std::vector<Category> result;
-    for(const auto& category:library.categories) if(!category.accessories) result.push_back(category);
+    for(const auto& category:library.categories) if(!category.accessories && !category.weapons) result.push_back(category);
     for(const auto& category:library.categories) if(category.accessories) result.push_back(category);
+    for(const auto& category:library.categories) if(category.weapons) result.push_back(category);
     return result;
 }
 // Display order only: preserve the saved category and photo membership order.
 inline std::vector<Category> CollectionTabs(const Library& library,bool legacy=false) {
     std::vector<Category> tabs{{"","All"}};
-    for(const auto& c:library.categories) if(!c.accessories) tabs.push_back(c);
+    for(const auto& c:library.categories) if(!c.accessories && !c.weapons) tabs.push_back(c);
     tabs.push_back({"#head","Head equipment"});
     tabs.push_back({"#accessories","Accessories"});
     for(const auto& c:library.categories) if(c.accessories) tabs.push_back(c);
+    tabs.push_back({"#weapons","Weapons",false,true});
+    for(const auto& c:library.categories) if(c.weapons) tabs.push_back(c);
     if(legacy) tabs.push_back({"#legacy","Legacy parts"});
     tabs.push_back({"#trash","Trash"});
     return tabs;
@@ -68,7 +71,7 @@ inline std::string NextAccessoryTab(const std::string& current,const Library& li
     return "#accessories";
 }
 inline std::string ResolveStartupTab(const std::string& preferred,const Library& library) {
-    if(preferred.empty() || preferred=="#head" || preferred=="#accessories" || preferred=="#trash") return preferred;
+    if(preferred.empty() || preferred=="#head" || preferred=="#accessories" || preferred=="#weapons" || preferred=="#trash") return preferred;
     bool hasFavorites=false;
     for(const auto& c:library.categories) {
         if(c.id==preferred) return preferred;
@@ -84,7 +87,7 @@ void WriteLibrary(const Library&,const std::filesystem::path&);
 StudioSettings ReadStudioSettings(const std::filesystem::path&);
 void WriteStudioSettings(const StudioSettings&, const std::filesystem::path&);
 struct Item { std::string plugin; std::uint32_t localID{}; std::string name; std::string kind; std::string hand; PreferredItem preferred; RegisteredName registeredName; SmithingRecipe smithing; std::string enchantment; };
-struct Preset { std::string name; std::string photo; std::vector<Item> items; std::uint32_t slotMask{}; bool accessories{}; std::optional<std::uint32_t> exchangeSlots; bool equipmentEdited{}; std::vector<std::string> exchangeSlotless; std::optional<std::vector<std::string>> outfitItems; };
+struct Preset { std::string name; std::string photo; std::vector<Item> items; std::uint32_t slotMask{}; bool accessories{}; std::optional<std::uint32_t> exchangeSlots; bool equipmentEdited{}; std::vector<std::string> exchangeSlotless; std::optional<std::vector<std::string>> outfitItems; bool bathingNude{}; bool weapons{}; std::string weaponPhoto; };
 inline std::string ExchangeItemKey(const Item& item) {return item.plugin+":"+std::to_string(item.localID);}
 // Old presets may contain weapons/ammo. Keep their files readable, but never
 // apply those entries or include them in post-apply verification.
@@ -117,7 +120,9 @@ inline std::uint32_t ToggleExchangeSlot(std::uint32_t selection,std::uint32_t bi
     }
     return selection;
 }
-inline bool CollectionFits(std::uint32_t scope,const std::string& category,bool accessories=false) {
+inline bool CollectionFits(std::uint32_t scope,const std::string& category,bool accessories=false,bool weapons=false) {
+    if(category=="#weapons")return weapons;
+    if(weapons)return category=="#trash";
     if(category=="#trash") return true;
     if(category=="#accessories") return accessories;
     if(accessories) return false;
@@ -127,11 +132,19 @@ inline bool CollectionFits(std::uint32_t scope,const std::string& category,bool 
 }
 // User-created accessory tabs classify existing accessory presets; they never
 // change a preset's equipment scope or capture destination.
-inline bool CollectionFits(std::uint32_t scope,const std::string& category,bool accessories,const Library& library) {
+inline bool CollectionFits(std::uint32_t scope,const std::string& category,bool accessories,const Library& library,bool weapons=false) {
     const auto tab=std::find_if(library.categories.begin(),library.categories.end(),
         [&](const auto& c){return c.id==category;});
-    if(tab!=library.categories.end() && tab->accessories) return accessories;
-    return CollectionFits(scope,category,accessories);
+    if(tab!=library.categories.end()) {
+        if(tab->weapons)return weapons;
+        if(weapons)return false;
+        if(tab->accessories)return accessories;
+    }
+    return CollectionFits(scope,category,accessories,weapons);
+}
+inline bool IsWeaponCollection(const Library& library,const std::string& id) {
+    if(id=="#weapons")return true;
+    return std::any_of(library.categories.begin(),library.categories.end(),[&](const auto& c){return c.id==id && c.weapons;});
 }
 // Full outfits expose the union of saved armor slots without changing their
 // original zero (full replacement) scope. Partial outfits retain their scope.
@@ -167,17 +180,19 @@ inline Preset FilterExchangeSlots(const Preset& source,const std::vector<std::ui
     return result;
 }
 std::vector<std::string> ResolvePresetDisplayNames(const Preset&,std::vector<bool>* enchanted=nullptr); // game thread only, temporary display data
+std::vector<std::uint32_t> ResolvePresetSlotsForEditing(const Preset&,std::vector<bool>* missing=nullptr);
 std::vector<std::uint32_t> ResolvePresetSlots(const Preset&); // game thread only
 bool SameEquipment(const Preset&,const Preset&);
 void WritePreset(const Preset&, const std::filesystem::path&);
+void Validate(const Preset&);
 Preset ReadPreset(const std::filesystem::path&);
 Preset SnapshotForVerification(RE::Actor*,const Preset&);
-Preset SnapshotEquipment(RE::Actor* actor, std::uint32_t slotMask=0, bool rememberEnchanted=false, bool rememberNames=false); // game thread only; zero = full outfit
+Preset SnapshotEquipment(RE::Actor* actor, std::uint32_t slotMask=0, bool rememberEnchanted=false, bool rememberNames=false, bool allowBathingNude=false); // game thread only; zero = full outfit
 Preset SnapshotAccessories(RE::Actor* actor, bool rememberEnchanted=false, bool rememberNames=false); // equipped armor only, union of occupied slots
 Preset AvailableEnchantmentPreset(RE::Actor*,const Preset&,bool prefer,std::string* omitted=nullptr);
 Preset AvailableEquipmentPreset(const Preset&,std::string* skipped=nullptr); // game-thread working copy only
 std::string ApplyEquipment(RE::Actor* actor, const Preset&, bool addMissing, bool preferEnchanted=false,
-    const std::function<bool()>& mayMutate={}); // game thread only; optional crafting deadline
+    const std::function<bool()>& mayMutate={},bool removeUnspecifiedShield=false); // game thread only; optional crafting deadline
 bool RemoveEquippedAccessories(RE::Actor*,const Preset&); // game-thread manual toggle only
 bool AccessoriesRemoved(RE::Actor*,const Preset&);
 void RefreshFollowerAfterAccessoryRemoval(RE::Actor*);

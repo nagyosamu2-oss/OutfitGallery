@@ -1,0 +1,13 @@
+Outfit Gallery weapons-test23 / metadata 2.2.12.2 / 2026-11-24
+MSVC Release build completed; 67/67 selected tests passed.
+TrashVirtualPathSafety excluded for known environment limitation, not passed.
+Defaults now 5 columns per pane. Saved sizes retained, including test22 two-value file.
+Registered-first sort is a display-only stable partition after outfit filtering.
+Inherited links and unavailable links count as registered; explicit unlink overrides do not.
+Within each group original order retained; Library.order and preset files untouched.
+UI CPU test executes actual editor: R3 sort on/off, position changes, unlink while
+sorted, independent link retention, sorting+size save/reload/reopen.
+Existing mouse/pad/drag/clear/read-only/session/size tests and policy tests passed.
+Engine dispatch/preview/equipment/shield/generation/reclaim/automatic code unchanged.
+Exports/version/object timestamps/source scope/ZIP integrity/prior archives checked.
+In-game SMF/GPU/controller behavior unverified. No MO2 deployment or live Library edits.
