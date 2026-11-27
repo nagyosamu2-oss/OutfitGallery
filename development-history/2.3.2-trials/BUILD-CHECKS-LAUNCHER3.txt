@@ -1,0 +1,23 @@
+Outfit Gallery 2.3.2-launcher-test3 / metadata 2.3.2.3 / 2026-11-27
+
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for the known environment fixture limitation, not counted passing.
+Framework source inspection identified callback removal before ImGui input
+translation. Launcher mouse buttons/wheel now pass to framework translation;
+the existing modal window still blocks their delivery to the game.
+Closed-state pad gestures pass down/up before the hold threshold. Only a
+completed hold and its opening release are consumed. No input replay, new
+game hooks or control-map mutation introduced. A confirms; B closes as before.
+Runtime panel is titleless with outside-left-click dismissal. The configuration
+preview retains its title for positioning. Hover details list both hands;
+pad focus details are anchored below the selected photo, or above if needed.
+Extended actual Dear ImGui editor/runtime test covers titleless flags, runtime
+mouse selection through the input policy, outside clicks, vertical hover hand
+contents and pad-focus tooltip position, alongside previous editor regressions.
+Policy tests cover short-pad pass-through, completed holds and mouse forwarding,
+alongside previous settings, pause ownership and deferred selection regressions.
+New game-level behavior and other-mod input coexistence require user testing.
+Existing equipment, weapon identity, generation, cleanup, model and save code
+unchanged. Source scope, exports, metadata, object timestamps, ZIP bytes/CRC
+and all prior archive hashes verified. No deployment, game launch, live setting
+changes, Git sync or upload performed.

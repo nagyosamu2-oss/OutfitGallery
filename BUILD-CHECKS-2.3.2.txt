@@ -1,0 +1,20 @@
+Outfit Gallery 2.3.2 / metadata 2.3.2.0 / 2026-11-28
+
+Fresh MSVC Release build and 71 selected tests passed.
+TrashVirtualPathSafety excluded for its known managed-workspace fixture
+limitation, not counted passing. Actual ImGui editor regression tests included.
+All functional source, tests, translations, default INI and dependencies match
+the user-confirmed 2.3.2-weapon-identity-test2 baseline. Only main.cpp release
+labels/metadata and documentation changed. Trial docs archived in source only.
+User gameplay evidence includes launcher operation, independent ammo settings,
+weapon tabs/return drops, reserved-ID repair, verified reclamation and final
+detailed-log-OFF operation without diagnostic internals or warnings/errors.
+This evidence is from Steam 1.6.1170; all other accepted runtimes/modlists have
+not been equally tested. No separate run of the release-labelled DLL performed.
+Triad exports, packed metadata, object timestamps, source equality, archived
+documentation hashes, archive bytes/CRC and previous ZIP hashes checked.
+Runtime contains one DLL, default INI, public docs, translation template and
+licenses only. No user photos, presets, live settings, saves or logs included.
+No deployment, game launch, Git synchronization or upload performed.
+
+DLL SHA256: 233CE51D252CB77FB0F1EA9C63973D5DBDD3D5B617F601E6F50EB4A2824F7209

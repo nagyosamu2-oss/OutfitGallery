@@ -52,6 +52,7 @@
 #include "PreviewPauseGesture.h"
 #include "StudioMovement.h"
 #include "HoldButton.h"
+#include "WeaponLauncherSettings.h"
 #include "HotkeyChord.h"
 #pragma warning(push)
 #pragma warning(disable: 4099 5054)
@@ -66,7 +67,7 @@
 
 using namespace REL::literals;
 SKSEPluginInfo(
-    .Version = "2.3.0.2"_v,
+    .Version = "2.3.2.0"_v,
     .Name = "OutfitGallery",
     .Author = "Outfit Gallery contributors",
     // SKSE's final component is the store identifier: GOG is 1, not 0.
@@ -107,6 +108,7 @@ std::atomic<bool> fullOutfitToggle{};
 std::atomic<bool> keepTransmogOnEquip{};
 std::atomic<bool> removeUnspecifiedShield{true};
 std::atomic<bool> clearUnlinkedWeapons{true};
+std::atomic<bool> replenishWeaponAmmo{};
 std::atomic<bool> pauseForBathing{true};
 std::atomic<float> bathingRecoverySeconds{1.5f};
 std::atomic<bool> detachedPreview{}, cameraCentered{}, followerTargeting{true};
@@ -139,7 +141,7 @@ ULONGLONG settingsChangedAt{};
 const std::filesystem::path settingsFile="Data/SKSE/Plugins/OutfitGallery/StudioSettings.json";
 void SaveSettingsIfDue(bool force=false) {
     if (!force && (!settingsChangedAt || GetTickCount64()-settingsChangedAt<600)) return;
-    try { WriteStudioSettings({distance.load(),height.load(),orbit.load(),pitch.load(),fov.load(),gridColumns,showNames,showCounts,language,allowFreeCamera.load(),addMissing,lateral.load(),elevation.load(),partialSlots.load(),startupTab,detachedPreview.load(),previewRect,followerTargeting.load(),preferEnchanted.load(),portraitThumbnails,cleanupCompatibility.load(),allowCombatGallery.load(),compactGallery,reclaimRenamedGeneratedItems.load(),uiZoom,fullOutfitToggle.load(),upscalerCompatibility.load(),showEquipmentTools,hoverVariations,uiBackgroundOpacity,false,defaultUpgradeReproduction.load(),skipUpgradePrompt.load(),keepTransmogOnEquip.load(),pauseForBathing.load(),bathingRecoverySeconds.load(),removeUnspecifiedShield.load(),clearUnlinkedWeapons.load()},settingsFile);
+    try { WriteStudioSettings({distance.load(),height.load(),orbit.load(),pitch.load(),fov.load(),gridColumns,showNames,showCounts,language,allowFreeCamera.load(),addMissing,lateral.load(),elevation.load(),partialSlots.load(),startupTab,detachedPreview.load(),previewRect,followerTargeting.load(),preferEnchanted.load(),portraitThumbnails,cleanupCompatibility.load(),allowCombatGallery.load(),compactGallery,reclaimRenamedGeneratedItems.load(),uiZoom,fullOutfitToggle.load(),upscalerCompatibility.load(),showEquipmentTools,hoverVariations,uiBackgroundOpacity,false,defaultUpgradeReproduction.load(),skipUpgradePrompt.load(),keepTransmogOnEquip.load(),pauseForBathing.load(),bathingRecoverySeconds.load(),removeUnspecifiedShield.load(),clearUnlinkedWeapons.load(),replenishWeaponAmmo.load()},settingsFile);
         if(weaponDisplay!=savedWeaponDisplay){WriteWeaponDisplaySettings(weaponDisplay,weaponDisplayFile);savedWeaponDisplay=weaponDisplay;}
     }
     catch(const std::exception& e) { SKSE::log::error("Settings save: {}",e.what()); }
@@ -615,7 +617,10 @@ std::optional<Preset> FindWeaponLink(const Preset& outfit,WeaponPolicy::Action a
 }
 #include "RandomTryOn.inc"
 #include "BathingAppearance.inc"
+#include "WeaponLauncherRuntime.inc"
 void Tick() {
+    Launcher::Tick();
+    if(Launcher::Blocking())return;
     const unsigned requested = command.exchange(0);
     if(requested)weaponReturnNotice.clear();
     if(requested==kApplyWeaponSet) {
@@ -714,7 +719,7 @@ void Tick() {
         ProcessTryOnInventory(requested, player);
     }
     if(requested==kApplyWeaponSet && !saveBusy) {
-        try {EquipTiming performance{"weapon-photo"};Preset p;{std::scoped_lock lock(presetsMutex);p=requestedPreset;}LogWeaponModels(subject.get(),"before-weapon-command");bool removed=false;ApplyWeaponSet(subject.get(),p,requestedAddMissing,false,&removed);CancelOutfitWeaponReturn();CommitWeaponPreview();SetStatus(removed?"Weapon removal requested. Clothing unchanged.":"Weapon equip requested. Clothing unchanged.");}
+        try {EquipTiming performance{"weapon-photo"};Preset p;{std::scoped_lock lock(presetsMutex);p=requestedPreset;}LogWeaponModels(subject.get(),"before-weapon-command");bool removed=false;ApplyWeaponSet(subject.get(),p,requestedAddMissing,false,&removed,false,replenishWeaponAmmo.load());CancelOutfitWeaponReturn();CommitWeaponPreview();SetStatus(removed?"Weapon removal requested. Clothing unchanged.":"Weapon equip requested. Clothing unchanged.");}
         catch(const std::exception& e){SetStatus(e.what());}
     }
     if(requested==30 && !saveBusy) {
@@ -787,7 +792,7 @@ void Tick() {
     }
     if ((requested == 4 || (requested == kWearTryOn && !follower && !photoRetakeActive && !tryOnCustomPending && !tryOnInventoryPending)) && !saveBusy) {
         verificationTicks=0;
-        bool outfitReturnAttempt=false;
+        bool outfitReturnAttempt=false;bool outfitCombatAttempt=false;
         try {
             EquipTiming performance{"manual-outfit"};
             Preset p; bool add;
@@ -813,9 +818,12 @@ void Tick() {
                 p=AvailableEquipmentPreset(p);
                 p=FilterExchangeSlots(p,ResolvePresetSlots(p));
             }
+            const bool normalFull=requested==4 && subject->GetFormID()==0x14 && !p.weapons && !p.slotMask && !p.accessories && !p.exchangeSlots && !p.bathingNude;
+            // Only the existing manual full-outfit path opts into combat checks.
+            outfitCombatAttempt=normalFull && subject->IsInCombat();
             auto linked=FindWeaponLink(p);
             if(linked)linked=PrepareLinkedWeapons(p,*linked);
-            if(linked)ValidateWeaponSelection(subject.get(),*linked,add);
+            if(linked)ValidateWeaponSelection(subject.get(),*linked,add,outfitCombatAttempt,normalFull && replenishWeaponAmmo.load());
             performance.Mark("select-and-validate");
             PrepareEquipmentAppearance(subject.get());
             AutoManualChange(subject.get());
@@ -827,9 +835,8 @@ void Tick() {
                 VerifyEquipment(true);
                 return;
             }
-            const bool normalFull=requested==4 && subject->GetFormID()==0x14 && !p.weapons && !p.slotMask && !p.accessories && !p.exchangeSlots && !p.bathingNude;
             const bool returnMode=normalFull && clearUnlinkedWeapons.load();
-            if(normalFull)BeginOutfitWeaponReturn(subject.get(),linked.has_value(),clearUnlinkedWeapons.load());
+            if(normalFull)BeginOutfitWeaponReturn(subject.get(),linked.has_value(),clearUnlinkedWeapons.load(),outfitCombatAttempt);
             outfitReturnAttempt=returnMode;
             enchantNotice.clear(); verificationPrefer=preferEnchanted.load(); const bool clearShield=!returnMode && removeUnspecifiedShield.load() && subject->GetFormID()==0x14 &&
                 !p.slotMask && !p.accessories && !p.exchangeSlots && !linked &&
@@ -844,14 +851,14 @@ void Tick() {
             auto result=ApplyEquipment(subject.get(),p,add,verificationPrefer,{},clearShield);
             performance.Mark("apply-equipment");
             if(requested==kWearTryOn) {UpdateWeaponPreviewModels(subject.get());CommitWeaponPreview();}
-            else if(linked){ApplyWeaponSet(subject.get(),*linked,add);if(returnMode)FinishOutfitWeaponReturn(subject.get());CommitWeaponPreview();}
+            else if(linked){ApplyWeaponSet(subject.get(),*linked,add,false,nullptr,outfitCombatAttempt,normalFull && replenishWeaponAmmo.load());if(returnMode)FinishOutfitWeaponReturn(subject.get(),outfitCombatAttempt);CommitWeaponPreview();}
             else if(returnMode) {
-                const auto restored=RestoreOutfitWeaponReturn(subject.get());
+                const auto restored=RestoreOutfitWeaponReturn(subject.get(),outfitCombatAttempt);
                 if(!restored.empty()){weaponReturnNotice=" Weapon return: "+restored;result+=weaponReturnNotice;}
                 CommitWeaponPreview();
             } ModelRefreshBatch::FlushFor(subject.get());performance.Mark("apply-or-restore-weapons");const auto warning=result.find(" Registered enchantment not restored:"); if(warning!=std::string::npos) enchantNotice=result.substr(warning,result.find(" Weapon return: ",warning)==std::string::npos?std::string::npos:result.find(" Weapon return: ",warning)-warning); SetStatus(result); verificationActor=subject->CreateRefHandle(); verificationRemoving=false;verificationTarget=ClothingPreset(p); verificationDue=GetTickCount64()+750; verificationTicks=1;
             VerifyEquipment(true);performance.Mark("verify-and-reclaim");
-        } catch (const std::exception& e) {if(outfitReturnAttempt)FinishOutfitWeaponReturn(subject.get());SetStatus(e.what());}
+        } catch (const std::exception& e) {if(outfitReturnAttempt)FinishOutfitWeaponReturn(subject.get(),outfitCombatAttempt);SetStatus(e.what());}
     }
     if(studioFollower && !saveBusy && (requested==7 || requested==8 || requested==9)) {
         try {
@@ -897,7 +904,7 @@ void Tick() {
 }
 
 void QueueTick() {
-    if ((active || command.load() || verificationTicks.load() || TransmogMaintenanceDue() || WeaponRecoveryDue() || FollowerMaintenanceDue() || AutoDue() || FollowerAutoDue()) && !pending.exchange(true)) {
+    if ((Launcher::Due() || active || command.load() || verificationTicks.load() || TransmogMaintenanceDue() || WeaponRecoveryDue() || FollowerMaintenanceDue() || AutoDue() || FollowerAutoDue()) && !pending.exchange(true)) {
         const unsigned generation = epoch.load();
         SKSE::GetTaskInterface()->AddTask([generation] {
             if (generation == epoch && ready) Tick();
@@ -915,7 +922,9 @@ void CancelPhotoRetake() {
 void __stdcall OnFrame(SKSEMenuFramework::Model::EventType event) {
     if (event != SKSEMenuFramework::Model::kBeforeRender || !ready) return;
     if(photoRetakeActive && (!active || photoRetakeSerial!=studioOpenSerial.load() || !window || !window->IsOpen)) CancelPhotoRetake();
-    ProcessAutoToggle();
+    Launcher::NewFrame();
+    Launcher::SaveIfDue();
+    if(!Launcher::Blocking())ProcessAutoToggle();
     SaveSettingsIfDue();
     // The framework dispatches listeners under its own lock. Never call back into
     // its registration/lookup APIs here. Game mutations go to one coalesced task.
@@ -1185,6 +1194,7 @@ void RenderPhotoRetakeControls() {
 #include "EquipmentRemovalUI.inc"
 #include "GalleryBrowser.inc"
 #include "AutoOutfitUI.inc"
+#include "WeaponLauncherUI.inc"
 
 bool RenderUpgradeChoice() {
     if(!NeedsUpgradePrompt())return false;
@@ -1220,6 +1230,7 @@ void __stdcall RenderStudio() {
     WeaponAssignment::NewFrame();
     organizerFrame=false;
     ProcessCapturedHotkey();
+    if(Launcher::editor){Launcher::RenderEditor();return;}
     static char name[160]{};
     UpdatePadFrame();
     if(framePadEdges || UI::IsKeyDown(UI::ImGuiKey_GamepadLStickUp) || UI::IsKeyDown(UI::ImGuiKey_GamepadLStickDown) ||
@@ -1525,7 +1536,7 @@ void __stdcall RenderStudio() {
 void __stdcall RenderSettings() {
     ProcessCapturedHotkey();
     RenderHotkeys();
-    UI::TextUnformatted("Outfit Gallery 2.3.0-r3");
+    UI::TextUnformatted("Outfit Gallery 2.3.2");
     UI::TextWrapped(Tr("Close this menu and press the configured hotkey (default F8) while standing in a safe open area."));
     UI::TextUnformatted(Tr("F9 in the studio saves a photo and equipment. Click a preset photo to apply."));
     UI::Text(Tr("SmoothCam API: %s / TDM API: %s"), smooth ? "ready" : "not available", tdm ? "ready" : "not available");
@@ -1536,6 +1547,7 @@ void __stdcall RenderSettings() {
 bool __stdcall Input(RE::InputEvent* event) {
 
     if (!event || !ready) return false;
+    if(auto* key=event->AsButtonEvent();key && Launcher::HandleInput(key->GetDevice(),key->GetIDCode(),key->IsDown(),key->IsPressed(),key->HeldDuration(),HeldKeyboardModifiers())){QueueTick();return true;}
     if(const auto* mouse=event->AsMouseMoveEvent();mouse && (mouse->mouseInputX || mouse->mouseInputY)) galleryPadPointer=false;
     auto* button = event->AsButtonEvent();
     if (!button) return false;
@@ -1632,6 +1644,8 @@ void Message(SKSE::MessagingInterface::Message* message) {
         window = SKSEMenuFramework::AddWindow(RenderStudio, true);
         if (!window) { SetStatus("Could not create framework window."); break; }
         noticeWindow = SKSEMenuFramework::AddWindow(RenderNotice, false);
+        Launcher::window=SKSEMenuFramework::AddWindow(Launcher::RenderWindow,true);
+        Launcher::Load();
         SKSEMenuFramework::SetSection("Outfit Gallery");
         SKSEMenuFramework::AddSectionItem("Photo presets", RenderSettings);
         (void)SKSEMenuFramework::AddEvent(OnFrame, 0);
@@ -1640,7 +1654,7 @@ void Message(SKSE::MessagingInterface::Message* message) {
             if(std::filesystem::exists(settingsFile)) {
                 const auto s=ReadStudioSettings(settingsFile);
                 weaponDisplay=ReadWeaponDisplaySettings(weaponDisplayFile);savedWeaponDisplay=weaponDisplay;
-                distance=s.distance; height=s.height; orbit=s.orbit; pitch=s.pitch; fov=s.fov; lateral=s.lateral; elevation=s.elevation; gridColumns=s.columns; showNames=s.showNames; showCounts=s.showCounts; language=s.language; allowFreeCamera=s.allowFreeCamera; addMissing=s.addMissing; partialSlots=s.headSlots; startupTab=s.startupTab; detachedPreview=s.detachedPreview; previewRect=s.previewRect; followerTargeting=s.followerTargeting; preferEnchanted=s.preferEnchanted;defaultUpgradeReproduction=s.reproduceUpgrades;skipUpgradePrompt=s.skipUpgradePrompt; portraitThumbnails=s.portraitThumbnails; cleanupCompatibility=s.cleanupCompatibility; allowCombatGallery=s.allowCombatGallery; compactGallery=s.compactGallery; reclaimRenamedGeneratedItems=s.reclaimRenamedGeneratedItems; uiZoom=s.uiZoom; fullOutfitToggle=s.fullOutfitToggle;keepTransmogOnEquip=s.keepTransmogOnEquip;removeUnspecifiedShield=s.removeUnspecifiedShield;clearUnlinkedWeapons=s.clearUnlinkedWeapons;pauseForBathing=s.pauseForBathing;bathingRecoverySeconds=s.bathingRecoverySeconds; upscalerCompatibility=s.upscalerCompatibility; showEquipmentTools=s.showEquipmentTools; hoverVariations=s.hoverVariations; uiBackgroundOpacity=s.uiBackgroundOpacity;
+                distance=s.distance; height=s.height; orbit=s.orbit; pitch=s.pitch; fov=s.fov; lateral=s.lateral; elevation=s.elevation; gridColumns=s.columns; showNames=s.showNames; showCounts=s.showCounts; language=s.language; allowFreeCamera=s.allowFreeCamera; addMissing=s.addMissing; partialSlots=s.headSlots; startupTab=s.startupTab; detachedPreview=s.detachedPreview; previewRect=s.previewRect; followerTargeting=s.followerTargeting; preferEnchanted=s.preferEnchanted;defaultUpgradeReproduction=s.reproduceUpgrades;skipUpgradePrompt=s.skipUpgradePrompt; portraitThumbnails=s.portraitThumbnails; cleanupCompatibility=s.cleanupCompatibility; allowCombatGallery=s.allowCombatGallery; compactGallery=s.compactGallery; reclaimRenamedGeneratedItems=s.reclaimRenamedGeneratedItems; uiZoom=s.uiZoom; fullOutfitToggle=s.fullOutfitToggle;keepTransmogOnEquip=s.keepTransmogOnEquip;removeUnspecifiedShield=s.removeUnspecifiedShield;clearUnlinkedWeapons=s.clearUnlinkedWeapons;replenishWeaponAmmo=s.replenishAmmo;pauseForBathing=s.pauseForBathing;bathingRecoverySeconds=s.bathingRecoverySeconds; upscalerCompatibility=s.upscalerCompatibility; showEquipmentTools=s.showEquipmentTools; hoverVariations=s.hoverVariations; uiBackgroundOpacity=s.uiBackgroundOpacity;
                 SKSE::log::info("Loaded persistent studio settings");
                 if(s.followerTargetingMigrationPending) {
                     try {
@@ -1679,14 +1693,17 @@ void Message(SKSE::MessagingInterface::Message* message) {
         break;
     }
     case SKSE::MessagingInterface::kPreLoadGame:
+        Launcher::Reset();
         ClearAllTransmog();
         ++epoch; autoToggleRequested=false; command = 0; verificationTicks=0; ResetAutoOutfits(); Close(); ready = false; break;
     case SKSE::MessagingInterface::kPostLoadGame:
+        Launcher::Reset();
         ClearAllTransmog();
         ++epoch; physicalPadHeld=0; openingPadBlock=0; ResetGalleryPadInput("postload"); autoToggleRequested=false; command=0; verificationTicks=0; ResetAutoOutfits();
         if(message->data) StartTransmogRestore(); else ResetTransmogPersistence();
         ready=window!=nullptr; break;
     case SKSE::MessagingInterface::kNewGame:
+        Launcher::Reset();
         ResetWeaponPreview();
         ResetTransmogPersistence();
         ClearAllTransmog();
@@ -1705,9 +1722,9 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     spdlog::set_default_logger(logger);
     spdlog::set_level(spdlog::level::info);
     spdlog::flush_on(spdlog::level::info);
-    SKSE::log::info("OutfitGallery release=2.3.0-r3; equipment acquisition, random try-on, customization and reroll; 2.0.1 compatibility fixes retained");
+    SKSE::log::info("OutfitGallery release=2.3.2; equipment acquisition, random try-on, customization and reroll; 2.0.1 compatibility fixes retained");
     const auto dllVersion=SKSEPlugin_Version.GetVersion();
-    SKSE::log::info("OutfitGallery DLL metadata={}.{}.{}.{} (release 2.3.0-r3)",dllVersion[0],dllVersion[1],dllVersion[2],dllVersion[3]);
+    SKSE::log::info("OutfitGallery DLL metadata={}.{}.{}.{} (release 2.3.2)",dllVersion[0],dllVersion[1],dllVersion[2],dllVersion[3]);
     const auto runtime=skse->RuntimeVersion();
     const auto supported=SKSEPlugin_Version.GetRuntimeCompatibility().GetCompatibleRuntimeVersions();
     if(std::none_of(supported.begin(),supported.end(),[&](const auto& version){return static_cast<REL::Version>(version)==runtime;})) {
@@ -1722,8 +1739,8 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     Gallery::saveHotkey = GetPrivateProfileIntW(L"Input", L"SaveHotkey", 67, ini.c_str());
     Gallery::captureKeys[0]=Gallery::saveHotkey;
     Gallery::gamepadHotkey = GetPrivateProfileIntW(L"Input", L"GamepadHotkey", 32, ini.c_str());
-    SKSE::log::info("OutfitGallery 2.3.0-r3");
-    SKSE::log::info("OutfitGallery 2.3.0-r3 (CommonLib 10.1.0); runtime {}; key={}", runtime.string(), Gallery::hotkey.load());
+    SKSE::log::info("OutfitGallery 2.3.2");
+    SKSE::log::info("OutfitGallery 2.3.2 (CommonLib 10.1.0); runtime {}; key={}", runtime.string(), Gallery::hotkey.load());
     return SKSE::GetMessagingInterface()->RegisterListener(Gallery::Message);
 }
 

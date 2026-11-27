@@ -53,6 +53,18 @@ int main() {
         auto reserved=good;reserved.reserved=true;
         check(!VerifiedSmithingGeneration(reserved));
         check(CanRetagSmithingGeneration(reserved,15,false,false));
+        // The reported engine UID reuse: base-quality new singleton gets old
+        // reserved UID 4, while ID 31 was allocated before generation.
+        if(quality==1.f) {
+            auto reused=reserved;reused.before=0;reused.after=1;reused.expected=4;reused.actual=4;
+            check(!VerifiedSmithingGeneration(reused));
+            check(CanRetagSmithingGeneration(reused,31,false,false));
+            auto repaired=reused;repaired.expected=31;repaired.actual=31;repaired.reserved=false;
+            check(VerifiedSmithingGeneration(repaired));
+            check(!CanRetagSmithingGeneration(reused,31,true,false));
+            check(!CanRetagSmithingGeneration(reused,31,false,true));
+            reused.wasPresent=true;check(!CanRetagSmithingGeneration(reused,31,false,false));
+        }
         check(!CanRetagSmithingGeneration(reserved,15,true,false));
         check(!CanRetagSmithingGeneration(reserved,15,false,true));
         check(!CanRetagSmithingGeneration(reserved,14,false,false));

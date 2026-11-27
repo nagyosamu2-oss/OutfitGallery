@@ -1,0 +1,18 @@
+Outfit Gallery 2.3.2-launcher-test4 / metadata 2.3.2.4 / 2026-11-27
+
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for the known environment fixture limitation, not counted passing.
+Popup now contains weapon names only, right then left; no preset title, hand
+labels or empty-hand placeholder. A persisted showWeaponNames preference,
+default ON for legacy files, controls both mouse and pad popups.
+Mouse hover moves the one selection frame before drawing, without queueing
+equipment application. Pad mode remains authoritative after pad navigation.
+Actual Dear ImGui regression verifies names-only mouse/pad contents, disabled
+popups for both inputs, one-frame unique hover highlight and no hover equip,
+alongside prior click/outside-dismissal/editor tests. Policy regression covers
+legacy defaults, OFF persistence and rejection of malformed popup values.
+Runtime input, hold/short-press behavior, pause ownership, deferred apply,
+native equipment/identity/generation/model/cleanup and save code unchanged.
+Source scope, exports, metadata, object timestamps, archive bytes/CRC and
+prior archive hashes checked. New appearance is pending in-game confirmation.
+No deployment, game launch, live settings change, Git sync or upload performed.

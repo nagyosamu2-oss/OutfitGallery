@@ -1,0 +1,22 @@
+Outfit Gallery 2.3.2-launcher-test2 / metadata 2.3.2.2 / 2026-11-27
+
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for the known environment fixture limitation, not counted passing.
+New Dear ImGui interaction test runs the actual launcher editor with mouse
+events: fifth through tenth background drops, photo reorder priority over
+window append, independent left thumbnail columns, clickable options folding,
+and binding A/B/directions and a gallery-only photo button.
+Policy regression verifies legacy settings defaults, new preferences, invalid
+values, all physical pad buttons, hold-vs-tap/opening-release behavior, plus
+the existing pause ownership and deferred apply regression cases.
+Same schema 1 accepts older files; new display fields are optional on read.
+Only global gallery/automatic bindings conflict; photo-capture buttons can
+be reused because the launcher opener only handles the closed-gallery context.
+Actual game control-map/input integration and these UI changes remain pending
+user testing. Runtime pause/apply behavior was user-tested in test1.
+No changes to native weapon identity, equipment, model, generation, cleanup
+or save handlers. Window background drop uses the existing framework's
+exported Dear ImGui custom-target function, verified in the framework source.
+Source scope, three exports, packed metadata, object timestamps, ZIP bytes/CRC
+and preservation of all prior archives verified. No deployment, game launch,
+live settings changes, Git sync or upload performed.

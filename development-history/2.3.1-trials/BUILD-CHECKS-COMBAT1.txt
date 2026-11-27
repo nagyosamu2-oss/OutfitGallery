@@ -1,0 +1,16 @@
+Outfit Gallery 2.3.1-combat-test1 / metadata 2.3.1.4 / 2026-11-27
+
+MSVC Release and 68 selected tests passed. TrashVirtualPathSafety excluded
+for the known environment limitation, not counted passing.
+Extended weapon policy regression checks cover manual/automatic selection,
+combat/noncombat and exact-set toggle independence.
+Source-scope check proves all changes in Weapons.cpp are restricted to manual
+combat target-check propagation in ApplyWeaponSet and a generic status message.
+Planning, snapshot, re-planning after generation and rollback share this gate.
+Automatic mode and toggle mode remain separate. Native attachment, model
+refresh, observer, recovery and individual-item identity code are unchanged.
+Combat observer/reclaim and native preview attachment guards remain unchanged;
+in-game combat equipment and preview behavior need separate confirmation.
+Localization key/template, metadata and trial docs updated.
+Exports, packed DLL metadata, object timestamps and ZIP bytes/CRC checked.
+No deployment, live settings edits, game launch, Git sync or upload performed.

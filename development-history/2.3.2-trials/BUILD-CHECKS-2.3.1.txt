@@ -1,0 +1,19 @@
+Outfit Gallery 2.3.1 / metadata 2.3.1.0 / 2026-11-27
+
+Fresh MSVC Release build and 69 selected tests passed.
+TrashVirtualPathSafety excluded for the known environment fixture limitation;
+it is not counted passing. OrganizerTrashDragAndDrop executes the actual
+drop handler with Dear ImGui mouse events; all existing selected tests pass.
+The user confirmed all three adopted trial changes in game:
+manual weapon-photo switching/unequip during combat; outfit-linked weapon
+changes/original restoration during combat; organizer Trash dragging.
+All functional source, tests, defaults, dependencies and translations match
+the confirmed final trial. Only main release labels and public docs differ.
+Three exports, packed metadata 0x02030010, object timestamps, exact source
+scope, prior-archive hashes and ZIP member bytes/CRC verified.
+Runtime includes one DLL, default INI, docs, template and licenses only.
+No user photos, presets, settings, saves, logs or external mod binaries.
+A separate gameplay run of the release-labelled DLL has not been performed.
+No deployment, game launch, Git sync or upload performed.
+
+DLL SHA256: 6D0B6DC87DA6343E3E410866BDB0D80A31A95D121D6CA5CBC44C2846EA86259B

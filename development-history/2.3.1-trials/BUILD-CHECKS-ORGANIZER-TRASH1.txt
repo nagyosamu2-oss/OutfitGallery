@@ -1,0 +1,15 @@
+Outfit Gallery 2.3.1-organizer-trash-test1 / metadata 2.3.1.6 / 2026-11-27
+
+MSVC Release and 69 selected tests passed. TrashVirtualPathSafety excluded
+for the known environment limitation, not counted passing.
+New Dear ImGui interaction test executes the actual drop handler with mouse
+events: hover without mutation, visible multi-selection only, single-photo
+delivery, disabled destination, wrong tab payload, empty selection, cancelled
+drop and successful next drop. Existing organizer transaction tests also pass.
+Both toolbar Trash button and Trash tab accept organizer-photo payload only.
+Drops queue existing draft Trash edits; Save commits and Cancel discards them.
+Source replay/scope confirms no changes to existing apply/save/restore logic,
+equipment, combat fixes, native model code, settings or preset file handling.
+User-confirmed combat-test2 behavior retained. New game UI check is pending.
+Exports, metadata, object timestamps, ZIP bytes/CRC and prior archives checked.
+No deployment, live edits, game launch, Git sync or upload performed.

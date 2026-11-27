@@ -85,7 +85,7 @@ class IdentityChanges final : public RE::BSTEventSink<RE::TESUniqueIDChangeEvent
                     const bool continuous=e->oldBaseID==smithingCreation->owner && e->oldUniqueID==smithingCreation->current;
                     smithingCreation->Change(e->objectID,e->oldBaseID,e->oldUniqueID,e->newBaseID,e->newUniqueID);
                     creationEvent=continuous && !smithingCreation->invalid;
-                    try {SKSE::log::info("OG-SMITHING2 id-event form={:08X} oldOwner={:08X} oldID={} newOwner={:08X} newID={} changed={} invalid={}",
+                    try {GALLERY_DIAG("OG-SMITHING2 id-event form={:08X} oldOwner={:08X} oldID={} newOwner={:08X} newID={} changed={} invalid={}",
                         e->objectID,e->oldBaseID,e->oldUniqueID,e->newBaseID,e->newUniqueID,changed,smithingCreation->invalid);} catch(...) {}
                 }
                 // Actual identity changes invalidate performance evidence regardless
@@ -469,7 +469,7 @@ std::uint16_t FindSmithingInstance(RE::Actor* actor,RE::TESBoundObject* obj,cons
 static std::uint16_t PrepareSmithingInstanceImpl(RE::Actor* actor,RE::TESBoundObject* obj,const SmithingRecipe& recipe,bool allowGeneration,const std::string& enchantment,bool weaponGeneration) {
     if(!weaponGeneration)if(const auto existing=FindSmithingInstance(actor,obj,recipe,enchantment)) return existing;
     if(!allowGeneration) throw std::runtime_error(enchantment.empty()?"Registered smithing item is missing; enable Add missing base items to reproduce it":"Registered enchanted item is missing; enable Add missing base items to reproduce it");
-    if(!actor || !obj || (!obj->As<RE::TESObjectARMO>() && !(weaponGeneration && obj->As<RE::TESObjectWEAP>() && enchantment.empty())) || (!ValidSmithing(recipe.health) && !(recipe.health==1.f && !enchantment.empty()))) throw std::runtime_error("Invalid smithing reproduction request");
+    if(!actor || !obj || (!obj->As<RE::TESObjectARMO>() && !(weaponGeneration && obj->As<RE::TESObjectWEAP>() && enchantment.empty())) || (!ValidSmithing(recipe.health) && !(recipe.health==1.f && (!enchantment.empty() || weaponGeneration)))) throw std::runtime_error("Invalid smithing reproduction request");
     const auto beforeInventory=actor->GetInventory([obj](RE::TESBoundObject& candidate){return &candidate==obj;});
     const auto beforeEntry=beforeInventory.find(obj);
     const int beforeCount=beforeEntry==beforeInventory.end()?0:std::max(0,beforeEntry->second.first);
@@ -517,7 +517,7 @@ static std::uint16_t PrepareSmithingInstanceImpl(RE::Actor* actor,RE::TESBoundOb
     // Claim before the engine call. An outgoing transfer can cancel the claim.
     {std::scoped_lock lock(ledgerMutex);ledger.items.insert(key);generatedPerformance[key]={recipe.health,true,false,enchantment};smithingCreation=SmithingCreation{key.form,key.owner,id,id};}
     struct CreationScope {~CreationScope(){std::scoped_lock lock(ledgerMutex);smithingCreation.reset();}} creationScope;
-    SKSE::log::info("OG-SMITHING2 begin actor={:08X} form={:08X} allocatedID={} before={} health={}",key.owner,key.form,id,beforeCount,recipe.health);
+    GALLERY_DIAG("OG-SMITHING2 begin actor={:08X} form={:08X} allocatedID={} before={} health={}",key.owner,key.form,id,beforeCount,recipe.health);
     actor->AddObjectToContainer(obj,extra.release(),1,nullptr); // engine takes ownership of the runtime-sized list
     SmithingCreation proof;
     {std::scoped_lock lock(ledgerMutex);if(smithingCreation) proof=*smithingCreation;else proof.invalid=true;}
@@ -534,7 +534,7 @@ static std::uint16_t PrepareSmithingInstanceImpl(RE::Actor* actor,RE::TESBoundOb
             unsigned logged{};
             for(auto* e:*afterEntry->second.second->extraLists) if(e) {
                 const auto* uid=e->GetByType<RE::ExtraUniqueID>();
-                if(logged++<32) SKSE::log::info("OG-SMITHING3 candidate stage={} form={:08X} owner={:08X} uid={} count={} health={} enchanted={} existed={}",
+                if(DetailEnabled() && logged++<32) GALLERY_DIAG("OG-SMITHING3 candidate stage={} form={:08X} owner={:08X} uid={} count={} health={} enchanted={} existed={}",
                     stage,key.form,uid?uid->baseID:0,uid?uid->uniqueID:0,e->GetCount(),ReadSmithingQuality(e),e->HasType<RE::ExtraEnchantment>(),uid && beforeIDs.contains({uid->baseID,uid->uniqueID}));
                 if(!uid || uid->baseID!=key.owner || uid->uniqueID!=current.current) continue;
                 candidate=e;++evidence.matches;evidence.owner=uid->baseID;evidence.actual=uid->uniqueID;evidence.instanceCount=e->GetCount();
@@ -558,7 +558,7 @@ static std::uint16_t PrepareSmithingInstanceImpl(RE::Actor* actor,RE::TESBoundOb
         // Only the newly created singleton proved above is edited. Original
         // possessions and original-instance scope reservations stay unchanged.
         uid->uniqueID=id;
-        SKSE::log::info("OG-SMITHING3 retag form={:08X} owner={:08X} engineID={} allocatedID={} reason=engine-used-reserved-id",key.form,key.owner,previous,id);
+        GALLERY_DIAG("OG-SMITHING3 retag form={:08X} owner={:08X} engineID={} allocatedID={} reason=engine-used-reserved-id",key.form,key.owner,previous,id);
         const RE::TESUniqueIDChangeEvent notification{key.owner,key.owner,key.form,previous,id};
         events->SendEvent(&notification);
         candidate=nullptr; // event callbacks can rebuild lists; never reuse it
@@ -566,7 +566,7 @@ static std::uint16_t PrepareSmithingInstanceImpl(RE::Actor* actor,RE::TESBoundOb
         evidence=inspect(proof,"after-retag").first;
     }
     const bool verified=VerifiedSmithingGeneration(evidence);
-    SKSE::log::info("OG-SMITHING2 result form={:08X} allocatedID={} currentID={} hops={} invalid={} before={} after={} matches={} count={} requested={} actual={} preexisting={} reserved={} verified={}",
+    GALLERY_DIAG("OG-SMITHING2 result form={:08X} allocatedID={} currentID={} hops={} invalid={} before={} after={} matches={} count={} requested={} actual={} preexisting={} reserved={} verified={}",
         key.form,id,proof.current,proof.hops,proof.invalid,evidence.before,evidence.after,evidence.matches,evidence.instanceCount,recipe.health,evidence.actualHealth,evidence.wasPresent,evidence.reserved,verified);
     if(!verified) {
         // Do not guess an identity, change an existing item or generate repeatedly.
@@ -597,10 +597,11 @@ std::uint16_t PrepareWeaponSmithingInstance(RE::Actor* actor,RE::TESBoundObject*
     const auto* weapon=obj->As<RE::TESObjectWEAP>();const auto* armor=obj->As<RE::TESObjectARMO>();
     const bool supported=(weapon && weapon->GetPlayable() && !weapon->IsBound()) || (armor && armor->IsShield() && armor->GetPlayable());
     const bool ordinary=(obj->GetFormID()>>24)!=0xFF && !obj->IsDeleted() && !obj->IsIgnored();
-    if(!WeaponSmithingPolicy::FreshRequest(actor->GetFormID()==0x14,ordinary,supported,count,health))
+    if(!WeaponSmithingPolicy::FreshRequest(actor->GetFormID()==0x14,ordinary,supported,count,health,true))
         throw std::runtime_error("Weapon smithing generation requires an absent standard player item");
     // Same proven fresh-extra-list construction, ID repair, performance baseline,
     // post-add checks and claim handling as armor. No custom enchantment recipe.
+    // Base health 1 uses identity allocation only; it adds no ExtraHealth.
     return PrepareSmithingInstanceImpl(actor,obj,SmithingRecipe{health},true,{},true);
 }
 void BeginManagedAddition(RE::Actor* actor) {
@@ -652,7 +653,7 @@ void ObserveGeneratedItems(RE::Actor* actor) {
         }
     }
 }
-void TrackNewManagedItems(RE::Actor* actor, bool compatibility) {
+void TrackNewManagedItems(RE::Actor* actor, bool compatibility, bool weaponDiagnostics) {
     CleanupTiming timing{"track"};
     if(!actor) return;
     std::map<RE::FormID,int> added;
@@ -678,7 +679,8 @@ void TrackNewManagedItems(RE::Actor* actor, bool compatibility) {
     GALLERY_DIAG("OG-DIAG track actor={:08X} pending={} compatibility={}",actor->GetFormID(),added.size(),compatibility);
     if(DetailEnabled()) for(const auto& [form,count]:added) {
         const bool present=std::any_of(inventory.begin(),inventory.end(),[&](const auto& entry){return entry.first && entry.first->GetFormID()==form;});
-        if(!present) GALLERY_DIAG("OG-DIAG track skip form={:08X} expected={} reason=not-in-inventory",form,count);
+        if(!present) {GALLERY_DIAG("OG-DIAG track skip form={:08X} expected={} reason=not-in-inventory",form,count);
+            if(weaponDiagnostics && DetailEnabled())SKSE::log::warn("OG-WEAPON-IDENTITY form={:08X} expected={} reason=not-in-inventory",form,count);}
     }
     std::set<std::uint16_t> used;
     std::map<std::uint16_t,unsigned> idOccurrences;
@@ -696,12 +698,18 @@ void TrackNewManagedItems(RE::Actor* actor, bool compatibility) {
         if(found==added.end()) continue;
         if(data.first!=found->second || !data.second || !data.second->extraLists) {
             GALLERY_DIAG("OG-DIAG track skip form={:08X} expected={} count={} reason=count-or-extra-list",obj->GetFormID(),found->second,data.first);
+            if(weaponDiagnostics && DetailEnabled())SKSE::log::warn("OG-WEAPON-IDENTITY form={:08X} expected={} count={} entry={} extraLists={} reason=count-or-extra-list",obj->GetFormID(),found->second,data.first,!!data.second,!!(data.second && data.second->extraLists));
             continue;
         }
         std::vector<RE::ExtraDataList*> instances;
         for(auto* extra:*data.second->extraLists) if(extra && extra->GetCount()==1 && (extra->HasType<RE::ExtraWorn>() || extra->HasType<RE::ExtraWornLeft>())) instances.push_back(extra);
         if(instances.size()!=static_cast<std::size_t>(found->second)) {
             GALLERY_DIAG("OG-DIAG track skip form={:08X} expected={} wornSingletons={} reason=worn-instance-count",obj->GetFormID(),found->second,instances.size());
+            if(weaponDiagnostics && DetailEnabled()) {
+                unsigned lists{};for(auto* extra:*data.second->extraLists)if(extra)++lists;
+                const auto* right=actor->GetEquippedObject(false);const auto* left=actor->GetEquippedObject(true);
+                SKSE::log::warn("OG-WEAPON-IDENTITY form={:08X} expected={} count={} lists={} wornSingletons={} right={:08X} left={:08X} reason=worn-instance-count",obj->GetFormID(),found->second,data.first,lists,instances.size(),right?right->GetFormID():0,left?left->GetFormID():0);
+            }
             continue;
         }
         for(auto* extra:instances) {
@@ -711,6 +719,7 @@ void TrackNewManagedItems(RE::Actor* actor, bool compatibility) {
             auto* uid=extra->GetByType<RE::ExtraUniqueID>();
             if(!uid && evidence.contains(obj->GetFormID())) {
                 GALLERY_DIAG("OG-DIAG compatibility skip form={:08X} reason=observed-id-lost",obj->GetFormID());
+                if(weaponDiagnostics && DetailEnabled())SKSE::log::warn("OG-WEAPON-IDENTITY form={:08X} reason=observed-id-lost",obj->GetFormID());
                 continue;
             }
             if(uid) {
@@ -725,6 +734,7 @@ void TrackNewManagedItems(RE::Actor* actor, bool compatibility) {
                 unsigned formLists{};for(auto* list:*data.second->extraLists) if(list) ++formLists;
                 if(!CanAdoptGeneratedIdentity(check,formLists)) {
                     GALLERY_DIAG("OG-DIAG compatibility skip form={:08X} existingID={} observed={} owner={:08X} matches={} reserved={}",obj->GetFormID(),uid->uniqueID,proof!=evidence.end(),uid->baseID,check.matchingIDs,reserved);
+                    if(weaponDiagnostics && DetailEnabled())SKSE::log::warn("OG-WEAPON-IDENTITY form={:08X} uid={} owner={:08X} observed={} observedUID={} observedOwner={:08X} matchingIDs={} reserved={} lists={} expected={} count={} extraCount={} reason=identity-proof",obj->GetFormID(),uid->uniqueID,uid->baseID,proof!=evidence.end(),proof==evidence.end()?0:proof->second.id,proof==evidence.end()?0:proof->second.owner,check.matchingIDs,reserved,formLists,found->second,data.first,extra->GetCount());
                     continue;
                 }
                 {std::scoped_lock lock(ledgerMutex); ledger.items.insert({obj->GetFormID(),actor->GetFormID(),uid->uniqueID});generatedPerformance[{obj->GetFormID(),actor->GetFormID(),uid->uniqueID}]={};

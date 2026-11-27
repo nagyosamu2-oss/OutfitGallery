@@ -1,0 +1,12 @@
+Outfit Gallery 2.3.2-launcher-test6 / metadata 2.3.2.7 / 2026-11-28
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known environment fixture limitation, not counted passing.
+Actual ImGui editor regressions cover return drops onto catalog photos and
+blank space, preservation of original presets, re-registration, placed-photo
+reordering, background additions and rejecting catalog-to-catalog removal.
+Tab policy tests cover entering, cycling, wrapping, empty/deleted tabs,
+skipping other tab types and following reordered weapon categories.
+The existing Start binding conflict guards and focus reset path are retained.
+Native weapon, ammo, inventory and launcher input runtime code are unchanged.
+Exports, metadata, object timestamps, archive bytes/CRC and previous archive
+hashes checked. In-game verification pending. No deployment or upload performed.

@@ -1,6 +1,15 @@
-# Outfit Gallery 2.3.0 (r3)
+# Outfit Gallery 2.3.2
 
-A photo-based Skyrim Special Edition SKSE plugin for outfits, armor appearances, weapon sets, organization, random try-on and conditional automatic outfits.
+## Changes in 2.3.2
+
+- Added a photo-based Weapon Launcher for registered weapon sets. Game time pauses while it is open, including during combat.
+- Choose Launcher from the Weapons tab to add and arrange photos. Right-click a placed photo, or drag it back to the left list, to remove its launcher registration.
+- Independent settings cover keyboard/gamepad activation, gamepad hold duration, close after selection, Normal/Portrait layout, columns, background opacity, window position/size and weapon-name popups.
+- Added a launcher-specific option for adding missing weapons and shields, independent of the normal gallery setting.
+- Added separate ammunition top-up options for the normal gallery and launcher. Both default OFF. Registered arrows/bolts are topped up to 20 carried, adding only the deficit. Added ammunition stays in inventory and is not reclaimed.
+- Start / Menu now cycles through weapon tabs in display order.
+- Moved the main missing-equipment and ammunition settings directly below Capture keys and improved help text and Japanese localization.
+- Fixed generated weapon identity failures caused by reuse of reserved IDs. Detailed identity diagnostics now follow the detailed logging setting.
 
 ## Requirements
 
@@ -30,9 +39,23 @@ Models must support the actor's race and sex. Shield slot39 and zero-biped-slot 
 
 When follower targeting is enabled, aim at a currently following humanoid before opening Gallery; look away to target yourself. The Target followers count refers to maintained outfits, not all nearby NPCs. Fixed outfit maintenance and conditional automatic outfits are separate options, both OFF for a new follower. Conditional automatic outfits support up to two registered followers. Other follower managers may compete with maintenance.
 
+## Weapon Launcher and ammunition top-up
+
+Open Launcher from the Weapons tab. Click a left-hand photo or drag it into the preview to register it. Drag placed photos to reorder them; right-click or drag back to the left list to remove only the launcher registration. Original presets/photos remain. The catalog has its own column setting and the options section can be collapsed.
+
+Activation keys are initially unbound. Assign an unused keyboard/gamepad input. Gamepad hold duration is configurable; input passes through until the hold completes. The launcher cannot guarantee suppression of another mod using the same long-press binding.
+
+Game time pauses while open; closing releases the pause owned by the launcher. Click a photo or press gamepad A to select. B or a mouse click outside the frame closes it. Close after selecting a weapon is configurable. A selection made during an attack or draw/sheath transition waits for a stable state after closing, with a bounded timeout.
+
+The launcher-specific missing-equipment option defaults ON and is independent of the gallery. Weapon-name popups work with mouse and gamepad and can be disabled. Adjust and save the runtime window position/size in the settings preview.
+
+Replenish ammunition to 20 (normal) and Replenish ammunition to 20 (launcher) default OFF and are saved independently, including independence from weapon/shield generation. Only registered ammunition matching the registered right-hand bow/crossbow is topped up. Seven carried means thirteen added; twenty or more is unchanged. Added ammo is a consumable and is not reclaimed. Toggling off an already equipped set does not top up. The normal option applies to manual weapon sets and manually selected full outfits with linked weapons, not automatic outfits or random try-on.
+
+Launcher settings are saved in WeaponLauncher.json. Preserve generated settings files when updating.
+
 ## Weapon sets
 
-Weapon sets are player-only. Equip the desired right/left weapons and shield, open the Weapons tab, and choose Register weapon set. Sets can also record ammunition, but ammunition must already be owned and is not generated.
+Weapon sets are player-only. Equip the desired right/left weapons and shield, open the Weapons tab, and choose Register weapon set. Sets can also record ammunition. By default ammunition must be owned; independent optional settings can top up registered ammo to 20 carried.
 
 Selecting a weapon photo changes weapons/shield without changing clothing. Selecting the same equipped set again in the normal Weapons tab unequips it after individual/configuration matching. A different individual of the same base weapon still switches to the registered individual.
 
@@ -70,7 +93,7 @@ Missing-item generation uses the existing Add missing base items and reproductio
 |---|---|
 | Armor/clothing/jewelry | Supported saved smithing and custom enchantments |
 | Weapons/shields in weapon sets | Saved smithing only |
-| Ammunition | Not generated; owned ammunition only |
+| Ammunition | Optional registered-ammo top-up to 20 carried; OFF by default, not reclaimed |
 
 Armor custom-enchantment reproduction supports validated constant-effect/self-target recipes, up to 32 effects. Per-effect conditions and temporary enchantments are unsupported. Original equipment/effect provider mods remain required.
 

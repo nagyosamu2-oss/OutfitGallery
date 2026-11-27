@@ -5,6 +5,7 @@
 #include "WeaponInstanceBindings.h"
 #include "WeaponAttachmentPolicy.h"
 #include "WeaponGenerationPolicy.h"
+#include "AmmunitionPolicy.h"
 #include "Presets.h"
 #include "WeaponAssignment.h"
 #include <cassert>
@@ -13,6 +14,30 @@
 #include <chrono>
 int main() {
     using namespace Gallery;
+    {
+        using namespace AmmunitionPolicy;
+        assert(Compatible(true,false,false) && Compatible(false,true,true));
+        assert(!Compatible(true,false,true) && !Compatible(false,true,false));
+        assert(!Compatible(false,false,false) && !Compatible(false,false,true));
+        for(int stock:{0,1,5,19,20,21,500,std::numeric_limits<int>::max(),-1,std::numeric_limits<int>::min()}) {
+            const int expected=stock>=0 && stock<20?20-stock:0;
+            assert(TopUp(true,true,true,stock)==expected);
+            assert(TopUp(false,true,true,stock)==0 && TopUp(true,false,true,stock)==0 && TopUp(true,true,false,stock)==0);
+        }
+        int stock=0;stock+=TopUp(true,true,true,stock);assert(stock==20);
+        for(int n=0;n<100;++n)stock+=TopUp(true,true,true,stock);
+        assert(stock==20);stock-=7;stock+=TopUp(true,true,true,stock);assert(stock==20);
+    }
+    // Manual combat selection uses stable-state checks without becoming automatic:
+    // selecting an already held exact set must still toggle it off.
+    for(bool combat:{false,true})for(bool manual:{false,true})for(bool automatic:{false,true}) {
+        const bool gate=WeaponPolicy::UseCombatTargetChecks(automatic,manual,combat);
+        assert(gate==(automatic || (manual && combat)));
+        assert(WeaponPolicy::CanToggleOff(manual,automatic,false,1,true,{10,0,0},{10,0,0},false)==(manual && !automatic));
+    }
+    assert(WeaponPolicy::UseCombatTargetChecks(false,true,true));
+    assert(!WeaponPolicy::UseCombatTargetChecks(false,false,true));
+    assert(!WeaponPolicy::UseCombatTargetChecks(false,true,false));
     {
         using namespace OutfitWeaponReturn;
         const auto hands=[](unsigned id,unsigned uid,const char* hand="right") {
@@ -101,6 +126,15 @@ int main() {
             assert(!FreshRequest(true,true,true,0,health));
         }
         assert(FreshRequest(true,true,true,0,1.7f));
+        assert(FreshRequest(true,true,true,0,1.f,true));
+        assert(!FreshRequest(true,true,true,0,1.f)); // explicit base-generation opt-in
+        assert(!FreshRequest(true,true,true,1,1.f,true));
+        assert(!FreshRequest(true,true,true,-1,1.f,true));
+        assert(!FreshRequest(false,true,true,0,1.f,true));
+        assert(!FreshRequest(true,false,true,0,1.f,true));
+        assert(!FreshRequest(true,true,false,0,1.f,true));
+        for(float invalid:{0.f,.9f,std::numeric_limits<float>::infinity(),std::numeric_limits<float>::quiet_NaN()})
+            assert(!FreshRequest(true,true,true,0,invalid,true));
         assert(!FreshRequest(false,true,true,0,1.7f));
         assert(!FreshRequest(true,false,true,0,1.7f));
         assert(!FreshRequest(true,true,false,0,1.7f));

@@ -5,6 +5,7 @@
 #include "WeaponPolicy.h"
 #include "WeaponAttachmentPolicy.h"
 #include "WeaponGenerationPolicy.h"
+#include "AmmunitionPolicy.h"
 #include "WeaponInstanceBindings.h"
 #include "WeaponSmithingPolicy.h"
 #include "UpgradeReproduction.h"
@@ -43,7 +44,7 @@ void Target(RE::Actor* actor,bool automaticCombat=false) {
         const auto* state=actor->AsActorState();const auto weaponState=state->GetWeaponState();
         if(actor->IsAttacking() || actor->IsInKillMove() || actor->IsInRagdollState() || state->IsUnconscious() || state->IsStaggered() ||
            !actor->GetActorRuntimeData().currentProcess || (weaponState!=RE::WEAPON_STATE::kDrawn && weaponState!=RE::WEAPON_STATE::kSheathed))
-            throw std::runtime_error("Waiting for stable equipment before automatic weapon change");
+            throw std::runtime_error("Waiting for stable equipment before weapon change");
     }
     if(BathingBlocksEquipment(actor) || OStimBlocksAutomatic(RE::PlayerCharacter::GetSingleton()))throw std::runtime_error("Weapon changes are suspended during bathing or scenes.");
 }
@@ -186,8 +187,8 @@ std::vector<Planned> Plan(RE::Actor* actor,const Preset& source,bool allowSoleOw
     }
     WeaponPolicy::Validate(slots);return result;
 }
-struct Selection {Preset preset;std::vector<RE::TESBoundObject*> missing;};
-Selection AnalyzeSelection(RE::Actor* actor,const Preset& source,bool generate,bool automaticCombat=false) {
+struct Selection {Preset preset;std::vector<RE::TESBoundObject*> missing;std::vector<RE::TESAmmo*> ammunition;bool missingAmmo{};};
+Selection AnalyzeSelection(RE::Actor* actor,const Preset& source,bool generate,bool automaticCombat=false,bool replenishAmmo=false) {
     Target(actor,automaticCombat);
     if(!source.weapons || source.items.empty() || source.items.size()>4 || source.slotMask || source.accessories || source.exchangeSlots || source.bathingNude)
         throw std::runtime_error("Invalid weapon set");
@@ -205,6 +206,8 @@ Selection AnalyzeSelection(RE::Actor* actor,const Preset& source,bool generate,b
         objects.push_back(object);++needed[object];slots.push_back({item.hand,TwoHand(weapon),ammo!=nullptr,armor!=nullptr});
     }
     WeaponPolicy::Validate(slots);
+    RE::TESObjectWEAP* ranged=nullptr;
+    if(replenishAmmo)for(std::size_t n=0;n<source.items.size();++n)if(source.items[n].hand=="right")ranged=objects[n]->As<RE::TESObjectWEAP>();
     Selection result;result.preset=source;result.preset.items.clear();Preset owned=source;owned.items.clear();std::vector<std::size_t> ownedIndices;
     for(std::size_t n=0;n<source.items.size();++n) {
         auto item=source.items[n];auto* object=objects[n];const auto found=inventory.find(object);
@@ -213,6 +216,13 @@ Selection AnalyzeSelection(RE::Actor* actor,const Preset& source,bool generate,b
         auto* shield=object->As<RE::TESObjectARMO>();
         const bool ordinary=object->GetFormID()>>24!=0xFF && !object->IsDeleted() && !object->IsIgnored() &&
             ((weapon && weapon->GetPlayable() && !weapon->IsBound()) || (shield && shield->IsShield() && shield->GetPlayable()));
+        auto* ammo=object->As<RE::TESAmmo>();
+        const bool compatible=ammo && ranged && AmmunitionPolicy::Compatible(ranged->IsBow(),ranged->IsCrossbow(),ammo->IsBolt());
+        const bool ordinaryAmmo=replenishAmmo && ammo && object->GetFormID()>>24!=0xFF && !object->IsDeleted() && !object->IsIgnored() && ammo->GetPlayable();
+        if(AmmunitionPolicy::TopUp(replenishAmmo,compatible,ordinaryAmmo,count)>0) {
+            result.ammunition.push_back(ammo);
+            if(count==0){result.missingAmmo=true;item.preferred={};result.preset.items.push_back(std::move(item));continue;}
+        }
         const auto decision=WeaponGenerationPolicy::Decide(count,needed[object],item.kind=="ammo",generate,blockedGeneration.contains(object->GetFormID()),ordinary);
         if(decision==WeaponGenerationPolicy::Decision::Refuse)
             throw std::runtime_error("Weapon is unavailable, ambiguous or generation is blocked: "+item.name);
@@ -424,7 +434,7 @@ Preset SnapshotWeapons(RE::Actor* actor,bool allowEmpty,bool automaticCombat) {
     (void)Plan(actor,p,false,{},automaticCombat);return p;
 }
 void ValidateOwnedWeapons(RE::Actor* actor,const Preset& p) {(void)Plan(actor,p,true);}
-void ValidateWeaponSelection(RE::Actor* actor,const Preset& p,bool generate,bool automaticCombat) {(void)AnalyzeSelection(actor,p,generate,automaticCombat);}
+void ValidateWeaponSelection(RE::Actor* actor,const Preset& p,bool generate,bool automaticCombat,bool replenishAmmo) {(void)AnalyzeSelection(actor,p,generate,automaticCombat,replenishAmmo);}
 bool WeaponPreviewProtectsItem(std::uint32_t owner,std::uint32_t form,std::uint16_t id) {
     if(owner!=0x14)return false;
     if(outfitReturn.active)for(const auto& item:outfitReturn.original.weapons.items)
@@ -459,20 +469,22 @@ Preset PrepareLinkedWeapons(Preset& clothing,const Preset& weapons) {
     });
     return result;
 }
-void ApplyWeaponSet(RE::Actor* actor,const Preset& p,bool generate,bool automaticCombat,bool* manualRemoval) {
+void ApplyWeaponSet(RE::Actor* actor,const Preset& p,bool generate,bool automaticCombat,bool* manualRemoval,bool manualOutfitCombat,bool replenishAmmo) {
     if(manualRemoval)*manualRemoval=false;
     if(p.items.empty())throw std::runtime_error("Empty weapon sets are not applied");
+    const bool combatTarget=WeaponPolicy::UseCombatTargetChecks(automaticCombat,manualRemoval!=nullptr || manualOutfitCombat,actor && actor->IsInCombat());
     LogWeaponModels(actor,"before-plan");
     SKSE::log::info("OG-WEAPON request set={} items={}",p.name,p.items.size());
     for(const auto& item:p.items)GALLERY_DIAG("OG-WEAPON registered item kind={} hand={} name={}",item.kind,item.hand,item.name);
-    auto selection=AnalyzeSelection(actor,p,generate,automaticCombat);
+    auto selection=AnalyzeSelection(actor,p,generate,combatTarget,replenishAmmo);
+    if(!selection.missing.empty())GALLERY_DIAG("OG-WEAPON-IDENTITY generation-context set={} actor={:08X} combat={} frozen={} automatic={} manual={} replenishAmmo={}",p.name,actor->GetFormID(),actor->IsInCombat(),RE::Main::GetSingleton() && RE::Main::GetSingleton()->GetRuntimeData().freezeTime,automaticCombat,manualRemoval!=nullptr || manualOutfitCombat,replenishAmmo);
     LogWeaponModels(actor,"after-plan");
-    const auto before=SnapshotWeapons(actor,true,automaticCombat);const auto spells=Spells(actor);
+    const auto before=SnapshotWeapons(actor,true,combatTarget);const auto spells=Spells(actor);
     LogWeaponModels(actor,"after-snapshot");
     std::set<RE::FormID> fresh;
     try {
-        if(manualRemoval && !automaticCombat && selection.missing.empty()) {
-            const auto currentPlan=Plan(actor,selection.preset,true,{},automaticCombat);
+        if(manualRemoval && !automaticCombat && selection.missing.empty() && !selection.missingAmmo) {
+            const auto currentPlan=Plan(actor,selection.preset,true,{},combatTarget);
             bool sameInstances=true,twoHanded=false;WeaponPolicy::HeldState wanted;
             for(const auto& item:currentPlan) {
                 sameInstances&=AlreadyHeld(actor,item);
@@ -502,21 +514,46 @@ void ApplyWeaponSet(RE::Actor* actor,const Preset& p,bool generate,bool automati
             if(saved==selection.preset.items.end())throw std::runtime_error("Missing weapon generation recipe");
             const float health=WeaponSmithingPolicy::GenerationHealth(saved->smithing.health,RestoreSavedUpgrades());
             SKSE::log::info("OG-WEAPON generate form={:08X} count=1 previouslyOwned=0 smithingHealth={}",object->GetFormID(),health);
-            if(ValidSmithing(health)) {
-                const auto id=PrepareWeaponSmithingInstance(actor,object,health);
-                SKSE::log::info("OG-WEAPON smithing generated form={:08X} uid={} health={}",object->GetFormID(),id,health);
-            } else AddManagedItems(actor,object,1,true);
+            // Allocate a fresh identity before creation for base weapons too.
+            // Engine-assigned IDs can reuse saved reservations after reclaim.
+            // The existing creation transaction repairs only its proven new
+            // singleton and broadcasts/rechecks any engine ID reassignment.
+            const auto id=PrepareWeaponSmithingInstance(actor,object,health);
+            GALLERY_DIAG("OG-WEAPON identified generation form={:08X} uid={} health={}",object->GetFormID(),id,health);
         }
         if(!fresh.empty())ObserveGeneratedItems(actor);
-        auto plan=Plan(actor,selection.preset,true,fresh,automaticCombat);
+        for(auto* ammo:selection.ammunition) {
+            Target(actor,combatTarget);
+            const auto countOwned=[&] {
+                const auto inventory=actor->GetInventory([&](RE::TESBoundObject& object){return &object==ammo;});
+                const auto found=inventory.find(ammo);return found==inventory.end()?0:found->second.first;
+            };
+            const int beforeCount=countOwned();
+            RE::TESObjectWEAP* primary=nullptr;
+            for(const auto& item:selection.preset.items)if(item.kind=="weapon" && item.hand=="right") {
+                auto* form=ResolveItem(item);primary=form?form->As<RE::TESObjectWEAP>():nullptr;
+            }
+            const bool compatibleNow=primary && AmmunitionPolicy::Compatible(primary->IsBow(),primary->IsCrossbow(),ammo->IsBolt());
+            const bool ordinaryNow=ammo->GetFormID()>>24!=0xFF && !ammo->IsDeleted() && !ammo->IsIgnored() && ammo->GetPlayable();
+            const int amount=AmmunitionPolicy::TopUp(true,compatibleNow,ordinaryNow,beforeCount);
+            if(amount) {
+                // Consumable stock may merge with owned arrows. Never mark or
+                // reclaim the combined stack as generated singleton equipment.
+                AddManagedItems(actor,ammo,amount,false);
+                const int afterCount=countOwned();
+                SKSE::log::info("OG-AMMO top-up form={:08X} before={} added={} after={} target=20",ammo->GetFormID(),beforeCount,amount,afterCount);
+                if(afterCount<=0)throw std::runtime_error("Ammunition replenishment could not be confirmed.");
+            }
+        }
+        auto plan=Plan(actor,selection.preset,true,fresh,combatTarget);
         ApplyPlan(actor,plan);
         if(!fresh.empty()) {
-            TrackNewManagedItems(actor,cleanupCompatibility.load());
+            TrackNewManagedItems(actor,cleanupCompatibility.load(),true);
             for(auto* object:selection.missing) {
                 if(!HasManagedItemClaim(actor,object))throw std::runtime_error("Generated weapon identity was not confirmed; further generation stopped");
                 blockedGeneration.erase(object->GetFormID());
             }
-            plan=Plan(actor,selection.preset,true,{},automaticCombat);
+            plan=Plan(actor,selection.preset,true,{},combatTarget);
         }
         verification={plan,GetTickCount64()+750,0};
         // The source file may refer to an older, absent individual. Remember
@@ -539,10 +576,10 @@ void ApplyWeaponSet(RE::Actor* actor,const Preset& p,bool generate,bool automati
         SKSE::log::info("OG-WEAPON apply items={} actor={:08X} generated={}",plan.size(),actor->GetFormID(),fresh.size());
     }catch(...) {
         if(!fresh.empty())try {
-            TrackNewManagedItems(actor,cleanupCompatibility.load());
+            TrackNewManagedItems(actor,cleanupCompatibility.load(),true);
             for(auto* object:selection.missing)if(HasManagedItemClaim(actor,object))blockedGeneration.erase(object->GetFormID());
         }catch(...) {}
-        try {Restore(actor,before,spells,automaticCombat);}catch(...) {
+        try {Restore(actor,before,spells,combatTarget);}catch(...) {
             if(!preview.active){preview.before=before;preview.spells=spells;preview.active=true;}
             preview.recover=true;preview.due=GetTickCount64()+500;
         }
@@ -553,23 +590,23 @@ void CancelOutfitWeaponReturn() {
     if(outfitReturn.active)SKSE::log::info("OG-WEAPON outfit return cancelled; current manual choice retained");
     outfitReturn.Cancel();
 }
-void BeginOutfitWeaponReturn(RE::Actor* actor,bool linked,bool enabled) {
+void BeginOutfitWeaponReturn(RE::Actor* actor,bool linked,bool enabled,bool combatTarget) {
     if(!enabled){CancelOutfitWeaponReturn();return;}
     if(!linked && !outfitReturn.active)return;
-    const auto current=OutfitWeaponReturn::Hands{SnapshotWeapons(actor,true),Spells(actor)};
+    const auto current=OutfitWeaponReturn::Hands{SnapshotWeapons(actor,true,combatTarget),Spells(actor)};
     const bool displaced=outfitReturn.active && !OutfitWeaponReturn::SameHands(current,outfitReturn.expected);
     outfitReturn.Begin(current,linked,enabled);
     if(displaced)SKSE::log::info("OG-WEAPON outfit return cancelled/rebased after external hand change");
     if(outfitReturn.active)SKSE::log::info("OG-WEAPON outfit return original retained items={} linked={}",outfitReturn.original.weapons.items.size(),linked);
 }
-void FinishOutfitWeaponReturn(RE::Actor* actor) {
+void FinishOutfitWeaponReturn(RE::Actor* actor,bool combatTarget) {
     if(!outfitReturn.active)return;
-    try {outfitReturn.Applied({SnapshotWeapons(actor,true),Spells(actor)});}
+    try {outfitReturn.Applied({SnapshotWeapons(actor,true,combatTarget),Spells(actor)});}
     catch(const std::exception& e) {SKSE::log::warn("OG-WEAPON outfit return identity capture stopped: {}",e.what());outfitReturn.Cancel();}
 }
-std::string RestoreOutfitWeaponReturn(RE::Actor* actor) {
+std::string RestoreOutfitWeaponReturn(RE::Actor* actor,bool combatTarget) {
     if(!outfitReturn.active)return {};
-    Target(actor);
+    Target(actor,combatTarget);
     auto original=outfitReturn.original.weapons;
     // Exhausted/sold arrows are omitted; original weapons are never regenerated.
     const auto inventory=actor->GetInventory();
@@ -578,20 +615,20 @@ std::string RestoreOutfitWeaponReturn(RE::Actor* actor) {
         auto* form=ResolveItem(item);auto* object=form?form->As<RE::TESBoundObject>():nullptr;
         const auto found=inventory.find(object);return !object || found==inventory.end() || found->second.first<=0;
     });
-    try {(void)Plan(actor,original,false);}catch(const std::exception& e) {
+    try {(void)Plan(actor,original,false,{},combatTarget);}catch(const std::exception& e) {
         SKSE::log::warn("OG-WEAPON outfit original unavailable; no generation attempted: {}",e.what());
         return "Original weapons unavailable; current weapons retained.";
     }
-    const auto current=SnapshotWeapons(actor,true);const auto spells=Spells(actor);
+    const auto current=SnapshotWeapons(actor,true,combatTarget);const auto spells=Spells(actor);
     try {
-        Restore(actor,original,outfitReturn.original.spells);
+        Restore(actor,original,outfitReturn.original.spells,combatTarget);
         verification={};outfitReturn.Cancel();
         SKSE::log::info("OG-WEAPON outfit original restored; exact owned instances, no generation");
         try {ReclaimManagedItems(actor,false);}catch(const std::exception& e){SKSE::log::warn("OG-WEAPON outfit reclaim deferred: {}",e.what());}
         return "Original weapons restored.";
     } catch(const std::exception& e) {
         SKSE::log::warn("OG-WEAPON outfit restoration failed; restoring current hands: {}",e.what());
-        try {Restore(actor,current,spells);FinishOutfitWeaponReturn(actor);}catch(const std::exception& rollback) {
+        try {Restore(actor,current,spells,combatTarget);FinishOutfitWeaponReturn(actor,combatTarget);}catch(const std::exception& rollback) {
             SKSE::log::warn("OG-WEAPON outfit rollback failed: {}",rollback.what());CancelOutfitWeaponReturn();
             if(!preview.active){preview.before=current;preview.spells=spells;preview.active=true;}
             preview.recover=true;preview.due=GetTickCount64()+500;

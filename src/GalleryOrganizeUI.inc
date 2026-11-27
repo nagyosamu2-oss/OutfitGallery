@@ -1,3 +1,4 @@
+#include "OrganizerTrashDrop.inc"
 // Render-thread-owned transaction. Equipment and preset files are never changed here.
 struct OrganizerState {
     bool active{},openPopup{},destination{},toolbar{},targetBar{};
@@ -209,6 +210,7 @@ void RenderOrganizer() {
         for(int k:{10,14})UI::ImDrawListManager::AddLine(trashDraw,{x+k*u,y+10*u},{x+k*u,y+18*u},color,1.5f);
     }
     if(organizer.toolbar && organizer.action==5)UI::ImDrawListManager::AddRect(trashDraw,trashMin,trashMax,0xFF30C8FF,0,0,3.f);
+    OrganizerTrashDropTarget(canTrash && organizer.category!="#trash",view,organizer.selection,trashTargets);
     if(UI::IsItemHovered())UI::SetTooltip("%s",Tr(organizer.category=="#trash"?"Restore from Trash":"Trash"));
     if(trashClick || (organizer.toolbar && organizer.action==5 && confirm)) {
         if(organizer.category!="#trash")nextCategory="#trash";
@@ -300,6 +302,7 @@ void RenderOrganizer() {
         const bool clicked=UI::Button(((targetIcon(c)?std::string{}:title)+"###org-register-"+c.id).c_str(),{targetWidth(c),UI::GetFrameHeight()});
         UI::PopStyleColor(3);
         const auto a=UI::GetItemRectMin(),b=UI::GetItemRectMax();
+        if(c.id=="#trash")OrganizerTrashDropTarget(canTrash && organizer.category!="#trash",view,organizer.selection,trashTargets);
         const bool editableTab=Organize::IsCategory(organizer.draft,c.id);
         if(c.id!="#trash" && UI::BeginPopupContextItem(("Organizer tab actions##"+c.id).c_str())) {
             if(UI::MenuItem(Label("Create tab"),nullptr,false,!conflict && libraryWritable && organizer.draft.categories.size()<64)) {

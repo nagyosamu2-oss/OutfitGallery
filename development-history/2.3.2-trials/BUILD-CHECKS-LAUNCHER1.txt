@@ -1,0 +1,21 @@
+Outfit Gallery 2.3.2-launcher-test1 / metadata 2.3.2.1 / 2026-11-27
+
+MSVC Release and 70 selected tests passed. TrashVirtualPathSafety excluded
+for the known environment fixture limitation, not counted passing.
+New regression covers settings persistence/validation, reserved buttons,
+photo path rejection, duplicates/reordering/capacity, pause ownership and
+deferred selection across close/stable/timeout/load reset cases.
+Renderer/UI and actual gameplay input, pause, model display and integrations
+remain unverified in game. The host test does not simulate these engine paths.
+Uses a separate framework input-blocking window without studio camera entry.
+Game-state changes run in the existing game-thread task; deferred retries are
+paced by render-triggered tasks, never self-requeued AddTask loops.
+Existing native weapon identity/generation/rollback code is unchanged.
+Opening keys default unbound; existing Outfit Gallery binding conflicts are
+rejected in the editor and existing bindings win if settings later conflict.
+Settings live in separate WeaponLauncher.json. Photo identifiers only; no
+inventory/game pointers or per-save pause state are persisted.
+Closed state performs no catalog/image/inventory scanning; textures are
+retired after rendering. Source scope, exports, metadata, object timestamps,
+ZIP bytes/CRC and preservation of prior archives verified.
+No deployment, game launch, live settings edits, Git sync or upload performed.

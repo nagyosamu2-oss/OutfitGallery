@@ -35,6 +35,18 @@ int main(int argc,char** argv){try {
     std::vector<std::string> tabIDs;for(const auto& c:tabs)tabIDs.push_back(c.id);
     Check(tabIDs==std::vector<std::string>({"","daily","later-full","#head","#accessories","gloves","shoes","#weapons","#trash"}),"custom accessories appear immediately after default accessories");
     Check(library.categories[1].id=="gloves" && library.categories.back().id=="later-full","display order does not modify saved library");
+    {
+        Library weapons;weapons.categories={{"outfit","Outfit"},{"bows","Bows",false,true},{"rings","Rings",true},{"swords","Swords",false,true}};
+        Check(NextWeaponTab("outfit",weapons)=="#weapons","Start enters default weapons from another tab");
+        Check(NextWeaponTab("rings",weapons)=="#weapons","Start enters weapons from accessories");
+        Check(NextWeaponTab("#weapons",weapons)=="bows","Start advances to first weapon tab");
+        Check(NextWeaponTab("bows",weapons)=="swords","Start skips other tab types");
+        Check(NextWeaponTab("swords",weapons)=="#weapons","Start wraps to default weapons");
+        Check(NextWeaponTab("deleted",weapons)=="#weapons","Start handles removed tabs");
+        Check(NextWeaponTab("#weapons",Library{})=="#weapons","single weapon tab remains selected");
+        std::swap(weapons.categories[1],weapons.categories[3]);
+        Check(NextWeaponTab("#weapons",weapons)=="swords","Start follows saved weapon tab order");
+    }
     Check(NextAccessoryTab("daily",library)=="#accessories","R2 enters default accessories from another category");
     Check(NextAccessoryTab("#head",library)=="#accessories","R2 enters default accessories from head category");
     Check(NextAccessoryTab("#accessories",library)=="gloves","R2 advances to first accessory tab");

@@ -89,6 +89,13 @@ int main() {
         bool rejectedRecipe=false;try {ReadPreset(folder/"unsupported-smithing.json");} catch(...) {rejectedRecipe=true;}
         if(!rejectedRecipe) throw std::runtime_error("Unknown smithing version silently downgraded");
         StudioSettings prefSettings;
+        if(prefSettings.replenishAmmo)throw std::runtime_error("Ammo replenishment must default OFF");
+        prefSettings.replenishAmmo=true;WriteStudioSettings(prefSettings,folder/"ammo-preference.json");
+        if(!ReadStudioSettings(folder/"ammo-preference.json").replenishAmmo)throw std::runtime_error("Ammo preference roundtrip");
+        {std::ifstream input(folder/"ammo-preference.json");nlohmann::json legacy;input>>legacy;legacy.erase("replenishAmmo");
+         std::ofstream output(folder/"legacy-ammo-preference.json");output<<legacy;}
+        if(ReadStudioSettings(folder/"legacy-ammo-preference.json").replenishAmmo)throw std::runtime_error("Legacy ammo preference must default OFF");
+        prefSettings.replenishAmmo=false;
         if(!prefSettings.clearUnlinkedWeapons)throw std::runtime_error("Unlinked weapon removal defaults on");
         prefSettings.clearUnlinkedWeapons=false;
         WriteStudioSettings(prefSettings,folder/"unlinked-weapons.json");

@@ -18,7 +18,7 @@ void BeginManagedAddition(RE::Actor*);
 void AddManagedItems(RE::Actor*, RE::TESBoundObject*, int count, bool previouslyAbsent, const RegisteredName& name={});
 RegisteredName CaptureRegisteredName(RE::TESBoundObject*, RE::InventoryEntryData*);
 void ObserveGeneratedItems(RE::Actor*); // game thread, once after additions, before equip
-void TrackNewManagedItems(RE::Actor*, bool compatibility=false);
+void TrackNewManagedItems(RE::Actor*, bool compatibility=false, bool weaponDiagnostics=false);
 bool HasManagedItemClaim(RE::Actor*,RE::TESBoundObject*);
 void ReclaimManagedItems(RE::Actor*,bool reclaimShields=true); // game thread, only after a verified successful change
 }

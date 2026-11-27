@@ -1,0 +1,13 @@
+Outfit Gallery 2.3.2-weapon-identity-test2 / metadata 2.3.2.12 / 2026-11-28
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for the known environment fixture limitation, not counted passing.
+The user's test1 log confirms the formerly failing second Colt generation
+received reserved UID 4, was safely retagged to allocated UID 21, verified
+and subsequently reclaimed. This is actual repair-path evidence.
+Test2 only moves generation context, candidates, ID events, retagging and
+verification internals under the existing DetailEnabled/GALLERY_DIAG setting.
+Failure detail warnings also require DetailEnabled. Ordinary failure status
+and concise normal result logs remain active. Source comparison proves no
+changes to creation, ID repair, inventory, equipment or cleanup behavior.
+Exports, metadata, object timestamps, archive bytes/CRC and prior archive hashes
+checked. Test2 log gating in-game unverified. No deployment or upload performed.

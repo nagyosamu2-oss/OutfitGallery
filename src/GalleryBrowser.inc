@@ -186,6 +186,11 @@ void RenderBrowser(bool& addMissing) {
             UI::EndCombo();
         }
         if(UI::CollapsingHeader(Label("Capture keys"))) { RenderHotkeys(); }
+        if(UI::Checkbox(Label("Add missing base items (new game)"),&addMissing)) { SaveSettingsIfDue(true); }
+        if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("Missing equipment is generated according to the saved-upgrade reproduction setting. Existing items are kept."));
+        bool ammo=replenishWeaponAmmo.load();
+        if(UI::Checkbox(Label("Replenish ammunition to 20 (normal)"),&ammo)){replenishWeaponAmmo=ammo;SaveSettingsIfDue(true);}
+        if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("OFF by default. Replenish registered arrows or bolts up to 20 carried, adding only the deficit. Added ammunition is not reclaimed and remains in your inventory."));
         bool combatEntry=allowCombatGallery.load();
         if(UI::Checkbox(Label("Allow opening Gallery during combat (experimental)"),&combatEntry)) {
             allowCombatGallery=combatEntry;settingsChangedAt=GetTickCount64();
@@ -260,10 +265,6 @@ void RenderBrowser(bool& addMissing) {
             fullOutfitToggle=fullToggle;SaveSettingsIfDue(true);
         }
         if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("OFF by default. Enabling allows a repeat click to remove the entire registered outfit and may leave the character in underwear or naked. Applies to player and followers in both outfit modes. Head and accessory toggles remain available."));
-        if(UI::Checkbox(Label("Add missing base items (new game)"),&addMissing)) { SaveSettingsIfDue(true); }
-
-
-        if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("Missing equipment is generated according to the saved-upgrade reproduction setting. Existing items are kept."));
         bool reproduce=RestoreSavedUpgrades();
         if(UI::Checkbox(Label("Reproduce smithing and enchantments"),&reproduce)) {ChooseUpgradeMode(reproduce);defaultUpgradeReproduction=reproduce;SaveSettingsIfDue(true);}
         if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("Applies to missing-item generation. OFF uses base properties; owned items and saved recipes are kept."));
@@ -420,7 +421,7 @@ void RenderBrowser(bool& addMissing) {
         if(PadPressed(UI::ImGuiKey_GamepadL2,false)) {category="#head";tabsFocused=false;columnsFocused=false; layoutButtonFocused=false; missingCheckFocused=false;tabChanged=true;shortcutToPhotos=true;}
         if(PadPressed(UI::ImGuiKey_GamepadR2,false)) {category=NextAccessoryTab(category,library);tabsFocused=false;columnsFocused=false; layoutButtonFocused=false; missingCheckFocused=false;tabChanged=true;shortcutToPhotos=true;}
         if(gamepadHotkey!=16 && autoGamepad!=16 && capturePads[0]!=16 && capturePads[1]!=16 && capturePads[2]!=16 && RawPadPressed(16,false)) {
-            category="#weapons";tabsFocused=false;columnsFocused=false;layoutButtonFocused=false;missingCheckFocused=false;tabChanged=true;shortcutToPhotos=true;
+            category=NextWeaponTab(category,library);tabsFocused=false;columnsFocused=false;layoutButtonFocused=false;missingCheckFocused=false;tabChanged=true;shortcutToPhotos=true;
         }
     }
     if(browse && tabsFocused && layoutButtonFocused && PadPressed(UI::ImGuiKey_GamepadFaceDown,false)) {
@@ -458,7 +459,7 @@ void RenderBrowser(bool& addMissing) {
 
         }
         if(UI::IsItemHovered()) {
-            const auto shortcut=c.id=="#weapons" ? std::string("\nStart / Menu") : c.id=="#head" ? std::string("\nLT / L2") : (c.id=="#accessories" || c.accessories) ?
+            const auto shortcut=(c.id=="#weapons" || c.weapons) ? std::string("\nStart / Menu") : c.id=="#head" ? std::string("\nLT / L2") : (c.id=="#accessories" || c.accessories) ?
                 std::string("\n")+Tr("RT / R2: cycle accessory tabs") : std::string{};
             const char* explanation=c.id=="#head" ? "Person icon: change only head equipment, keeping your clothes." :
                 c.id=="#accessories" ? "Ring icon: add the pictured items, keeping your clothes; replace items in matching slots." :
@@ -607,12 +608,12 @@ void RenderBrowser(bool& addMissing) {
         std::any_of(library.categories.begin(),library.categories.end(),[&](const auto& c){return c.id==category && c.accessories;})) && !autoPanel)
         UI::TextWrapped("%s",Tr("Head and accessory sets: click to equip; click again when all registered items are equipped to remove only those items."));
     if(IsWeaponCollection(library,category) && !autoPanel) {
-        UI::TextUnformatted(Tr("Weapons and shields only; arrows must be owned."));
+        UI::TextUnformatted(Tr(replenishWeaponAmmo.load()?"Weapons and shields only; registered ammunition is replenished up to 20.":"Weapons and shields only; arrows must be owned."));
         UI::SameLine();if(UI::Button("?##weaponCategoryHelp"))UI::OpenPopup("Weapon set help");
         UI::SetNextWindowSize({uiLayoutScreen.x*.30f,0},UI::ImGuiCond_Appearing);
         UI::SetNextWindowBgAlpha(1.f);
         if(UI::BeginPopup("Weapon set help")) {
-            UI::TextWrapped("%s",Tr("Weapon sets change held equipment only. Missing standard weapons and shields follow Add missing base items; ammunition must be owned."));
+            UI::TextWrapped("%s",Tr("Weapon sets change held equipment only. Missing weapons and shields follow their addition option; registered ammunition has its own replenishment option."));
             UI::Spacing();UI::TextWrapped("%s",Tr("Select the same equipped weapon set again to unequip it. Clothing stays unchanged."));
             UI::Spacing();UI::TextWrapped("%s",Tr("A weapon set without a shield unequips the current shield. Owned items stay in inventory."));
             UI::Spacing();UI::TextWrapped("%s",Tr("Weapons and shields reproduce smithing only; custom weapon enchantments are not restored."));
@@ -629,6 +630,9 @@ void RenderBrowser(bool& addMissing) {
         if(UI::Button(Label("Assign to outfits")) || assignmentShortcut)WeaponAssignment::Begin();
         if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("R3 on the Weapons tab opens assignment."));
         UI::EndDisabled();
+        UI::SameLine();
+        if(UI::Button(Label("Weapon launcher")))Launcher::BeginEditor();
+        if(Launcher::editor)return;
         if(WeaponAssignment::open)return;
     }
     auto queueApply=[&](const Preset& p){

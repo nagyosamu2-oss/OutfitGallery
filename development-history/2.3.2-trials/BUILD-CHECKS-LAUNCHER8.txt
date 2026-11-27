@@ -1,0 +1,12 @@
+Outfit Gallery 2.3.2-launcher-test8 / metadata 2.3.2.9 / 2026-11-28
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for the known environment fixture limitation, not counted passing.
+Main options now place equipment generation and ammo top-up immediately below
+capture keys, followed by combat and free-camera entry preferences.
+Fixed a second tooltip attached to the ammo checkbox overwriting its help:
+the equipment help is now adjacent to its own checkbox.
+Source comparison verifies UI lines only moved, with exactly one correct
+tooltip per generation checkbox. Native inventory, ammo, weapon, launcher UI
+and input handling remain unchanged. Main ammo Japanese label clarified.
+Exports, metadata, object timestamps, archive bytes/CRC and prior archives
+checked. In-game display verification pending. No deployment or upload.

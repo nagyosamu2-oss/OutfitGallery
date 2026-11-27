@@ -1,0 +1,16 @@
+Outfit Gallery 2.3.2-ammo-test1 / metadata 2.3.2.6 / 2026-11-28
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known environment fixture limitation, not counted passing.
+Extended existing tests cover top-up bounds, arrow/bolt compatibility,
+repeated requests, consumption, default-OFF legacy settings, round trips,
+malformed launcher settings and independent launcher checkbox interaction.
+Ammo is limited to registered playable static ammunition compatible with the
+registered right-hand bow/crossbow. Inventory is recounted just before addition.
+The addition uses the established game-thread AddManagedItems path without
+claiming mixed consumable stacks. No ammo removal or reclaim is introduced.
+Normal preference applies only to manual weapon/full linked outfit selection;
+automatic outfit and trial paths retain the default false API argument.
+Core model/equip/identity/cleanup code outside the allowed source scope remains
+unchanged. Previous launcher input/mouse/tooltip code is retained.
+Exports, metadata, object timestamps, archive bytes/CRC and all previous archive
+hashes checked. In-game verification pending. No deployment or upload performed.

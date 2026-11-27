@@ -1,0 +1,15 @@
+Outfit Gallery 2.3.2-launcher-test9 / metadata 2.3.2.10 / 2026-11-28
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for the known environment fixture limitation, not counted passing.
+Diagnostic trial, NOT a confirmed fix for the Colt M1911 generation issue.
+Both UI entry points use the same ApplyWeaponSet implementation. No launcher
+weapon-type restriction exists; separate generation/ammo settings remain intentional.
+Failure-only OG-WEAPON-IDENTITY warnings record missing inventory, count/list
+mismatch, missing worn state, lost observed ID and failed identity proof.
+Fresh generation context is logged through the common weapon path. Normal
+owned-item switches take no extra inventory query or identity diagnostics.
+The failed-generation notice has Japanese localization. Generation, adoption,
+cleanup and rollback safety conditions are unchanged. UI/runtime/policies
+checked identical, native diff reviewed, exports/metadata/object timestamps,
+archive bytes/CRC and previous archive hashes checked. In-game reproduction
+pending. No deployment, game launch, live setting changes or upload performed.

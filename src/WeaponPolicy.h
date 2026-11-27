@@ -6,6 +6,10 @@
 #include <set>
 #include <stdexcept>
 namespace Gallery::WeaponPolicy {
+// Keep manual toggle semantics separate from the lower-level combat safety gate.
+constexpr bool UseCombatTargetChecks(bool automaticCombat,bool manualSelection,bool inCombat) {
+    return automaticCombat || (manualSelection && inCombat);
+}
 struct HeldState {std::uint32_t right{},left{},ammo{};};
 inline bool RestorationMatches(HeldState wanted,HeldState actual,bool twoHanded) {
     return actual.right==wanted.right && actual.ammo==wanted.ammo &&

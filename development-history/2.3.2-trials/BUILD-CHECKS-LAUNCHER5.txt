@@ -1,0 +1,18 @@
+Outfit Gallery 2.3.2-launcher-test5 / metadata 2.3.2.5 / 2026-11-27
+
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for the known environment fixture limitation, not counted passing.
+Launcher now publishes its separate addMissing preference to an atomic
+generation flag. Default ON preserves previous behavior; old schema-1 files
+without the field inherit ON. ApplyWeaponSet receives this flag exclusively.
+Gallery generation settings and all underlying generation/identity guards
+are unchanged. No new inventory or equipment mutation implementation added.
+Actual UI regression toggles the new checkbox and proves its independence
+from the normal gallery preference in both directions. Codec tests verify
+legacy ON, OFF persistence and malformed-value rejection.
+Status translation regression covers the reported dynamic weapon-error prefix
+in Japanese, English, external translation and fallback, preserving item names.
+UI, runtime, native source scope, exports, metadata, object timestamps, archive
+bytes/CRC and all previous archive hashes checked. Game verification of the
+new option/notice is pending. No deployment, game launch, live setting changes,
+Git sync or upload performed. Test4 appearance/input behavior is retained.

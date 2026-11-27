@@ -1,0 +1,8 @@
+Outfit Gallery 2.3.2-launcher-test7 / metadata 2.3.2.8 / 2026-11-28
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for the known environment fixture limitation, not counted passing.
+Only two hover tooltips and their EN/JA localization entries were added.
+Exact source comparisons verify unchanged native inventory, ammo, weapon,
+launcher input code and unchanged surrounding UI except tooltip insertion.
+Exports, metadata, object timestamps, archive bytes/CRC and prior archives
+checked. In-game tooltip verification pending. No deployment or upload.

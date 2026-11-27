@@ -45,5 +45,11 @@ int main() {
     language=1;if(StatusText(omitted)!="装備の復元を確認しました：A 見つからない装備を除外しました：Ring 保存した付呪を省いて装備しました：Boots [SCBarrels.esp]")return 17;
     language=1;
     if(StatusText("Outfit restored: A Weapon return: Original weapons unavailable; current weapons retained.")!="装備の復元を確認しました：A 元の武器を所持していないため、現在の武器を維持しました。")return 18;
-    std::cout<<"Enchantment notices: English, Japanese, external and fallback passed\n";
+    const std::string unavailable="Weapon is unavailable, ambiguous or generation is blocked: AE PinkyNurse Battleaxe";
+    language=0;if(StatusText(unavailable)!=unavailable)return 19;
+    language=1;if(StatusText(unavailable)!="武器を使用できません（未所持・個体不明・追加不可）：AE PinkyNurse Battleaxe")return 20;
+    language=2;externalTranslation=Translation::Parse(R"({"schema":1,"strings":{"Weapon is unavailable, ambiguous or generation is blocked: ":"UNAVAILABLE: "}})",Translation::Keys());
+    if(StatusText(unavailable)!="UNAVAILABLE: AE PinkyNurse Battleaxe")return 21;
+    externalTranslation={};if(StatusText(unavailable)!=unavailable)return 22;
+    std::cout<<"Equipment notices: English, Japanese, external and fallback passed\n";
 }

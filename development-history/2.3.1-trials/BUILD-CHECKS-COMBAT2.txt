@@ -1,0 +1,15 @@
+Outfit Gallery 2.3.1-combat-test2 / metadata 2.3.1.5 / 2026-11-27
+
+MSVC Release and 68 selected tests passed. TrashVirtualPathSafety excluded
+for the known environment limitation, not counted passing.
+Existing regressions cover original-hand chains, manual changes, owned-instance
+restoration, serialization, weapon toggles, generation and assignment behavior.
+Manual full-outfit selection now passes stable combat checks through linked
+weapon validation/application, baseline capture, expected-hand capture, original
+restoration and rollback. Automatic flags and manual-photo toggle stay separate.
+Source scope and edit replay verified; native equip, model, identity, recovery,
+preview/registration restrictions, automatic logic and settings are unchanged.
+No new native APIs, hooks, threads, force camera changes or queue writes.
+All prior trial/public archives preserved. Exports, metadata, object timestamps
+and ZIP contents/CRC verified. Game verification of this extension is pending.
+No deployment, live edits, game launch, Git sync or upload performed.

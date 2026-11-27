@@ -1,0 +1,17 @@
+Outfit Gallery 2.3.2-weapon-identity-test1 / metadata 2.3.2.11 / 2026-11-28
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for the known environment fixture limitation, not counted passing.
+Reported log confirms the second newly generated Colt received reserved UID 4.
+All other creation proof fields were valid; this is not a weapon-type gate.
+Base-quality weapon/shield generation now uses the existing scoped creation
+transaction, previously used by upgraded weapons. It preallocates an available
+ID and retains existing proof, fresh-singleton-only ID repair, engine event
+broadcast, reacquisition and post-create verification. No owned-item ID edits.
+Base health 1 attaches no ExtraHealth and does not add an enchantment recipe.
+Existing missing-item, singleton, static/playable/player guards remain active.
+Tests cover explicit base generation, rejecting owned/foreign/invalid requests,
+and the reserved-UID-4 fresh generation scenario with safe/unsafe repair cases.
+UI, launcher runtime, ammunition and all identity/cleanup proof policies remain
+unchanged. Native source scope, exports, metadata, object timestamps, archive
+bytes/CRC and prior archive hashes checked. In-game verification pending.
+No deployment, game launch, live setting changes or upload performed.
