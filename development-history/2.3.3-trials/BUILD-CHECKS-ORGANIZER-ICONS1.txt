@@ -1,0 +1,14 @@
+OutfitGallery 2.3.3-organizer-icons-test1 / metadata 2.3.4.3
+Release DLL build and 2 focused ImGui tests passed: shared launcher icon/input
+regression and organizer Trash drag/drop. Full suite not repeated for additive
+display-only calls. Base magic-skip implementation had 71 selected tests passing
+and user confirmation; later base update removed only launcher-open UI status.
+Organizer grid and variation strip now call existing hand and voice icon
+renderers, with identical colors/placement and revision-cached classification.
+Icon paths join organizer's existing visible texture tracking for lifetime.
+All other organizer behavior retained; no controls, selection, drag payloads,
+save/cancel or Trash logic changed. Equipment, skipping, notices, input, pages,
+settings, renderer helpers, icon bytes and generation/reclaim unchanged.
+SKSE triad/version, object freshness, ZIP CRC/bytes and old hashes verified.
+In-game appearance pending user confirmation. No live deployment/config write,
+game launch, Git operations or publication.

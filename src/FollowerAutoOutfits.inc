@@ -166,7 +166,9 @@ void MaintainFollowerAutoOutfits() {
             // Arrival repair is restricted to noncombat, previously handled work.
             if(fighting) e.arrival.Block();
             const bool arrivalReady=!fighting && e.arrival.Ready(now);
-            const auto photo=AutoOutfit::Choose(condition,slots,where.town);
+            const auto assignment=AutoOutfit::Choose(condition,slots,where.town);
+            const bool randomOutfit=AutoRandom::IsRandom(assignment);
+            auto photo=randomOutfit?e.policy.lastPhoto:assignment;
             const bool early=!fighting && e.policy.manual!=place &&
                 e.arrival.EarlyReady(e.policy.handled,e.policy.stable,place,e.policy.lastPhoto,photo) &&
                 (!e.policy.lastAttempt || now-e.policy.lastAttempt>=5000);
@@ -187,8 +189,9 @@ void MaintainFollowerAutoOutfits() {
                 if(photo.empty()) {e.arrival.Cancel();e.status="No outfit assigned";return;}
             }
             if(fighting) e.combat.Consume(styled?place:-1);
-            if(!recheck && !e.policy.Attempt(photo,now)) {e.status=photo.empty()?"No outfit assigned":"Already applied";return;}
+            if(!recheck && !e.policy.Attempt(randomOutfit?assignment:photo,now)) {e.status=photo.empty()?"No outfit assigned":"Already applied";return;}
             try {
+                if(!recheck)photo=ResolveRandomAutoPhoto(assignment,e.policy.lastPhoto);
                 Preset p;bool found=false;
                 {std::scoped_lock lock(presetsMutex);for(const auto& candidate:presets) if(candidate.photo==photo) {p=candidate;found=true;break;}}
                 if(!found) throw std::runtime_error("Assigned preset not found");
@@ -203,7 +206,7 @@ void MaintainFollowerAutoOutfits() {
                     }
                 }
                 if(p.outfitItems) p=FilterExchangeSlots(p,{});
-                p=ClothingPreset(p); // follower automation never changes weapons/spells
+                p=randomOutfit?AutoRandom::ClothingOnly(p):ClothingPreset(p); // random outfits also discard voice/link metadata
                 const bool appearance=FollowerTransmogMode(id);
                 if(!appearance) {PreserveAutomaticHeldItems(p);(void)ResolvePresetSlots(AvailableEquipmentPreset(p));}
                 if(p.items.empty()) throw std::runtime_error("Assigned outfit has no armor");

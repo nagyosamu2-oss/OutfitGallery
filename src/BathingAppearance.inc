@@ -2,7 +2,7 @@
 void TickBathingAppearance() {
     static std::uint64_t due{},seenReset{};
     static unsigned seenRevision{};
-    static std::string seenPhoto;
+    static std::string seenPhoto,previousRandomPhoto;
     const auto now=GetTickCount64();
     if(now<due && seenReset==bathingResetSerial)return;
     due=now+200;
@@ -16,6 +16,8 @@ void TickBathingAppearance() {
     if(photo==seenPhoto && seenRevision==revision)return;
     seenPhoto=photo;seenRevision=revision; // Retry on reassignment or next bath, not every tick.
     try {
+        const bool randomOutfit=AutoRandom::IsRandom(photo);
+        photo=ResolveRandomAutoPhoto(photo,previousRandomPhoto,true);
         Preset p;bool found=false;
         {std::scoped_lock lock(presetsMutex);for(const auto& entry:presets)if(entry.photo==photo){p=entry;found=true;break;}}
         if(!found)throw std::runtime_error("Assigned preset not found");
@@ -32,6 +34,7 @@ void TickBathingAppearance() {
         if(p.outfitItems)p=FilterExchangeSlots(p,{});
         Validate(p);
         SetBathingTransmog(&p,actor);
+        if(randomOutfit)previousRandomPhoto=photo;
     }catch(const std::exception& e) {
         SetBathingTransmog(nullptr,actor);
         SKSE::log::warn("OG-BATH3 appearance skipped photo={}: {}; existing pause retained",photo,e.what());

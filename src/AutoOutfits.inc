@@ -231,7 +231,7 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
         try {
             Preset base;bool found=false;
             {std::scoped_lock lock(presetsMutex);for(const auto& entry:presets)if(entry.photo==slots[4]){base=entry;found=true;break;}}
-            if(found) {
+            if(found && !AutoRandom::IsRandom(slots[4])) {
                 const auto libraryFile=std::filesystem::path("Data/SKSE/Plugins/OutfitGallery/Library.json");
                 const auto labels=std::filesystem::exists(libraryFile)?ReadLibrary(libraryFile):Library{};
                 const auto it=labels.labels.find(base.photo);
@@ -279,10 +279,13 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
     if(!FollowerAuto::MayApply(now,equipmentLaneDue,verificationTicks.load()!=0)) {
         AutoStatus("Waiting for another outfit change",place,where.name);return;
     }
-    const auto photo=AutoOutfit::Choose(condition,slots,where.town);
+    const auto assignment=AutoOutfit::Choose(condition,slots,where.town);
+    auto photo=assignment;
+    const bool randomOutfit=AutoRandom::IsRandom(assignment);
     if(fighting) autoCombat.Consume(styled?place:-1); // Retry only after a different stable style or a new battle.
     if(!autoPolicy.Attempt(photo,now)) {autoOutcome=photo.empty()?"No outfit assigned":"Already applied"; AutoStatus(autoOutcome,place,where.name); return;}
     try {
+        photo=ResolveRandomAutoPhoto(assignment,autoPolicy.lastPhoto);
         Preset p; bool found=false;
         {std::scoped_lock lock(presetsMutex); for(const auto& entry:presets) if(entry.photo==photo) {p=entry; found=true; break;}}
         if(!found) throw std::runtime_error("Assigned preset not found");
@@ -297,6 +300,7 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
                 if(!it->second.name.empty()) p.name=it->second.name;
             }
         }
+        if(randomOutfit)p=AutoRandom::ClothingOnly(p);
         // All records are resolved before ApplyEquipment can change the actor.
         if(p.outfitItems) p=FilterExchangeSlots(p,{});
             if(!autoAppearanceOnly) (void)ResolvePresetSlots(AvailableEquipmentPreset(p));
@@ -313,7 +317,7 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
             return;
         }
         std::optional<Preset> linked;
-        if(WeaponPolicy::AutomaticLinkAllowed(autoLinkedWeapons.load(),static_cast<unsigned>(condition),autoAppearanceOnly.load()))
+        if(!randomOutfit && WeaponPolicy::AutomaticLinkAllowed(autoLinkedWeapons.load(),static_cast<unsigned>(condition),autoAppearanceOnly.load()))
             linked=FindWeaponLink(p);
         if(linked)ValidateWeaponSelection(player,*linked,true);
         bool already=false;

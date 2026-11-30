@@ -1,0 +1,22 @@
+Outfit Gallery 2.3.3-magic-test1 / metadata 2.3.3.8 / 2026-11-28
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known environment fixture limitation, not counted passing.
+Preset schema 8 adds learned hand spells and optional selected shout.
+Schema 6/7 remains unchanged for ordinary weapon sets. Codec tests cover
+mixed weapon/spell, dual same-form spells, shout-only sets, rejected wrong
+schema, overlapping hands and forbidden spell/voice item metadata.
+Existing hand-conflict policy also validates two-hand magic. Launcher UI
+tests cover spell/shout names and voice-only popup without blank lines.
+Only explicit registration captures magic; internal weapon instance
+snapshots and existing co-save identity/return formats remain unchanged.
+Spells bypass inventory ownership, generation, singleton identity and
+reclaim. Known normal hand spells only; no AddSpell/AddShout/UnlockWord or
+casting. DeselectSpell uses the bundled CommonLib native Actor API.
+Shout applies last after successful hand work. Unregistered voice untouched.
+Voice-only sets preserve hands, shield and ammunition. Linked clothing
+reserves both hands for a two-hand spell. Existing generated weapons and
+consumable ammunition rules are retained.
+No new hook, input handler, polling loop or idle task was introduced.
+Native equipment behavior and performance need in-game user testing.
+Exports, metadata, object timestamps, ZIP CRC/bytes and prior ZIP hashes
+verified. No deployment, live data edit, Git sync or upload performed.

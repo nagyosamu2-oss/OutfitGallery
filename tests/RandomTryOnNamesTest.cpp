@@ -1,5 +1,6 @@
 #include "RandomTryOnNames.h"
 #include "RandomTryOnColors.h"
+#include "TryOnHeadPolicy.h"
 #include "TryOnCustomization.h"
 #include <cassert>
 #include <set>
@@ -55,7 +56,24 @@ static void CheckReportedOutfitPalettes() {
     assert(MixNameWords("Dark Plum Mist",false)=="mist");
 }
 
+static void CheckRandomHeads() {
+    using namespace Gallery::RandomTryOn;
+    std::mt19937 rng(17),original=rng;
+    for(int n=0;n<100;++n)assert(IncludeHeadEquipment(false,rng));
+    assert(rng==original); // OFF preserves the old random sequence
+    bool included=false,omitted=false;
+    for(int n=0;n<128;++n){const bool head=IncludeHeadEquipment(true,rng);included|=head;omitted|=!head;}
+    assert(included && omitted);
+    for(unsigned slot:{0u,1u,11u,12u}) {
+        const auto head=1u<<slot;
+        assert(!KeepHeadEquipment(head,false) && KeepHeadEquipment(head,true));
+        assert(KeepHeadEquipment(head|4u,false)); // integrated torso remains
+        assert(!KeepHeadEquipment(head|0x10000u,false)); // multi-slot head part is removed as a unit
+    }
+    for(auto other:{0u,4u,8u,0x80u,0x1000'0000u})assert(KeepHeadEquipment(other,false));
+}
 int main() {
+    CheckRandomHeads();
     CheckReportedOutfitPalettes();
     using namespace Gallery::RandomTryOn;
     for (const auto* style : {"Gothic", "Casual", "Tactical"}) {

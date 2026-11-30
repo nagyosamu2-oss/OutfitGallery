@@ -1,0 +1,15 @@
+Outfit Gallery 2.3.3-head-test1 / metadata 2.3.3.1 / 2026-11-28
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known environment fixture limitation, not counted passing.
+Draw settings popup contains fill-slots, mix-colors and random-head preferences;
+Include weapons remains on the main action row. Session defaults remain OFF.
+Head selection is one fair coin per draw/reroll, shared by the selected set
+and both fill paths. Standard head/hair/long-hair/circlet slots are excluded
+as whole separate items; integrated torso pieces are preserved. OFF consumes
+no extra RNG value. No added record scan or per-frame game work.
+Tests cover RNG preservation when OFF, both enabled outcomes, standard head
+slots, multi-slot head parts, body preservation and unrelated equipment slots.
+Native equipment, transmog, launcher and identity paths checked unchanged;
+request locking, source scope, exports, metadata, object timestamps, archive
+bytes/CRC and previous archive hashes checked. In-game verification pending.
+No deployment, live setting edits, Git sync or upload performed.

@@ -583,6 +583,8 @@ void RenderOrganizer() {
         if(selected)UI::PopStyleColor();
         const auto a=UI::GetItemRectMin(),b=UI::GetItemRectMax();auto* draw=UI::GetWindowDrawList();
         DrawLinkedWeaponMark(p,a,b,w,organizer.draft);
+        for(const auto& iconPath:DrawRegisteredHandIcons(p,a,b,SpellIconUI::Hands(p)))visible.push_back(iconPath);
+        if(const auto iconPath=DrawRegisteredVoiceIcon(p,a,b);!iconPath.empty())visible.push_back(iconPath);
         if(const auto g=groups.find(p.photo);g!=groups.end()) {
             const auto badge="+"+std::to_string(g->second.size()-1);
             const float bw=UI::CalcTextSize(badge.c_str()).x+12.f,bh=UI::GetTextLineHeightWithSpacing()+4.f;
@@ -751,6 +753,9 @@ void RenderOrganizer() {
                 const bool clicked=texture?UI::ImageButton(id.c_str(),texture,{tw,th},uv0,uv1):UI::Button(id.c_str(),{strip.cardWidth,strip.cardHeight});
                 DrawOrganizerFavorite(p,UI::GetItemRectMin(),UI::GetItemRectMax(),tw);
                 DrawLinkedWeaponMark(p,UI::GetItemRectMin(),UI::GetItemRectMax(),tw,organizer.draft);
+                const auto iconMin=UI::GetItemRectMin(),iconMax=UI::GetItemRectMax();
+                for(const auto& iconPath:DrawRegisteredHandIcons(p,iconMin,iconMax,SpellIconUI::Hands(p)))visible.push_back(iconPath);
+                if(const auto iconPath=DrawRegisteredVoiceIcon(p,iconMin,iconMax);!iconPath.empty())visible.push_back(iconPath);
                 if(organizer.selection.contains(p.photo))UI::ImDrawListManager::AddRect(UI::GetWindowDrawList(),UI::GetItemRectMin(),UI::GetItemRectMax(),0xFF70E8FF,0,0,3.f);
                 if(UI::IsItemHovered())UI::SetTooltip("%s",OutfitPhotoTooltip(p,organizer.draft).c_str());
                 if(clicked){if(!organizer.selection.erase(p.photo))organizer.selection.insert(p.photo);}

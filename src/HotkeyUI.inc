@@ -24,15 +24,22 @@ std::string OpeningKeyLabel() {
     if(mods&HotkeyChord::Ctrl) label+="Ctrl + ";
     if(mods&HotkeyChord::Shift) label+="Shift + ";
     if(mods&HotkeyChord::Alt) label+="Alt + ";
+    if(keyboardSubkeys[0])label+=KeyLabel(keyboardSubkeys[0])+" + ";
     return label+KeyLabel(hotkey.load());
 }
 InputSettings CurrentInputSettings() {
     InputSettings s{hotkey.load(),gamepadHotkey.load(),padHoldSeconds.load()}; s.keyboardModifiers=keyboardModifiers.load();
     s.autoKeyboard=autoKeyboard;s.autoModifiers=autoModifiers;s.autoGamepad=autoGamepad;s.autoHoldSeconds=autoHoldSeconds;
+    for(unsigned n=0;n<2;++n){s.keyboardSubkeys[n]=keyboardSubkeys[n];s.gamepadSubkeys[n]=gamepadSubkeys[n];}
     for(unsigned n=0;n<3;++n) {s.captureKeys[n]=captureKeys[n];s.capturePads[n]=capturePads[n];} return s;
 }
 void SaveInputSettings(const InputSettings& s) {
+    if((HotkeyChord::SameBinding(s.keyboard,s.keyboardModifiers,s.keyboardSubkeys[0],Launcher::key,Launcher::modifiers,Launcher::keySub)) ||
+       (HotkeyChord::SameBinding(s.autoKeyboard,s.autoModifiers,s.keyboardSubkeys[1],Launcher::key,Launcher::modifiers,Launcher::keySub)) ||
+       (s.gamepad && s.gamepad==Launcher::pad && s.gamepadSubkeys[0]==Launcher::padSub) ||
+       (s.autoGamepad && s.autoGamepad==Launcher::pad && s.gamepadSubkeys[1]==Launcher::padSub))throw std::runtime_error("Launcher key conflicts with an existing Outfit Gallery binding.");
     WriteInputSettings(s,inputSettingsFile);
+    for(unsigned n=0;n<2;++n){keyboardSubkeys[n]=s.keyboardSubkeys[n];gamepadSubkeys[n]=s.gamepadSubkeys[n];}deferredBackTap=0;++subkeyReset;
     autoKeyboard=s.autoKeyboard;autoModifiers=s.autoModifiers;autoGamepad=s.autoGamepad;autoHoldSeconds=s.autoHoldSeconds;
     hotkey=s.keyboard; keyboardModifiers=s.keyboardModifiers; gamepadHotkey=s.gamepad; padHoldSeconds=s.holdSeconds;
     for(unsigned n=0;n<3;++n) {captureKeys[n]=s.captureKeys[n];capturePads[n]=s.capturePads[n];}
@@ -80,6 +87,7 @@ void UpdatePadFrame() {
             GALLERY_DIAG("OG-OPEN-DIAG opening guard mask={} physical={} translatedHeld={} translatedEdges={} remaining={}",blocked,physicalPadHeld.load(),translatedHeld,translatedEdges,remaining);
         openingPadBlock.compare_exchange_strong(blocked,remaining);
     }
+    framePadEdges=PadInputPolicy::MergeDeferred(framePadEdges,deferredBackTap.exchange(0),blocked);
     framePadRepeat=padRepeatState.Update(framePadEdges,held,GetTickCount64());
     if(diagnosticFrames++<8 || (framePadEdges&8192)) GALLERY_DIAG("OG-OPEN-DIAG pad frame={} raw={} translated={} held={} edges={}",diagnosticFrames,diagnosticRaw,translatedEdges,held,framePadEdges);
 }
@@ -114,7 +122,12 @@ void ApplyHotkeys(unsigned keyboard,unsigned pad,float seconds,unsigned modifier
 void ProcessCapturedHotkey() {
     const auto result=capturedBinding.exchange(0);
     if(result) {
-        if(HotkeyChord::Mode(result)==1) ApplyHotkeys(result&0xFFFF,gamepadHotkey.load(),padHoldSeconds.load(),HotkeyChord::Modifiers(result));
+        if(HotkeyChord::Mode(result)>=11 && HotkeyChord::Mode(result)<=14) {
+            try {auto s=CurrentInputSettings();const auto mode=HotkeyChord::Mode(result),n=(mode-11)/2;
+                if(mode%2)s.keyboardSubkeys[n]=result&0xFFFFu;else s.gamepadSubkeys[n]=result&0xFFFFu;SaveInputSettings(s);SetStatus("Menu hotkeys saved.");}
+            catch(const std::exception& e){SetStatus(e.what());}
+        }
+        else if(HotkeyChord::Mode(result)==1) ApplyHotkeys(result&0xFFFF,gamepadHotkey.load(),padHoldSeconds.load(),HotkeyChord::Modifiers(result));
         else if(HotkeyChord::Mode(result)==2) ApplyHotkeys(hotkey.load(),result&0xFFFF,padHoldSeconds.load());
         else if(HotkeyChord::Mode(result)==9 || HotkeyChord::Mode(result)==10) {
             try {auto s=CurrentInputSettings();if(HotkeyChord::Mode(result)==9) {s.autoKeyboard=result&0xFFFF;s.autoModifiers=HotkeyChord::Modifiers(result);}else s.autoGamepad=result&0xFFFF;SaveInputSettings(s);SetStatus("Menu hotkeys saved.");}
@@ -126,63 +139,4 @@ void ProcessCapturedHotkey() {
     }
     if(bindingMode && GetTickCount64()>bindingDeadline) bindingMode=0;
 }
-void RenderHotkeys() {
-    UI::Text(Tr("Open menu (keyboard): %s"),OpeningKeyLabel().c_str());
-    if(UI::Button(Label("Change keyboard key"))) {bindingMode=1;bindingDeadline=GetTickCount64()+10000;}
-    if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("Supports Ctrl, Shift and Alt combinations. Bind a key alone to remove modifiers. Other mods may still react to the same key."));
-    UI::Text(Tr("Open menu (gamepad): %s / hold %.1f s"),Tr(PadLabel(gamepadHotkey.load()).c_str()),padHoldSeconds.load());
-    if(UI::Button(Label("Change gamepad button"))) {bindingMode=2;bindingDeadline=GetTickCount64()+10000;}
-    UI::SameLine(); if(UI::Button(Label("Disable gamepad hotkey"))) ApplyHotkeys(hotkey.load(),0,padHoldSeconds.load());
-    float seconds=padHoldSeconds.load();
-    if(UI::SliderFloat(Label("Hold duration"),&seconds,.4f,3.f,"%.1f s")) padHoldSeconds=seconds;
-    if(UI::IsItemDeactivatedAfterEdit()) ApplyHotkeys(hotkey.load(),gamepadHotkey.load(),padHoldSeconds.load());
-    {
-        UI::Separator();
-        const char* names[]{"Save outfit","Save headgear","Save accessories"};
-        for(unsigned n=0;n<3;++n) {
-            UI::Text("%s: %s",Tr(names[n]),CaptureHint(n).c_str());
-            if(UI::Button((std::string(Tr("Keyboard"))+"##capture"+std::to_string(n)).c_str())) {bindingMode=3+n*2;bindingDeadline=GetTickCount64()+10000;}
-            UI::SameLine();
-            if(UI::Button((std::string(Tr("Gamepad"))+"##capture"+std::to_string(n)).c_str())) {bindingMode=4+n*2;bindingDeadline=GetTickCount64()+10000;}
-            UI::SameLine();
-            if(UI::Button((std::string(Tr("Disable"))+"##capture"+std::to_string(n)).c_str())) {try {auto s=CurrentInputSettings();s.captureKeys[n]=0;s.capturePads[n]=0;SaveInputSettings(s);}catch(const std::exception& e){SetStatus(e.what());}}
-        }
-        if(UI::Button(Label("Reset capture keys"))) {try {auto s=CurrentInputSettings();s.captureKeys={67,68,87};s.capturePads={32768,16384,64};SaveInputSettings(s);}catch(const std::exception& e){SetStatus(e.what());}}
-        UI::TextWrapped(Tr("Navigation buttons are reserved. Disable a conflicting capture binding before assigning it."));
-    }
-    if(bindingMode) {
-        UI::TextUnformatted(Tr((bindingMode==1 || bindingMode==9)?"Hold Ctrl, Shift or Alt and press a key, or press a key alone. Escape cancels.":"Press the new key/button. Escape or Cancel stops capture."));
-        if(UI::Button(Label("Cancel binding"))) bindingMode=0;
-    }
-    UI::TextWrapped(Tr("Short gamepad presses pass through. Another mod may also react during a long press; choose an unused button if needed."));
-    UI::Separator();
-}
-
-void RenderAutoHotkeys() {
-    UI::PushID("autoHotkeys");
-    std::string key;
-    const unsigned mods=autoModifiers.load();
-    if(mods&HotkeyChord::Ctrl) key+="Ctrl + ";
-    if(mods&HotkeyChord::Shift) key+="Shift + ";
-    if(mods&HotkeyChord::Alt) key+="Alt + ";
-    key+=KeyLabel(autoKeyboard.load());
-    UI::TextWrapped("%s",Tr("Toggle automatic outfit changes ON/OFF. A paused system resumes when switched ON."));
-    UI::Text(Tr("Toggle auto outfits (keyboard): %s"),key.c_str());
-    if(UI::Button(Label("Change keyboard key"))) {bindingMode=9;bindingDeadline=GetTickCount64()+10000;}
-    if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("Supports Ctrl, Shift and Alt combinations. Bind a key alone to remove modifiers. Other mods may still react to the same key."));
-    UI::SameLine();
-    if(UI::Button(Label("Disable keyboard hotkey"))) {try{auto s=CurrentInputSettings();s.autoKeyboard=0;s.autoModifiers=0;SaveInputSettings(s);}catch(const std::exception& e){SetStatus(e.what());}}
-    UI::Text(Tr("Toggle auto outfits (gamepad): %s / hold %.1f s"),Tr(PadLabel(autoGamepad.load()).c_str()),autoHoldSeconds.load());
-    if(UI::Button(Label("Change gamepad button"))) {bindingMode=10;bindingDeadline=GetTickCount64()+10000;}
-    UI::SameLine();
-    if(UI::Button(Label("Disable gamepad hotkey"))) {try{auto s=CurrentInputSettings();s.autoGamepad=0;SaveInputSettings(s);}catch(const std::exception& e){SetStatus(e.what());}}
-    float seconds=autoHoldSeconds.load();
-    if(UI::SliderFloat(Label("Hold duration"),&seconds,.4f,3.f,"%.1f s")) autoHoldSeconds=seconds;
-    if(UI::IsItemDeactivatedAfterEdit()) {try{SaveInputSettings(CurrentInputSettings());}catch(const std::exception& e){SetStatus(e.what());}}
-    if(bindingMode==9 || bindingMode==10) {
-        UI::TextWrapped("%s",Tr(bindingMode==9?"Hold Ctrl, Shift or Alt and press a key, or press a key alone. Escape cancels.":"Press the new key/button. Escape or Cancel stops capture."));
-        if(UI::Button(Label("Cancel binding"))) bindingMode=0;
-    }
-    UI::TextWrapped("%s",Tr("Short gamepad presses pass through. Another mod may also react during a long press; choose an unused button if needed."));
-    UI::PopID();
-}
+#include "HotkeySettingsUI.inc"

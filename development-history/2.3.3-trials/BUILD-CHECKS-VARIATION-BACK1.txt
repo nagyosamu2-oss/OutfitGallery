@@ -1,0 +1,14 @@
+OutfitGallery 2.3.3-variation-back-test1 / metadata 2.3.4.6
+Release DLL built; 3 focused tests passed: VariationGroupingAndHover,
+VariationWindowStacking, AutomaticRandomOutfits. B routing tests cover first B
+collapsing an open strip regardless of mouse-hover/click/pad origin, no fallthrough
+to gallery close, subsequent B closing the gallery, no edge and modal blocking.
+Exact UI source comparison confirms A behavior, left/right selection, outfit
+apply, mouse actions and all other controls remain unchanged. Existing vertical
+cancel still suppresses movement until release; B does not add that latch.
+Preceding random-outfit trial passed 72 selected tests and user confirmed both
+normal and transmog operation. Full suite not repeated for scoped B routing.
+All random selection, persistence, equipment/weapon, icon, launcher and notice
+implementation retained byte-identical. No new polling, hooks or game writes.
+SKSE exports/version, object freshness, ZIP CRC/bytes and old hashes verified.
+Game behavior pending user confirmation; no live deployment/game launch/Git.

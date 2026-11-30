@@ -13,6 +13,10 @@ inline unsigned RemainingOpeningBlock(unsigned blocked,unsigned physicalHeld,uns
 inline bool MayReleaseFocus(unsigned fresh,bool modal,bool binding,bool mouseDown) {
     return fresh && !modal && !binding && !mouseDown;
 }
+// Apply the pre-release mask to deferred subkey taps too, not only UI edges.
+inline unsigned MergeDeferred(unsigned edges,unsigned deferred,unsigned blocked) {
+    return edges | (deferred & ~blocked);
+}
 struct RepeatState {
     std::array<std::uint64_t,18> next{};
     void Reset() {next.fill(0);}

@@ -1,0 +1,14 @@
+OutfitGallery 2.3.3-hotkey-layout-test2 / metadata 2.3.4.13 / 2026-11-30
+
+MSVC Release DLL build passed. Exact source comparison confirms that only the
+main menu caption and trial version labels changed from the user-confirmed
+hotkey-layout-test1. The previous trial passed 74 selected tests; this caption-only
+follow-up does not rerun the identical test suite or claim gameplay verification.
+All existing compact shortcut controls, help, capture modes and input policies
+are retained. The main caption again uses Capture keys / 登録キー設定.
+
+No deployment, launch, Git sync or upload. Export triad, packed metadata, object
+timestamps, source scope, licenses, ZIP bytes/CRC and old archives verified.
+No SMF configuration, PNGII DLL or SkyUI/PNGII artwork is bundled.
+
+DLL SHA256: CCB520CC03FAB99C3CDCBB24E068FFC285CE1D4A257EEB7A975AD8BC17E5D5FF

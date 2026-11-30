@@ -1,0 +1,15 @@
+Outfit Gallery 2.3.3-launcher-ui-test1 / metadata 2.3.3.6 / 2026-11-28
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known environment fixture limitation, not counted passing.
+Keyboard and gamepad binding controls are grouped by device: primary,
+existing primary-clear label, subkey, short Clear subkey label. Separate
+ImGui ID scopes ensure the two short labels target different settings.
+The left editor uses the same conditional normalized background alpha as
+the main gallery. Right preview/runtime keep their dedicated opacity value.
+Actual ImGui tests cover row positions, unique IDs, clearing each subkey
+without clearing its primary/other device, and independent editor/preview
+alpha including theme reset and fully transparent main background.
+Input runtime, codecs and native equipment paths checked unchanged.
+Exports, metadata, object timestamps, archive bytes/CRC and previous archive
+hashes checked. In-game layout verification pending. No deployment, live
+setting edits, Git sync or upload performed.

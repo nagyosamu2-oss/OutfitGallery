@@ -8,12 +8,14 @@
 #include "WeaponAssignmentLayout.h"
 #include <cstdio>
 #include "WeaponPolicy.h"
+#include "LauncherCatalogFilter.h"
 #include "TransmogRuntime.h"
 #include "TransmogIdentity.h"
 #include <random>
 #include <tuple>
 #include "RandomTryOnNames.h"
 #include "RandomTryOnColors.h"
+#include "TryOnHeadPolicy.h"
 #include "EquipmentPluginCatalog.h"
 #include "TryOnCustomization.h"
 #include <d3d11.h>
@@ -42,6 +44,7 @@
 #include "FollowerAutoOutfits.h"
 #include "FollowerAutoState.h"
 #include "AutoOutfitPolicy.h"
+#include "AutoRandom.h"
 #include "SurvivalColdRegion.h"
 #include "CraftSession.h"
 #include "GuildLocationRules.h"
@@ -53,7 +56,10 @@
 #include "StudioMovement.h"
 #include "HoldButton.h"
 #include "WeaponLauncherSettings.h"
+#include "LauncherSpellIcon.h"
+#include "WeaponRegistrationPolicy.h"
 #include "HotkeyChord.h"
+#include "SubkeyChord.h"
 #pragma warning(push)
 #pragma warning(disable: 4099 5054)
 #include "SKSEMenuFramework.h"
@@ -67,7 +73,7 @@
 
 using namespace REL::literals;
 SKSEPluginInfo(
-    .Version = "2.3.2.0"_v,
+    .Version = "2.3.3.0"_v,
     .Name = "OutfitGallery",
     .Author = "Outfit Gallery contributors",
     // SKSE's final component is the store identifier: GOG is 1, not 0.
@@ -83,6 +89,7 @@ SKSEMenuFramework::Model::WindowInterface* window{};
 SKSEMenuFramework::Model::WindowInterface* noticeWindow{};
 std::atomic<ULONGLONG> noticeUntil{};
 std::atomic<bool> noticeCompact{};
+std::string noticeText; // protected by statusMutex; independent from later success-status updates
 SmoothCamAPI::IVSmoothCam3* smooth{};
 TDM_API::IVTDM2* tdm{};
 std::atomic<bool> active{}, ready{}, pending{}, captureRequested{};
@@ -108,7 +115,9 @@ std::atomic<bool> fullOutfitToggle{};
 std::atomic<bool> keepTransmogOnEquip{};
 std::atomic<bool> removeUnspecifiedShield{true};
 std::atomic<bool> clearUnlinkedWeapons{true};
+std::atomic<bool> clearUnspecifiedSpells{true};
 std::atomic<bool> replenishWeaponAmmo{};
+bool tryOnFillSlots{},tryOnMixColors{},tryOnWithWeapons{},tryOnRandomHead{}; // renderer preferences, loaded at startup
 std::atomic<bool> pauseForBathing{true};
 std::atomic<float> bathingRecoverySeconds{1.5f};
 std::atomic<bool> detachedPreview{}, cameraCentered{}, followerTargeting{true};
@@ -141,7 +150,7 @@ ULONGLONG settingsChangedAt{};
 const std::filesystem::path settingsFile="Data/SKSE/Plugins/OutfitGallery/StudioSettings.json";
 void SaveSettingsIfDue(bool force=false) {
     if (!force && (!settingsChangedAt || GetTickCount64()-settingsChangedAt<600)) return;
-    try { WriteStudioSettings({distance.load(),height.load(),orbit.load(),pitch.load(),fov.load(),gridColumns,showNames,showCounts,language,allowFreeCamera.load(),addMissing,lateral.load(),elevation.load(),partialSlots.load(),startupTab,detachedPreview.load(),previewRect,followerTargeting.load(),preferEnchanted.load(),portraitThumbnails,cleanupCompatibility.load(),allowCombatGallery.load(),compactGallery,reclaimRenamedGeneratedItems.load(),uiZoom,fullOutfitToggle.load(),upscalerCompatibility.load(),showEquipmentTools,hoverVariations,uiBackgroundOpacity,false,defaultUpgradeReproduction.load(),skipUpgradePrompt.load(),keepTransmogOnEquip.load(),pauseForBathing.load(),bathingRecoverySeconds.load(),removeUnspecifiedShield.load(),clearUnlinkedWeapons.load(),replenishWeaponAmmo.load()},settingsFile);
+    try { WriteStudioSettings({distance.load(),height.load(),orbit.load(),pitch.load(),fov.load(),gridColumns,showNames,showCounts,language,allowFreeCamera.load(),addMissing,lateral.load(),elevation.load(),partialSlots.load(),startupTab,detachedPreview.load(),previewRect,followerTargeting.load(),preferEnchanted.load(),portraitThumbnails,cleanupCompatibility.load(),allowCombatGallery.load(),compactGallery,reclaimRenamedGeneratedItems.load(),uiZoom,fullOutfitToggle.load(),upscalerCompatibility.load(),showEquipmentTools,hoverVariations,uiBackgroundOpacity,false,defaultUpgradeReproduction.load(),skipUpgradePrompt.load(),keepTransmogOnEquip.load(),pauseForBathing.load(),bathingRecoverySeconds.load(),removeUnspecifiedShield.load(),clearUnlinkedWeapons.load(),replenishWeaponAmmo.load(),tryOnFillSlots,tryOnMixColors,tryOnWithWeapons,tryOnRandomHead,clearUnspecifiedSpells.load()},settingsFile);
         if(weaponDisplay!=savedWeaponDisplay){WriteWeaponDisplaySettings(weaponDisplay,weaponDisplayFile);savedWeaponDisplay=weaponDisplay;}
     }
     catch(const std::exception& e) { SKSE::log::error("Settings save: {}",e.what()); }
@@ -160,7 +169,10 @@ std::atomic<unsigned> physicalPadHeld{}, openingPadBlock{};
 std::atomic<unsigned> padResetSerial{};
 // Physical input determines pointer ownership; a recentered stationary cursor is not mouse input.
 std::atomic<bool> galleryPadPointer{};
+std::atomic<bool> variationInputActive{},variationBackRequested{}; // render publishes, input requests
+Variations::BackPressOwner variationBackPress; // input-thread only
 void ResetGalleryPadInput(const char*) {
+    variationInputActive=false;variationBackRequested=false;
     padHeld.exchange(0); padEdges.exchange(0);
     ++padResetSerial;
 }
@@ -174,6 +186,13 @@ std::atomic<unsigned> bindingMode{}, capturedBinding{};
 std::atomic<ULONGLONG> bindingDeadline{};
 HoldButton padHold, autoPadHold;
 std::atomic<unsigned> autoKeyboard{},autoModifiers{},autoGamepad{};
+std::array<std::atomic<unsigned>,2> keyboardSubkeys{},gamepadSubkeys{};
+SubkeyState subkeyState; // input-thread only
+std::atomic<unsigned> subkeyReset{},deferredBackTap{};unsigned seenSubkeyReset{};
+bool KeyboardIsSubkey(unsigned);bool PadIsSubkey(unsigned);
+bool SubkeyKeyboardPress(unsigned code,unsigned sub,bool down,bool pressed){return subkeyState.KeyPress(code,sub,down,pressed,KeyboardIsSubkey(code));}
+unsigned SubkeyMods(unsigned code,unsigned current){return code<256 && subkeyState.pending[code]?subkeyState.mods[code]:current;}
+bool SubkeyPadMatches(unsigned code,unsigned sub){return subkeyState.MatchPad(code,sub);}
 std::atomic<float> autoHoldSeconds{.8f};
 std::atomic<bool> autoToggleRequested{};
 void ProcessAutoToggle();
@@ -189,7 +208,7 @@ std::mutex presetsMutex;
 std::vector<Preset> presets;
 Preset stagedPreset, requestedPreset;
 std::optional<Preset> stagedWeapons;
-constexpr unsigned kSaveWeaponSet=44,kApplyWeaponSet=45;
+// Registration command policy is shared with the non-game tests.
 // Request/response values only; no game pointers cross to the renderer.
 Preset scopeRequest;
 std::vector<std::uint32_t> scopeMasks;
@@ -302,12 +321,14 @@ void SetStatus(std::string text) {
 }
 
 // A non-blocking framework notice also works when the studio cannot open.
-void Refuse(std::string reason) {
-    noticeCompact=false;
-    SetStatus("Cannot open studio: " + reason);
-    noticeUntil = GetTickCount64() + 8000;
-    if (noticeWindow) noticeWindow->IsOpen = true;
+void ShowStatusNotice(const std::string& text,bool compact) {
+    SetStatus(text);
+    {std::scoped_lock lock(statusMutex);noticeText=text;}
+    noticeCompact=compact;noticeUntil=GetTickCount64()+(compact?6000:8000);
+    if(noticeWindow)noticeWindow->IsOpen=true;
 }
+void NotifySkippedMagic(const std::string& text){if(!text.empty())ShowStatusNotice(text,true);}
+void Refuse(std::string reason){ShowStatusNotice("Cannot open studio: "+reason,false);}
 
 void __stdcall RenderNotice() {
     if (GetTickCount64() >= noticeUntil) { noticeWindow->IsOpen = false; return; }
@@ -315,7 +336,7 @@ void __stdcall RenderNotice() {
     UI::SetNextWindowSize({620.f, 0.f}, UI::ImGuiCond_Always);
     if (UI::Begin("Outfit Gallery - Status", nullptr, UI::ImGuiWindowFlags_NoInputs | UI::ImGuiWindowFlags_NoCollapse | UI::ImGuiWindowFlags_NoResize)) {
         std::scoped_lock lock(statusMutex);
-        UI::TextWrapped(Tr("%s"), StatusText(status).c_str());
+        UI::TextWrapped(Tr("%s"), StatusText(noticeText).c_str());
         if(!noticeCompact) UI::TextUnformatted(Tr("Details: Documents/My Games/Skyrim Special Edition/SKSE/OutfitGallery.log"));
     }
     UI::End();
@@ -594,6 +615,7 @@ void PrepareEquipmentAppearance(RE::Actor* actor) {
 }
 LibraryReadCache weaponLinkLibraryCache;
 std::optional<Preset> FindWeaponLink(const Preset&,WeaponPolicy::Action action=WeaponPolicy::Action::ManualOutfit);
+#include "AutoRandomRuntime.inc"
 #include "AutoOutfits.inc"
 #include "CraftOutfits.inc"
 #include "FollowerAutoOutfits.inc"
@@ -629,7 +651,7 @@ void Tick() {
         LogWeaponModels(actor,"command-begin");
     }
     if (requested && requested != kRandomTryOn && requested != kRerollTryOn && requested != kWearTryOn && requested != kOpenTryOnCustom && requested != kChangeTryOnCustom &&
-        requested != kPrepareTryOnItems && requested != kAcquireTryOnItems && requested != kApplyWeaponSet && requested != 2 && requested != 3 && requested != 5 && requested != 6 && requested != kSaveWeaponSet) {
+        requested != kPrepareTryOnItems && requested != kAcquireTryOnItems && requested != kApplyWeaponSet && requested != 2 && requested != 3 && requested != 5 && requested != 6 && !IsWeaponRegistration(requested)) {
         if (EndTransmogTryOn(RE::PlayerCharacter::GetSingleton()) && !WeaponPreviewActive())
             SetStatus(language == 1 ? "試着前の外見に戻しました。" : "Restored the appearance from before try-on.");
     }
@@ -750,15 +772,15 @@ void Tick() {
             SetStatus("Appearance applied. Actual equipment is unchanged.");
         } catch(const std::exception& e) {SetStatus(e.what());}
     }
-    if (!photoRetakeActive && (requested == 3 || requested == 5 || requested == 6 || requested==kSaveWeaponSet)) {
+    if (!photoRetakeActive && (requested == 3 || requested == 5 || requested == 6 || IsWeaponRegistration(requested))) {
         try {
             auto trial = requested == 3 ? GetTransmogTryOnPreset(subject.get()) : std::nullopt;
-            if(requested!=kSaveWeaponSet && !trial && TransmogActive(subject->GetFormID())) throw std::runtime_error("Restore actual appearance before registering equipment.");
+            if(!IsWeaponRegistration(requested) && !trial && TransmogActive(subject->GetFormID())) throw std::runtime_error("Restore actual appearance before registering equipment.");
             const auto scope=requested==5?partialSlots.load():0;
             if(requested==5 && !scope) throw std::runtime_error("Select at least one slot.");
             stagedWeapons.reset();
-            if(trial && WeaponPreviewActive())stagedWeapons=SnapshotWeapons(subject.get());
-            auto p = requested==kSaveWeaponSet?SnapshotWeapons(subject.get()):trial ? std::move(*trial) :
+            if(trial && WeaponPreviewActive())stagedWeapons=SnapshotWeapons(subject.get(),false,false,true);
+            auto p = IsWeaponRegistration(requested)?SnapshotWeapons(subject.get(),false,false,true,IncludesRegisteredVoice(requested)):trial ? std::move(*trial) :
                 (requested==6?SnapshotAccessories(subject.get(),true,true):SnapshotEquipment(subject.get(),scope,true,true,requested==3));
             {
                 std::scoped_lock lock(presetsMutex);
@@ -775,7 +797,7 @@ void Tick() {
                         const auto* armor=form?form->As<RE::TESObjectARMO>():nullptr;
                         if(armor && (armor->GetSlotMask().underlying() & (1u<<2))) {named=&item;break;}
                     }
-                    p.name=p.bathingNude?Tr("Undressed (bathing appearance)"):(named?named->name:"Outfit "+std::to_string(presets.size()+1));
+                    p.name=p.bathingNude?Tr("Undressed (bathing appearance)"):(named?named->name:p.shout?p.shout->name:"Outfit "+std::to_string(presets.size()+1));
                 }
                 stagedPreset = std::move(p);
             }
@@ -1192,6 +1214,33 @@ void RenderPhotoRetakeControls() {
 }
 #include "PresetEditUI.inc"
 #include "EquipmentRemovalUI.inc"
+LauncherSpellIconInfo ResolveLauncherSpellIcon(const Item& item) {
+    auto* form=ResolveItem(item);auto* spell=form?form->As<RE::SpellItem>():nullptr;
+    if(!spell)return {};
+    auto school=LauncherSpellSchool::Unknown;auto element=LauncherSpellElement::Unknown;
+    using AV=RE::ActorValue;
+    switch(spell->GetAssociatedSkill()) {
+    case AV::kAlteration:school=LauncherSpellSchool::Alteration;break;
+    case AV::kIllusion:school=LauncherSpellSchool::Illusion;break;
+    case AV::kDestruction:school=LauncherSpellSchool::Destruction;break;
+    case AV::kConjuration:school=LauncherSpellSchool::Conjuration;break;
+    case AV::kRestoration:school=LauncherSpellSchool::Restoration;break;
+    default:break;
+    }
+    if(school==LauncherSpellSchool::Destruction) {
+        const auto* effect=spell->GetCostliestEffectItem();
+        if(effect && effect->baseEffect)switch(effect->baseEffect->data.resistVariable) {
+        case AV::kResistFire:element=LauncherSpellElement::Fire;break;
+        case AV::kResistFrost:element=LauncherSpellElement::Frost;break;
+        case AV::kResistShock:element=LauncherSpellElement::Shock;break;
+        default:break;
+        }
+    }
+    return {LauncherChooseSpellIcon(school,element),spell->IsTwoHanded()};
+}
+#include "VoiceIconUI.inc"
+std::string RandomAutoTitle(const std::string&);
+void DrawAutoRandomMark(UI::ImVec2,UI::ImVec2);
 #include "GalleryBrowser.inc"
 #include "AutoOutfitUI.inc"
 #include "WeaponLauncherUI.inc"
@@ -1536,7 +1585,7 @@ void __stdcall RenderStudio() {
 void __stdcall RenderSettings() {
     ProcessCapturedHotkey();
     RenderHotkeys();
-    UI::TextUnformatted("Outfit Gallery 2.3.2");
+    UI::TextUnformatted("Outfit Gallery 2.3.3");
     UI::TextWrapped(Tr("Close this menu and press the configured hotkey (default F8) while standing in a safe open area."));
     UI::TextUnformatted(Tr("F9 in the studio saves a photo and equipment. Click a preset photo to apply."));
     UI::Text(Tr("SmoothCam API: %s / TDM API: %s"), smooth ? "ready" : "not available", tdm ? "ready" : "not available");
@@ -1544,9 +1593,55 @@ void __stdcall RenderSettings() {
     UI::TextWrapped(Tr("%s"), StatusText(status).c_str());
 }
 
+bool KeyboardIsSubkey(unsigned code){return code && ((hotkey && keyboardSubkeys[0]==code) || (autoKeyboard && keyboardSubkeys[1]==code) || (Launcher::key && Launcher::keySub==code));}
+bool PadIsSubkey(unsigned code){return code && ((gamepadHotkey && gamepadSubkeys[0]==code) || (autoGamepad && gamepadSubkeys[1]==code) || (Launcher::pad && Launcher::padSub==code));}
 bool __stdcall Input(RE::InputEvent* event) {
 
     if (!event || !ready) return false;
+    const auto reset=subkeyReset.load();if(seenSubkeyReset!=reset){seenSubkeyReset=reset;subkeyState={};variationBackPress={};deferredBackTap=0;padHold={};autoPadHold={};Launcher::openingHold={};}
+    auto* observed=event->AsButtonEvent();
+    const bool tracked=observed && (observed->GetDevice()==RE::INPUT_DEVICE::kKeyboard || observed->GetDevice()==RE::INPUT_DEVICE::kGamepad);
+    const bool keyboard=tracked && observed->GetDevice()==RE::INPUT_DEVICE::kKeyboard;
+    const unsigned observedCode=tracked?observed->GetIDCode():0;
+    const bool pressed=tracked && observed->IsPressed(),down=tracked && observed->IsDown();
+    struct EndSubkeyEvent {bool tracked,keyboard;unsigned code;bool pressed;~EndSubkeyEvent(){if(tracked)subkeyState.Finish(keyboard,code,pressed);}} finish{tracked,keyboard,observedCode,pressed};
+    if(tracked)subkeyState.Observe(keyboard,observedCode,down,pressed,HeldKeyboardModifiers() & ~HotkeyChord::ModifierForKey(observedCode));
+    const bool deferPad=tracked && !keyboard && active && !bindingMode && !Launcher::binding && PadIsSubkey(observedCode);
+    if(tracked && !keyboard) {
+        const auto bit=SubkeyPadBit(observedCode);if(pressed)physicalPadHeld.fetch_or(bit);else physicalPadHeld.fetch_and(~bit);
+        if(observedCode==8192) {
+            const bool expansionOwnsBack=variationInputActive.load() || (openingPadBlock.load()&8192)!=0;
+            const auto back=variationBackPress.Observe(active.load() && !bindingMode && !Launcher::binding && expansionOwnsBack,down,pressed);
+            if(back.consume) {
+                // Own the whole physical press before shortcuts and framework
+                // translation. A consumed release must not emit a deferred tap.
+                padHold={};subkeyState.navPending&=~bit;deferredBackTap.fetch_and(~bit);
+                padEdges.fetch_and(~bit);padHeld.fetch_and(~bit);
+                if(back.collapse){variationBackRequested=true;SKSE::log::info("OG-VARIATION B captured before menu hold/subkey routing");}
+                return true;
+            }
+        }
+        if(deferPad && down)subkeyState.navPending|=bit;
+        if(deferPad && !pressed && (subkeyState.navPending&bit) && !subkeyState.Blocked(false,observedCode))deferredBackTap.fetch_or(bit);
+    }
+    bool shortcutChord=false;
+    if(tracked && down && !bindingMode && !Launcher::binding) {
+        const auto matched=[&](unsigned primary,unsigned sub,unsigned modifiers=0u){
+            return primary && observedCode==primary && sub && subkeyState.Held(keyboard,sub) &&
+                (!keyboard || HotkeyChord::Matches(modifiers|HotkeyChord::ModifierForKey(sub),HeldKeyboardModifiers() & ~HotkeyChord::ModifierForKey(observedCode)));
+        };
+        unsigned used=0;
+        if(keyboard) {
+            if(matched(hotkey,keyboardSubkeys[0],keyboardModifiers))used=keyboardSubkeys[0];
+            else if(matched(autoKeyboard,keyboardSubkeys[1],autoModifiers))used=keyboardSubkeys[1];
+            else if(!active && matched(Launcher::key,Launcher::keySub,Launcher::modifiers))used=Launcher::keySub;
+        } else {
+            if(matched(gamepadHotkey,gamepadSubkeys[0]))used=gamepadSubkeys[0];
+            else if(matched(autoGamepad,gamepadSubkeys[1]))used=gamepadSubkeys[1];
+            else if(!active && matched(Launcher::pad,Launcher::padSub))used=Launcher::padSub;
+        }
+        if(used){shortcutChord=true;subkeyState.Use(keyboard,observedCode,used);padHold={};autoPadHold={};Launcher::openingHold={};}
+    }
     if(auto* key=event->AsButtonEvent();key && Launcher::HandleInput(key->GetDevice(),key->GetIDCode(),key->IsDown(),key->IsPressed(),key->HeldDuration(),HeldKeyboardModifiers())){QueueTick();return true;}
     if(const auto* mouse=event->AsMouseMoveEvent();mouse && (mouse->mouseInputX || mouse->mouseInputY)) galleryPadPointer=false;
     auto* button = event->AsButtonEvent();
@@ -1565,40 +1660,41 @@ bool __stdcall Input(RE::InputEvent* event) {
     }
     if(device==RE::INPUT_DEVICE::kGamepad) {
         const unsigned bit=code==9?0x10000u:code==10?0x20000u:code;
-        if(button->IsPressed()) physicalPadHeld.fetch_or(bit); else physicalPadHeld.fetch_and(~bit);
-        if(button->IsDown() && active) padEdges.fetch_or(bit);
+        if(button->IsDown() && active && !deferPad && !shortcutChord) padEdges.fetch_or(bit);
         if(button->IsDown() && active) padHeld.fetch_or(bit); else if(!button->IsPressed()) padHeld.fetch_and(~bit);
     }
-    if(device==RE::INPUT_DEVICE::kGamepad && autoGamepad && code==autoGamepad) {
-        if(autoPadHold.Update(button->IsDown(),button->IsPressed(),button->HeldDuration(),autoHoldSeconds.load())) {autoToggleRequested=true;}
-        return false;
+    if(device==RE::INPUT_DEVICE::kGamepad && autoGamepad && code==autoGamepad && SubkeyPadMatches(code,gamepadSubkeys[1])) {
+        if(autoPadHold.Update(button->IsDown(),button->IsPressed(),button->HeldDuration(),autoHoldSeconds.load())) {autoToggleRequested=true;if(PadIsSubkey(code))subkeyState.Use(false,code,0);}
+        return deferPad || gamepadSubkeys[1]!=0;
     }
-    if(device==RE::INPUT_DEVICE::kGamepad && gamepadHotkey && code==gamepadHotkey) {
+    if(device==RE::INPUT_DEVICE::kGamepad && gamepadHotkey && code==gamepadHotkey && SubkeyPadMatches(code,gamepadSubkeys[0])) {
         if(padHold.Update(button->IsDown(),button->IsPressed(),button->HeldDuration(),padHoldSeconds.load())) {
             GALLERY_DIAG("OG-OPEN-DIAG hold-fired code={} active={} duration={}",code,active.load(),button->HeldDuration());
             if(!active) openingPadBlock=code==9?0x10000u:code==10?0x20000u:code;
+            if(PadIsSubkey(code))subkeyState.Use(false,code,0);
             command=active?2:1; QueueTick();
         }
         // In the open gallery, View's short press belongs to columns; the
         // existing hold detector above still owns opening/closing.
-        if(code==32 && active && padHoldSeconds.load()>0 && autoGamepad!=32 &&
+        if(code==32 && active && padHoldSeconds.load()>0 && !SinglePadShortcut(32,autoGamepad,gamepadSubkeys[1]) &&
            capturePads[0]!=32 && capturePads[1]!=32 && capturePads[2]!=32)return true;
-        return false;
+        return deferPad || gamepadSubkeys[0]!=0;
     }
-    if(device==RE::INPUT_DEVICE::kGamepad && code==32 && active && gamepadHotkey!=32 && autoGamepad!=32 &&
+    if(deferPad)return true;
+    if(device==RE::INPUT_DEVICE::kGamepad && code==32 && active && !SinglePadShortcut(32,gamepadHotkey,gamepadSubkeys[0]) && !SinglePadShortcut(32,autoGamepad,gamepadSubkeys[1]) &&
        capturePads[0]!=32 && capturePads[1]!=32 && capturePads[2]!=32)return true;
     // Start is a gallery shortcut only when no user binding owns it.
     if(device==RE::INPUT_DEVICE::kGamepad && code==16 && active &&
-       gamepadHotkey!=16 && autoGamepad!=16 && capturePads[0]!=16 && capturePads[1]!=16 && capturePads[2]!=16) return true;
-    if(device!=RE::INPUT_DEVICE::kKeyboard || !button->IsDown()) return false;
-    if(autoKeyboard && code==autoKeyboard && HotkeyChord::Matches(autoModifiers.load(),HeldKeyboardModifiers() & ~HotkeyChord::ModifierForKey(code))) {
+       !SinglePadShortcut(16,gamepadHotkey,gamepadSubkeys[0]) && !SinglePadShortcut(16,autoGamepad,gamepadSubkeys[1]) && capturePads[0]!=16 && capturePads[1]!=16 && capturePads[2]!=16) return true;
+    if(device!=RE::INPUT_DEVICE::kKeyboard) return false;
+    if(autoKeyboard && code==autoKeyboard && SubkeyKeyboardPress(code,keyboardSubkeys[1],down,pressed) && HotkeyChord::Matches(autoModifiers.load()|HotkeyChord::ModifierForKey(keyboardSubkeys[1]),SubkeyMods(code,HeldKeyboardModifiers() & ~HotkeyChord::ModifierForKey(code)))) {
         autoToggleRequested=true;return true;
     }
-    if(active && photoRetakeActive && captureKeys[0] && code==captureKeys[0]) {
+    if(active && photoRetakeActive && captureKeys[0] && code==captureKeys[0] && SubkeyKeyboardPress(code,0,down,pressed)) {
         if(!saveBusy.exchange(true)) photoRetakeCaptureRequested=true;
         return true;
     }
-    for(unsigned action=0;action<3;++action) if (active && !photoRetakeActive && !editPending && captureAllowed && captureKeys[action] && code==captureKeys[action]) {
+    for(unsigned action=0;action<3;++action) if (active && !photoRetakeActive && !editPending && captureAllowed && captureKeys[action] && code==captureKeys[action] && SubkeyKeyboardPress(code,0,down,pressed)) {
         if (!saveBusy.exchange(true)) {
             { std::scoped_lock lock(presetsMutex); requestedName.clear(); }
             command = action==0?3:action==1?5:6; QueueTick();
@@ -1606,13 +1702,21 @@ bool __stdcall Input(RE::InputEvent* event) {
         return true;
     }
     if(active && code==1 && organizerInputActive.load()) return false; // Let the organizer handle Escape without closing the studio.
-    if ((code == hotkey && HotkeyChord::Matches(keyboardModifiers.load(),HeldKeyboardModifiers() & ~HotkeyChord::ModifierForKey(code))) || (active && code == 1)) {
+    if ((code == hotkey && SubkeyKeyboardPress(code,keyboardSubkeys[0],down,pressed) && HotkeyChord::Matches(keyboardModifiers.load()|HotkeyChord::ModifierForKey(keyboardSubkeys[0]),SubkeyMods(code,HeldKeyboardModifiers() & ~HotkeyChord::ModifierForKey(code)))) || (active && code == 1 && down)) {
         GALLERY_DIAG("OG-OPEN-DIAG keyboard-toggle code={} active={}",code,active.load());
         if(!active) galleryPadPointer=false;
         command = active ? 2 : 1;
         // Closing must also work if the next UI render callback never arrives.
         QueueTick();
         return true;
+    }
+    // A shared prefix with an owned single-key action waits for release;
+    // do not leak its initial press into the game's own action mapping.
+    if(down && KeyboardIsSubkey(code)) {
+        if((code==hotkey && !keyboardSubkeys[0] && HotkeyChord::Matches(keyboardModifiers,HeldKeyboardModifiers() & ~HotkeyChord::ModifierForKey(code))) ||
+           (code==autoKeyboard && !keyboardSubkeys[1] && HotkeyChord::Matches(autoModifiers,HeldKeyboardModifiers() & ~HotkeyChord::ModifierForKey(code))) ||
+           (!active && code==Launcher::key && !Launcher::keySub && HotkeyChord::Matches(Launcher::modifiers,HeldKeyboardModifiers() & ~HotkeyChord::ModifierForKey(code))))return true;
+        if(active && captureAllowed && !editPending && (code==captureKeys[0] || code==captureKeys[1] || code==captureKeys[2]))return true;
     }
     return false;
 }
@@ -1654,7 +1758,7 @@ void Message(SKSE::MessagingInterface::Message* message) {
             if(std::filesystem::exists(settingsFile)) {
                 const auto s=ReadStudioSettings(settingsFile);
                 weaponDisplay=ReadWeaponDisplaySettings(weaponDisplayFile);savedWeaponDisplay=weaponDisplay;
-                distance=s.distance; height=s.height; orbit=s.orbit; pitch=s.pitch; fov=s.fov; lateral=s.lateral; elevation=s.elevation; gridColumns=s.columns; showNames=s.showNames; showCounts=s.showCounts; language=s.language; allowFreeCamera=s.allowFreeCamera; addMissing=s.addMissing; partialSlots=s.headSlots; startupTab=s.startupTab; detachedPreview=s.detachedPreview; previewRect=s.previewRect; followerTargeting=s.followerTargeting; preferEnchanted=s.preferEnchanted;defaultUpgradeReproduction=s.reproduceUpgrades;skipUpgradePrompt=s.skipUpgradePrompt; portraitThumbnails=s.portraitThumbnails; cleanupCompatibility=s.cleanupCompatibility; allowCombatGallery=s.allowCombatGallery; compactGallery=s.compactGallery; reclaimRenamedGeneratedItems=s.reclaimRenamedGeneratedItems; uiZoom=s.uiZoom; fullOutfitToggle=s.fullOutfitToggle;keepTransmogOnEquip=s.keepTransmogOnEquip;removeUnspecifiedShield=s.removeUnspecifiedShield;clearUnlinkedWeapons=s.clearUnlinkedWeapons;replenishWeaponAmmo=s.replenishAmmo;pauseForBathing=s.pauseForBathing;bathingRecoverySeconds=s.bathingRecoverySeconds; upscalerCompatibility=s.upscalerCompatibility; showEquipmentTools=s.showEquipmentTools; hoverVariations=s.hoverVariations; uiBackgroundOpacity=s.uiBackgroundOpacity;
+                distance=s.distance; height=s.height; orbit=s.orbit; pitch=s.pitch; fov=s.fov; lateral=s.lateral; elevation=s.elevation; gridColumns=s.columns; showNames=s.showNames; showCounts=s.showCounts; language=s.language; allowFreeCamera=s.allowFreeCamera; addMissing=s.addMissing; partialSlots=s.headSlots; startupTab=s.startupTab; detachedPreview=s.detachedPreview; previewRect=s.previewRect; followerTargeting=s.followerTargeting; preferEnchanted=s.preferEnchanted;defaultUpgradeReproduction=s.reproduceUpgrades;skipUpgradePrompt=s.skipUpgradePrompt; portraitThumbnails=s.portraitThumbnails; cleanupCompatibility=s.cleanupCompatibility; allowCombatGallery=s.allowCombatGallery; compactGallery=s.compactGallery; reclaimRenamedGeneratedItems=s.reclaimRenamedGeneratedItems; uiZoom=s.uiZoom; fullOutfitToggle=s.fullOutfitToggle;keepTransmogOnEquip=s.keepTransmogOnEquip;removeUnspecifiedShield=s.removeUnspecifiedShield;clearUnlinkedWeapons=s.clearUnlinkedWeapons;clearUnspecifiedSpells=s.clearUnspecifiedSpells;replenishWeaponAmmo=s.replenishAmmo;tryOnFillSlots=s.tryOnFillSlots;tryOnMixColors=s.tryOnMixColors;tryOnWithWeapons=s.tryOnWithWeapons;tryOnRandomHead=s.tryOnRandomHead;pauseForBathing=s.pauseForBathing;bathingRecoverySeconds=s.bathingRecoverySeconds; upscalerCompatibility=s.upscalerCompatibility; showEquipmentTools=s.showEquipmentTools; hoverVariations=s.hoverVariations; uiBackgroundOpacity=s.uiBackgroundOpacity;
                 SKSE::log::info("Loaded persistent studio settings");
                 if(s.followerTargetingMigrationPending) {
                     try {
@@ -1675,6 +1779,7 @@ void Message(SKSE::MessagingInterface::Message* message) {
             if(std::filesystem::exists(inputSettingsFile)) {
                 auto keys=ReadInputSettings(inputSettingsFile);
                 autoKeyboard=keys.autoKeyboard;autoModifiers=keys.autoModifiers;autoGamepad=keys.autoGamepad;autoHoldSeconds=keys.autoHoldSeconds;
+                for(unsigned n=0;n<2;++n){keyboardSubkeys[n]=keys.keyboardSubkeys[n];gamepadSubkeys[n]=keys.gamepadSubkeys[n];}
                 hotkey=keys.keyboard; keyboardModifiers=keys.keyboardModifiers; gamepadHotkey=keys.gamepad; padHoldSeconds=keys.holdSeconds;
                 for(unsigned n=0;n<3;++n) {captureKeys[n]=keys.captureKeys[n];capturePads[n]=keys.capturePads[n];}
             }
@@ -1699,7 +1804,7 @@ void Message(SKSE::MessagingInterface::Message* message) {
     case SKSE::MessagingInterface::kPostLoadGame:
         Launcher::Reset();
         ClearAllTransmog();
-        ++epoch; physicalPadHeld=0; openingPadBlock=0; ResetGalleryPadInput("postload"); autoToggleRequested=false; command=0; verificationTicks=0; ResetAutoOutfits();
+        ++epoch; ++subkeyReset;physicalPadHeld=0; openingPadBlock=0; ResetGalleryPadInput("postload"); autoToggleRequested=false; command=0; verificationTicks=0; ResetAutoOutfits();
         if(message->data) StartTransmogRestore(); else ResetTransmogPersistence();
         ready=window!=nullptr; break;
     case SKSE::MessagingInterface::kNewGame:
@@ -1707,7 +1812,7 @@ void Message(SKSE::MessagingInterface::Message* message) {
         ResetWeaponPreview();
         ResetTransmogPersistence();
         ClearAllTransmog();
-        ++epoch; physicalPadHeld=0; openingPadBlock=0; ResetGalleryPadInput("postload/newgame"); autoToggleRequested=false; command = 0; verificationTicks=0; ResetAutoOutfits(); ready = window != nullptr; break;
+        ++epoch; ++subkeyReset;physicalPadHeld=0; openingPadBlock=0; ResetGalleryPadInput("postload/newgame"); autoToggleRequested=false; command = 0; verificationTicks=0; ResetAutoOutfits(); ready = window != nullptr; break;
     default: break;
     }
 }
@@ -1722,9 +1827,9 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     spdlog::set_default_logger(logger);
     spdlog::set_level(spdlog::level::info);
     spdlog::flush_on(spdlog::level::info);
-    SKSE::log::info("OutfitGallery release=2.3.2; equipment acquisition, random try-on, customization and reroll; 2.0.1 compatibility fixes retained");
+    SKSE::log::info("OutfitGallery release=2.3.3; equipment acquisition, random try-on, customization and reroll; 2.0.1 compatibility fixes retained");
     const auto dllVersion=SKSEPlugin_Version.GetVersion();
-    SKSE::log::info("OutfitGallery DLL metadata={}.{}.{}.{} (release 2.3.2)",dllVersion[0],dllVersion[1],dllVersion[2],dllVersion[3]);
+    SKSE::log::info("OutfitGallery DLL metadata={}.{}.{}.{} (release 2.3.3)",dllVersion[0],dllVersion[1],dllVersion[2],dllVersion[3]);
     const auto runtime=skse->RuntimeVersion();
     const auto supported=SKSEPlugin_Version.GetRuntimeCompatibility().GetCompatibleRuntimeVersions();
     if(std::none_of(supported.begin(),supported.end(),[&](const auto& version){return static_cast<REL::Version>(version)==runtime;})) {
@@ -1739,8 +1844,8 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     Gallery::saveHotkey = GetPrivateProfileIntW(L"Input", L"SaveHotkey", 67, ini.c_str());
     Gallery::captureKeys[0]=Gallery::saveHotkey;
     Gallery::gamepadHotkey = GetPrivateProfileIntW(L"Input", L"GamepadHotkey", 32, ini.c_str());
-    SKSE::log::info("OutfitGallery 2.3.2");
-    SKSE::log::info("OutfitGallery 2.3.2 (CommonLib 10.1.0); runtime {}; key={}", runtime.string(), Gallery::hotkey.load());
+    SKSE::log::info("OutfitGallery 2.3.3");
+    SKSE::log::info("OutfitGallery 2.3.3 (CommonLib 10.1.0); runtime {}; key={}", runtime.string(), Gallery::hotkey.load());
     return SKSE::GetMessagingInterface()->RegisterListener(Gallery::Message);
 }
 

@@ -1,0 +1,27 @@
+Outfit Gallery 2.3.3 / metadata 2.3.3.0 / 2026-11-30
+
+Fresh MSVC Release build and 73 selected tests passed.
+TrashVirtualPathSafety excluded for its documented managed-workspace fixture
+limitation, not counted passing. Includes actual ImGui launcher/organizer and
+variation stacking/input tests, partial spell/voice policies, hand-clear policy,
+pages/subkeys/settings, automatic random outfits and follower isolation, original
+PNG crop/live-preview checks, optional SVG rasterization and WARP GPU readback.
+Release preparation changes only version metadata/labels and documentation.
+All other functional source, tests, dependencies, default INI and translation
+files match user-confirmed 2.3.3-pngii-icons-test1 exactly. Earlier B routing,
+random automation and ordinary/transmog operation were user-confirmed; the
+optional icon trial also received user gameplay confirmation.
+All ten installed PNGII 1.0.6 standard SVGs passed local CPU rendering in the
+baseline trial. Neither those source assets nor the resulting images are here.
+Gameplay evidence primarily Steam 1.6.1170. Other accepted executables/modlists
+were not equally tested; GOG remains untested. This release-labelled DLL has
+not received a separate gameplay run. No deployment, launch, Git sync or upload.
+SKSE export triad, packed metadata, object timestamps, source equality, archived
+document hashes, license inclusion, ZIP bytes/CRC and old ZIP hashes verified.
+Runtime contains one DLL, default OutfitGallery.ini, public documentation,
+translation template and licenses. It contains no SMF configuration, PNGII DLL,
+SVG/PNG/SWF/BSA artwork, user photos/presets/live settings/logs/saves or test EXEs.
+The source archive has the full matching source/dependencies and historical
+trial documentation, with no SkyUI/PNGII art. NanoSVG source/license retained.
+
+DLL SHA256: F824B74DBCF9BD28FC7FEA70C084C73E985EC5985132074F7998B79B51458C8D

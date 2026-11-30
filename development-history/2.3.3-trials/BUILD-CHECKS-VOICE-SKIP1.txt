@@ -1,0 +1,17 @@
+OutfitGallery 2.3.3-voice-skip-test1 / metadata 2.3.3.15
+Release build and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known fixture limitation and not counted passing.
+Shared voice icon renderer now reserves bottom-row slot beside the left-hand
+icon; real ImGui tests cover both hand marks plus voice, including 24px width.
+Application skips unavailable/unlearned optional voice only when other items
+remain. Available voice still applies; registration remains strict.
+No available voice and no items after ammunition filtering rejects before any
+equipment mutation. Voice-only unavailable request cannot clear hands.
+Null skipped voice follows existing no-op ApplyVoice and preserves selection.
+Original preset metadata unchanged; no learning, unlock, add/remove/dispel.
+Policy tests cover optional/strict and remaining/empty combinations.
+Prior hand-specific spell cleanup, settings move, icons, input/pages/pause,
+registration schema and generation/reclaim implementation retained.
+Native behavior and placement remain pending in-game user confirmation.
+SKSE triad/version, object freshness, ZIP CRC/bytes and old hashes verified.
+No live deployment/config mutation, launch, Git operation or publication.

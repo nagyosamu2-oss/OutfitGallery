@@ -1,0 +1,24 @@
+OutfitGallery 2.3.3 final preparation / metadata 2.3.3.0 / 2026-11-30
+
+Fresh MSVC Release DLL build and 74 selected tests passed. TrashVirtualPathSafety
+retains the documented managed-workspace fixture exclusion, not counted passing.
+All implementation/tests/translations/default INI and dependencies match the
+user-confirmed 2.3.3-hotkey-layout-test2 except version metadata/labels.
+User confirmed compact shortcut UI and selected hotkey-layout-test2 with its
+original Capture keys heading. Main keyboard disabling is excluded. Existing
+Shift/Ctrl/Alt modifiers and optional subkey handling remain unchanged.
+User also confirmed bound switching and launcher help/category tab usability.
+This release-labelled DLL has not received a separate gameplay run.
+
+Tests include actual ImGui editor help, tab clicking and LB/RB, popup/binding
+input guards, drag/drop, pages/subkeys, B input ownership, partial magic/voice,
+bound snapshot safety, automation, SVG rasterization and WARP GPU readback.
+Existing unrelated compiler shadowing/deprecation warnings remain.
+
+SKSE exports, packed version, object timestamps, baseline source equality,
+licenses, ZIP contents/CRC and previous archive hashes verified. No artwork,
+SMF configuration, user data, logs/saves or test executables are bundled.
+PNG Icon Injector is optional and separately installed. Old ZIPs are preserved.
+No deployment, game launch, Git synchronization or upload/publication performed.
+
+DLL SHA256: 17098A056850C550CE0FD6821F9298670F1665DBF220969D4F933A5BEFB86B5E

@@ -1,0 +1,16 @@
+OutfitGallery 2.3.3-variation-back-test2 / metadata 2.3.4.7
+Release DLL built; 3 focused tests passed: VariationGroupingAndHover,
+VariationWindowStacking, AutomaticRandomOutfits. Added native gesture regression
+using the real BackPressOwner, HoldButton and SubkeyState policies: B down owns
+the press, collapse occurs once, a hold remains consumed after renderer collapse,
+release cannot emit a deferred B tap, and a fresh subsequent hold still works.
+Tests cover B as both .6s menu toggle and deferred navigation subkey, holding
+through 2 seconds, and not stealing a press that began without an expansion.
+Source order verifies capture precedes deferred release and menu-hold routing.
+Renderer publishes an atomic availability flag and receives a single collapse
+request; input thread never reads UI objects or directly mutates renderer state.
+Existing A/equip and rendered strip input code byte-identical to test1.
+Equipment, random outfits, launcher, icons and persistence unchanged.
+Regular log records native capture and renderer collapse for follow-up diagnosis.
+Exports/version/object freshness/ZIP CRC and old ZIP hashes verified.
+In-game behavior pending confirmation. No live deployment, launch or Git action.

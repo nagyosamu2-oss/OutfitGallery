@@ -44,3 +44,35 @@ JSON persistence uses nlohmann/json (MIT); notice: LICENSES/nlohmann-json.txt.
 
 ## 2.1.0 equipment tools
 Random try-on, part customization, inventory acquisition, name matching and their tests are project code produced with substantial AI assistance. The archive contains no outfit meshes, textures, plugin records, generated user photos, or third-party item-menu implementation.
+
+## Optional PNG Icon Injector standard assets
+
+This package ships no SkyUI, Psychosteve or PNG Icon Injector artwork.
+It optionally reads the user's installed SVG/PNG files at
+Data/Interface/PNGIconInjector/base/. PNG Icon Injector must be installed/enabled
+separately for those files to be available; no DLL or asset pack is redistributed.
+No PNGII API or implementation code is used. Credit: rijosan, SVG and PNG Icon Injector:
+https://www.nexusmods.com/skyrimspecialedition/mods/196710
+Local raster exports used by earlier appearance trials are excluded from both archives.
+
+## NanoSVG
+
+The SVG parser/rasterizer by Mikko Mononen is bundled under its zlib-style notice
+(LICENSES/NanoSVG.txt), with notices retained in both headers. Exact copies come
+from Wheeler commit 5124a10a24a841886fa3a16510764325f37c69f8,
+src/include/lib/nanosvg.h and nanosvgrast.h. File hashes are retained in
+third_party/nanosvg/provenance.json. No changes to these copied headers.
+The bounded in-memory loading, centering, texture creation and optional selection
+code are Outfit Gallery code. No extracted artwork or conversion output is distributed.
+
+## Hand-specific spell unequip
+
+The engine wrapper signature and SE/AE Address Library pair (37947,38903)
+were cross-checked against dTry's Wheeler, BSD-3-Clause, commit
+5124a10a24a841886fa3a16510764325f37c69f8,
+`src/bin/Utilities/Utils.cpp`, `Utils::Slot::UnEquipSpell`.
+Source: https://github.com/D7ry/wheeler/blob/5124a10a24a841886fa3a16510764325f37c69f8/src/bin/Utilities/Utils.cpp
+Retained license: `LICENSES/Wheeler-BSD-3-Clause.txt`.
+The scoped wrapper uses the existing equipment manager, hand 0=left/1=right;
+no dummy item, direct game-field write, spell forgetting, cast or dispel.
+No dependency on Wheeler is introduced.

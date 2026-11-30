@@ -1,0 +1,16 @@
+OutfitGallery 2.3.3-auto-random-test1 / metadata 2.3.4.5
+Release DLL built; 72 selected tests passed. TrashVirtualPathSafety remains
+excluded for the previously documented fixture limitation, not counted as pass.
+New AutomaticRandomOutfits test covers eligibility, trash/partial/weapon/bathing
+exclusions, tab deletion/membership changes, avoiding immediate repeats,
+one/zero candidates, clothing-only immutable copies, no rerolls on unchanged
+or menu-blocked conditions, manual priority, existing fallback, mixed fixed and
+random persistence, and follower persistence. Existing auto/follower/craft/bath,
+input/launcher/organizer/equipment/translation suites also passed.
+Translation key allowlist synchronized, including prior bound-weapon guidance.
+Selection occurs only inside accepted automatic attempts. Follower arrival
+repairs reuse the selected outfit. Random combat base never applies its link.
+No new hooks, tasks, polling loops, assets, casts or inventory APIs introduced.
+SKSE triad/version, object freshness, ZIP CRC/bytes and old ZIP hashes verified.
+In-game appearance and runtime behavior pending user confirmation. No live
+deployment/config writes, game launch, Git operations or publication performed.

@@ -1,3 +1,4 @@
+#include "WeaponPairPolicy.h"
 #include "ManagedItems.h"
 #include "UpgradeReproduction.h"
 #include <RE/T/TESUniqueIDChangeEvent.h>
@@ -466,14 +467,14 @@ std::uint16_t FindSmithingInstance(RE::Actor* actor,RE::TESBoundObject* obj,cons
     GALLERY_DIAG("OG-SMITHING select actor={:08X} form={:08X} uid={} originalScope={} health={}",actor->GetFormID(),obj->GetFormID(),selected,original,recipe.health);
     return selected;
 }
-static std::uint16_t PrepareSmithingInstanceImpl(RE::Actor* actor,RE::TESBoundObject* obj,const SmithingRecipe& recipe,bool allowGeneration,const std::string& enchantment,bool weaponGeneration) {
+static std::uint16_t PrepareSmithingInstanceImpl(RE::Actor* actor,RE::TESBoundObject* obj,const SmithingRecipe& recipe,bool allowGeneration,const std::string& enchantment,bool weaponGeneration,int expectedWeaponCount=0) {
     if(!weaponGeneration)if(const auto existing=FindSmithingInstance(actor,obj,recipe,enchantment)) return existing;
     if(!allowGeneration) throw std::runtime_error(enchantment.empty()?"Registered smithing item is missing; enable Add missing base items to reproduce it":"Registered enchanted item is missing; enable Add missing base items to reproduce it");
     if(!actor || !obj || (!obj->As<RE::TESObjectARMO>() && !(weaponGeneration && obj->As<RE::TESObjectWEAP>() && enchantment.empty())) || (!ValidSmithing(recipe.health) && !(recipe.health==1.f && (!enchantment.empty() || weaponGeneration)))) throw std::runtime_error("Invalid smithing reproduction request");
     const auto beforeInventory=actor->GetInventory([obj](RE::TESBoundObject& candidate){return &candidate==obj;});
     const auto beforeEntry=beforeInventory.find(obj);
     const int beforeCount=beforeEntry==beforeInventory.end()?0:std::max(0,beforeEntry->second.first);
-    if(weaponGeneration && beforeCount!=0)throw std::runtime_error("Weapon inventory changed before smithing generation");
+    if(weaponGeneration && beforeCount!=expectedWeaponCount)throw std::runtime_error("Weapon inventory changed before smithing generation");
     std::set<std::pair<std::uint32_t,std::uint16_t>> beforeIDs;
     if(beforeEntry!=beforeInventory.end() && beforeEntry->second.second && beforeEntry->second.second->extraLists)
         for(auto* e:*beforeEntry->second.second->extraLists) if(e) if(const auto* uid=e->GetByType<RE::ExtraUniqueID>()) beforeIDs.emplace(uid->baseID,uid->uniqueID);
@@ -603,6 +604,20 @@ std::uint16_t PrepareWeaponSmithingInstance(RE::Actor* actor,RE::TESBoundObject*
     // post-add checks and claim handling as armor. No custom enchantment recipe.
     // Base health 1 uses identity allocation only; it adds no ExtraHealth.
     return PrepareSmithingInstanceImpl(actor,obj,SmithingRecipe{health},true,{},true);
+}
+std::uint16_t PrepareWeaponPairInstance(RE::Actor* actor,RE::TESBoundObject* obj,float health,int expectedOwned) {
+    if(!actor || !obj)throw std::runtime_error("Invalid weapon pair request");
+    const auto inventory=actor->GetInventory([&](RE::TESBoundObject& candidate){return &candidate==obj;});
+    const auto it=inventory.find(obj);const int count=it==inventory.end()?0:it->second.first;
+    const auto* weapon=obj->As<RE::TESObjectWEAP>();
+    const bool supported=weapon && weapon->GetPlayable() && !weapon->IsBound() &&
+        !weapon->IsTwoHandedSword() && !weapon->IsTwoHandedAxe() && !weapon->IsBow() && !weapon->IsCrossbow();
+    const bool ordinary=(obj->GetFormID()>>24)!=0xFF && !obj->IsDeleted() && !obj->IsIgnored();
+    if(!WeaponPairPolicy::CreationAllowed(actor->GetFormID()==0x14,ordinary,supported,count,expectedOwned))
+        throw std::runtime_error("Weapon pair inventory changed before generation");
+    // Adds one runtime-sized extra list at a time. The same existing proof
+    // rejects merging into old possessions and verifies the new singleton UID.
+    return PrepareSmithingInstanceImpl(actor,obj,SmithingRecipe{health},true,{},true,expectedOwned);
 }
 void BeginManagedAddition(RE::Actor* actor) {
     if(actor) {std::scoped_lock lock(ledgerMutex); ledger.Begin(actor->GetFormID()); std::erase_if(pendingNames,[&](const auto& n){return n.first.first==actor->GetFormID();}); std::erase_if(generatedEvidence,[&](const auto& e){return e.first.first==actor->GetFormID();});}
@@ -754,6 +769,17 @@ void TrackNewManagedItems(RE::Actor* actor, bool compatibility, bool weaponDiagn
             SKSE::log::info("Tracking gallery item {:08X}, instance {}, actor {:08X}",obj->GetFormID(),id,actor->GetFormID());
         }
     }
+}
+bool HasManagedInstanceClaim(RE::Actor* actor,RE::TESBoundObject* object,std::uint16_t expected) {
+    if(!actor || !object || !expected)return false;
+    const auto inventory=actor->GetInventory([&](RE::TESBoundObject& candidate){return &candidate==object;});
+    const auto found=inventory.find(object);unsigned matches{};
+    if(found==inventory.end() || found->second.first<=0 || !found->second.second || !found->second.second->extraLists)return false;
+    for(auto* extra:*found->second.second->extraLists)if(extra && extra->GetCount()==1)
+        if(const auto* uid=extra->GetByType<RE::ExtraUniqueID>();uid && uid->baseID==actor->GetFormID() && uid->uniqueID==expected)++matches;
+    if(matches!=1)return false;
+    std::scoped_lock lock(ledgerMutex);
+    return ledger.items.contains({object->GetFormID(),actor->GetFormID(),expected});
 }
 bool HasManagedItemClaim(RE::Actor* actor,RE::TESBoundObject* object) {
     if(!actor || !object)return false;

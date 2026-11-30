@@ -1,4 +1,4 @@
-# Building Outfit Gallery 2.3.2
+# Building Outfit Gallery 2.3.3
 
 Use Windows x64, Visual Studio 2022 Build Tools, CMake/Ninja, and the compatible
 CommonLibSSE-NG 10.1.0 source or static bundle used by this project. Do not switch
@@ -50,3 +50,5 @@ Publish matching runtime and source ZIPs with the included license notices.
 Exclude generated photos, user JSON, saves, local logs and build outputs.
 The source archive retains previous development documents as history, rather
 than presenting trial-only instructions as the current README.
+
+NanoSVG parser/rasterizer headers are vendored in third_party/nanosvg with their license/provenance. PNGII itself and its assets are not build dependencies or redistribution contents. The optional standard SVG test uses synthetic artwork by default; installed-art checks are local-only and never packaged.

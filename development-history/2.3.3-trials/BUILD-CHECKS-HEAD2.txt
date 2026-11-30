@@ -1,0 +1,14 @@
+Outfit Gallery 2.3.3-head-test2 / metadata 2.3.3.2 / 2026-11-28
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known environment fixture limitation, not counted passing.
+Four try-on preferences now use the existing StudioSettings.json writer and
+startup loader: fill slots, mix colors, include weapons, randomize head.
+Checkbox changes force the existing settings save; local static flags were
+replaced with startup-restored renderer preferences. All legacy defaults OFF.
+Preset tests cover all 16 combinations through disk serialization, legacy
+missing fields, partially populated files and malformed boolean rejection.
+Source comparison proves draw/filter/apply logic and popup layout unchanged.
+Native equipment, transmog, launcher and identity code remain byte-identical.
+Exports, metadata, object timestamps, archive bytes/CRC and previous archives
+checked. In-game restart verification pending. No deployment, live settings
+edit, Git sync or upload performed.

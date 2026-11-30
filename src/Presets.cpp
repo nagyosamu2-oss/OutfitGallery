@@ -1,4 +1,6 @@
 #include "Presets.h"
+#include "AutoRandom.h"
+#include "HotkeyChord.h"
 #include "WeaponSmithingPolicy.h"
 #include "AppearanceSuspend.h"
 #include "UiScale.h"
@@ -24,6 +26,7 @@ static void ValidateAutoSlots(const AutoOutfitSlots& slots) {
     if(!slots[28].empty() && !slots[29].empty())throw std::runtime_error("Choose only one cold outfit rule");
     for(const auto& photo:slots) {
         if(photo.empty()) continue;
+        if(AutoRandom::IsRandom(photo) && !AutoRandom::CategoryID(photo))throw std::runtime_error("Invalid random outfit tab");
         if(photo.size()>240 || photo.find_first_of("/\\:")!=std::string::npos || photo.find('\0')!=std::string::npos ||
            photo=="." || photo==".." || std::filesystem::path(photo).extension()!=".png")
             throw std::runtime_error("Invalid auto outfit photo");
@@ -104,22 +107,29 @@ bool SameEquipment(const Preset& a,const Preset& b) {
     auto keys=[](const Preset& p) {
         std::multiset<std::string> result;
         for(const auto& i:p.items) {auto plugin=i.plugin; std::transform(plugin.begin(),plugin.end(),plugin.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));}); result.insert(plugin+":"+std::to_string(i.localID)+":"+i.kind+":"+i.hand);}
+        if(p.shout) {auto plugin=p.shout->plugin;std::transform(plugin.begin(),plugin.end(),plugin.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});result.insert(plugin+":"+std::to_string(p.shout->localID)+":"+p.shout->kind);}
         return result;
     };
     return keys(a)==keys(b);
 }
 void CheckInput(const InputSettings& s) {
     if(s.autoModifiers>7 || (s.autoKeyboard && (s.autoKeyboard<2 || s.autoKeyboard>255))) throw std::runtime_error("Invalid auto panel key");
-    if(s.autoKeyboard && s.autoKeyboard==s.keyboard && s.autoModifiers==s.keyboardModifiers) throw std::runtime_error("Auto panel key conflicts with Gallery");
-    if(s.autoGamepad && s.autoGamepad==s.gamepad) throw std::runtime_error("Auto panel button conflicts with Gallery");
+    if(HotkeyChord::SameBinding(s.autoKeyboard,s.autoModifiers,s.keyboardSubkeys[1],s.keyboard,s.keyboardModifiers,s.keyboardSubkeys[0])) throw std::runtime_error("Auto panel key conflicts with Gallery");
+    if(s.autoGamepad && s.autoGamepad==s.gamepad && s.gamepadSubkeys[0]==s.gamepadSubkeys[1]) throw std::runtime_error("Auto panel button conflicts with Gallery");
     if(s.keyboardModifiers>7) throw std::runtime_error("Invalid keyboard modifiers");
-    std::set<unsigned> usedKeys{s.keyboard},usedPads{1,2,4,8,9,10,128,256,512,4096,8192};
-    if(s.gamepad) usedPads.insert(s.gamepad);
-    if(s.autoKeyboard) usedKeys.insert(s.autoKeyboard);
-    if(s.autoGamepad) usedPads.insert(s.autoGamepad);
+    std::set<unsigned> usedKeys,usedPads{1,2,4,8,9,10,128,256,512,4096,8192};
+    if(!s.keyboardSubkeys[0])usedKeys.insert(s.keyboard);
+    if(s.gamepad && !s.gamepadSubkeys[0]) usedPads.insert(s.gamepad);
+    if(s.autoKeyboard && !s.keyboardSubkeys[1]) usedKeys.insert(s.autoKeyboard);
+    if(s.autoGamepad && !s.gamepadSubkeys[1]) usedPads.insert(s.autoGamepad);
     for(auto key:s.captureKeys) if(key && (key<2 || key>255 || !usedKeys.insert(key).second)) throw std::runtime_error("Capture key conflicts with another action.");
     for(auto key:s.capturePads) if(key && ((key!=16 && key!=32 && key!=64 && key!=16384 && key!=32768) || !usedPads.insert(key).second)) throw std::runtime_error("Capture button is reserved or already assigned.");
     const std::set<unsigned> buttons{0,1,2,4,8,9,10,16,32,64,128,256,512,4096,8192,16384,32768};
+    for(unsigned n=0;n<2;++n) {
+        const unsigned key=n?s.autoKeyboard:s.keyboard,pad=n?s.autoGamepad:s.gamepad;
+        if(s.keyboardSubkeys[n] && (s.keyboardSubkeys[n]<2 || s.keyboardSubkeys[n]>255 || s.keyboardSubkeys[n]==key))throw std::runtime_error("Invalid shortcut subkey");
+        if(!buttons.contains(s.gamepadSubkeys[n]) || (s.gamepadSubkeys[n] && s.gamepadSubkeys[n]==pad))throw std::runtime_error("Invalid shortcut subkey");
+    }
     if(!buttons.contains(s.autoGamepad) || !std::isfinite(s.autoHoldSeconds) || s.autoHoldSeconds<.4f || s.autoHoldSeconds>3.f) throw std::runtime_error("Invalid auto panel hold/button");
     if(s.keyboard<2 || s.keyboard>255 || !buttons.contains(s.gamepad) || !std::isfinite(s.holdSeconds) || s.holdSeconds<.4f || s.holdSeconds>3.f) throw std::runtime_error("Invalid hotkey settings");
 }
@@ -129,11 +139,11 @@ InputSettings ReadInputSettings(const std::filesystem::path& path) {
     if(j.at("schema").get<int>()!=1) throw std::runtime_error("Unsupported hotkey schema");
     if(j.contains("keyboardModifiers") && (!j.at("keyboardModifiers").is_number_integer() || j["keyboardModifiers"]<0 || j["keyboardModifiers"]>7))
         throw std::runtime_error("Invalid keyboard modifiers");
-    InputSettings s{j.at("keyboard"),j.at("gamepad"),j.at("holdSeconds")}; s.keyboardModifiers=j.value("keyboardModifiers",0u); s.captureKeys=j.value("captureKeys",s.captureKeys); s.capturePads=j.value("capturePads",s.capturePads); if(!j.contains("capturePads")) for(auto& key:s.capturePads) if(key==s.gamepad) key=0; if(!j.contains("captureKeys")) for(auto& key:s.captureKeys) if(key==s.keyboard) key=0; s.autoKeyboard=j.value("autoKeyboard",0u);s.autoModifiers=j.value("autoModifiers",0u);s.autoGamepad=j.value("autoGamepad",0u);s.autoHoldSeconds=j.value("autoHoldSeconds",.8f); CheckInput(s); return s;
+    InputSettings s{j.at("keyboard"),j.at("gamepad"),j.at("holdSeconds")}; s.keyboardModifiers=j.value("keyboardModifiers",0u); s.captureKeys=j.value("captureKeys",s.captureKeys); s.capturePads=j.value("capturePads",s.capturePads); if(!j.contains("capturePads")) for(auto& key:s.capturePads) if(key==s.gamepad) key=0; if(!j.contains("captureKeys")) for(auto& key:s.captureKeys) if(key==s.keyboard) key=0; s.autoKeyboard=j.value("autoKeyboard",0u);s.autoModifiers=j.value("autoModifiers",0u);s.autoGamepad=j.value("autoGamepad",0u);s.autoHoldSeconds=j.value("autoHoldSeconds",.8f);s.keyboardSubkeys=j.value("keyboardSubkeys",s.keyboardSubkeys);s.gamepadSubkeys=j.value("gamepadSubkeys",s.gamepadSubkeys); CheckInput(s); return s;
 }
 void WriteInputSettings(const InputSettings& s,const std::filesystem::path& path) {
     CheckInput(s);
-    Json j={{"schema",1},{"keyboard",s.keyboard},{"gamepad",s.gamepad},{"holdSeconds",s.holdSeconds},{"captureKeys",s.captureKeys},{"capturePads",s.capturePads},{"keyboardModifiers",s.keyboardModifiers},{"autoKeyboard",s.autoKeyboard},{"autoModifiers",s.autoModifiers},{"autoGamepad",s.autoGamepad},{"autoHoldSeconds",s.autoHoldSeconds}};
+    Json j={{"schema",1},{"keyboard",s.keyboard},{"gamepad",s.gamepad},{"holdSeconds",s.holdSeconds},{"captureKeys",s.captureKeys},{"capturePads",s.capturePads},{"keyboardModifiers",s.keyboardModifiers},{"autoKeyboard",s.autoKeyboard},{"autoModifiers",s.autoModifiers},{"autoGamepad",s.autoGamepad},{"autoHoldSeconds",s.autoHoldSeconds},{"keyboardSubkeys",s.keyboardSubkeys},{"gamepadSubkeys",s.gamepadSubkeys}};
     std::filesystem::create_directories(path.parent_path()); auto tmp=path; tmp+=".tmp";
     {std::ofstream out(tmp); out.exceptions(std::ios::failbit|std::ios::badbit); out<<j.dump(2); out.close();}
     if(!MoveFileExW(tmp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)) throw std::runtime_error("Could not save hotkeys");
@@ -160,7 +170,12 @@ StudioSettings ReadStudioSettings(const std::filesystem::path& path) {
     s.keepTransmogOnEquip=j.value("keepTransmogOnEquip",false);
     s.removeUnspecifiedShield=j.value("removeUnspecifiedShield",true);
     s.clearUnlinkedWeapons=j.value("clearUnlinkedWeapons",true);
+    s.clearUnspecifiedSpells=j.value("clearUnspecifiedSpells",true);
     s.replenishAmmo=j.value("replenishAmmo",false);
+    s.tryOnFillSlots=j.value("tryOnFillSlots",false);
+    s.tryOnMixColors=j.value("tryOnMixColors",false);
+    s.tryOnWithWeapons=j.value("tryOnWithWeapons",false);
+    s.tryOnRandomHead=j.value("tryOnRandomHead",false);
     s.pauseForBathing=j.value("pauseForBathing",true);
     s.bathingRecoverySeconds=NormalizeBathingRecoverySeconds(j.value("bathingRecoverySeconds",1.5f));
     s.upscalerCompatibility=j.value("upscalerCompatibility",false);
@@ -177,7 +192,7 @@ StudioSettings ReadStudioSettings(const std::filesystem::path& path) {
 }
 void WriteStudioSettings(const StudioSettings& s,const std::filesystem::path& path) {
     ValidateSettings(s);
-    Json j={{"schema",1},{"uiZoom",NormalizeUiZoom(s.uiZoom)},{"uiBackgroundOpacity",NormalizeUiBackgroundOpacity(s.uiBackgroundOpacity)},{"distance",s.distance},{"height",s.height},{"orbit",s.orbit},{"pitch",s.pitch},{"fov",s.fov},{"columns",s.columns},{"showNames",s.showNames},{"showCounts",s.showCounts},{"language",s.language},{"allowFreeCamera",s.allowFreeCamera},{"addMissing",s.addMissing},{"reproduceUpgrades",s.reproduceUpgrades},{"skipUpgradePrompt",s.skipUpgradePrompt},{"preferEnchanted",s.preferEnchanted},{"portraitThumbnails",s.portraitThumbnails},{"cleanupCompatibility",s.cleanupCompatibility},{"allowCombatGallery",s.allowCombatGallery},{"compactGallery",s.compactGallery},{"reclaimRenamedGeneratedItems",s.reclaimRenamedGeneratedItems},{"lateral",s.lateral},{"elevation",s.elevation},{"headSlots",s.headSlots},{"startupTab",s.startupTab},{"detachedPreview",s.detachedPreview},{"previewRect",s.previewRect},{"followerTargeting",s.followerTargeting},{"followerTargetingDefaultVersion",1},{"fullOutfitToggle",s.fullOutfitToggle},{"keepTransmogOnEquip",s.keepTransmogOnEquip},{"removeUnspecifiedShield",s.removeUnspecifiedShield},{"clearUnlinkedWeapons",s.clearUnlinkedWeapons},{"replenishAmmo",s.replenishAmmo},{"pauseForBathing",s.pauseForBathing},{"bathingRecoverySeconds",NormalizeBathingRecoverySeconds(s.bathingRecoverySeconds)},{"upscalerCompatibility",s.upscalerCompatibility},{"showEquipmentTools",s.showEquipmentTools},{"hoverVariations",s.hoverVariations}};
+    Json j={{"schema",1},{"uiZoom",NormalizeUiZoom(s.uiZoom)},{"uiBackgroundOpacity",NormalizeUiBackgroundOpacity(s.uiBackgroundOpacity)},{"distance",s.distance},{"height",s.height},{"orbit",s.orbit},{"pitch",s.pitch},{"fov",s.fov},{"columns",s.columns},{"showNames",s.showNames},{"showCounts",s.showCounts},{"language",s.language},{"allowFreeCamera",s.allowFreeCamera},{"addMissing",s.addMissing},{"reproduceUpgrades",s.reproduceUpgrades},{"skipUpgradePrompt",s.skipUpgradePrompt},{"preferEnchanted",s.preferEnchanted},{"portraitThumbnails",s.portraitThumbnails},{"cleanupCompatibility",s.cleanupCompatibility},{"allowCombatGallery",s.allowCombatGallery},{"compactGallery",s.compactGallery},{"reclaimRenamedGeneratedItems",s.reclaimRenamedGeneratedItems},{"lateral",s.lateral},{"elevation",s.elevation},{"headSlots",s.headSlots},{"startupTab",s.startupTab},{"detachedPreview",s.detachedPreview},{"previewRect",s.previewRect},{"followerTargeting",s.followerTargeting},{"followerTargetingDefaultVersion",1},{"fullOutfitToggle",s.fullOutfitToggle},{"keepTransmogOnEquip",s.keepTransmogOnEquip},{"removeUnspecifiedShield",s.removeUnspecifiedShield},{"clearUnlinkedWeapons",s.clearUnlinkedWeapons},{"replenishAmmo",s.replenishAmmo},{"tryOnFillSlots",s.tryOnFillSlots},{"tryOnMixColors",s.tryOnMixColors},{"tryOnWithWeapons",s.tryOnWithWeapons},{"tryOnRandomHead",s.tryOnRandomHead},{"clearUnspecifiedSpells",s.clearUnspecifiedSpells},{"pauseForBathing",s.pauseForBathing},{"bathingRecoverySeconds",NormalizeBathingRecoverySeconds(s.bathingRecoverySeconds)},{"upscalerCompatibility",s.upscalerCompatibility},{"showEquipmentTools",s.showEquipmentTools},{"hoverVariations",s.hoverVariations}};
     std::filesystem::create_directories(path.parent_path());
     auto tmp=path; tmp+=".tmp";
     {std::ofstream out(tmp,std::ios::binary|std::ios::trunc); out.exceptions(std::ios::badbit|std::ios::failbit); out<<j.dump(2); out.close();}
@@ -433,7 +448,7 @@ void WriteLibrary(const Library& l,const std::filesystem::path& path) {
     if(!MoveFileExW(tmp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)) throw std::runtime_error("Could not save library");
 }
 void Validate(const Preset& p) {
-    if (p.name.empty() || p.name.size() > 240 || (p.items.empty() && !p.bathingNude) || p.items.size() > 64)
+    if (p.name.empty() || p.name.size() > 240 || (p.items.empty() && !p.bathingNude && !p.shout) || p.items.size() > 64)
         throw std::runtime_error("Invalid preset name or item count");
     if (p.photo.empty() || p.photo.find_first_of("/\\:") != std::string::npos || std::filesystem::path(p.photo).extension() != ".png")
         throw std::runtime_error("Invalid preset photo path");
@@ -442,6 +457,13 @@ void Validate(const Preset& p) {
     const auto photoValid=[](const std::string& v){return v.size()<=240 && v.find_first_of("/\\:")==std::string::npos && v.find('\0')==std::string::npos && std::filesystem::path(v).extension()==".png";};
     if(!p.weaponPhoto.empty() && (!photoValid(p.weaponPhoto) || p.weapons || p.accessories || p.slotMask || p.bathingNude))throw std::runtime_error("Invalid weapon-set link");
     if(p.weapons && (p.accessories || p.slotMask || p.bathingNude || p.exchangeSlots || p.outfitItems || p.items.size()>4))throw std::runtime_error("Invalid weapon set");
+    if(p.shout) {
+        const auto& s=*p.shout;
+        if(!p.weapons || (s.kind!="shout" && s.kind!="power") || !s.hand.empty() || s.plugin.empty() || s.plugin.size()>260 ||
+           s.plugin.find_first_of("/\\:")!=std::string::npos || s.plugin.find('\0')!=std::string::npos ||
+           !s.localID || s.localID>0xFFFFFF || s.name.size()>512 || s.preferred.custom || s.smithing.health!=1.f || s.smithing.scope || s.smithing.id || !s.enchantment.empty())
+            throw std::runtime_error("Invalid registered shout");
+    }
     std::set<std::string> weaponHands;
     std::set<std::string> seen;
     for (const auto& i : p.items) {
@@ -449,8 +471,9 @@ void Validate(const Preset& p) {
         if((p.slotMask || p.accessories) && i.kind!="armor") throw std::runtime_error("Partial presets support armor slots only");
         if (i.plugin.empty() || i.plugin.size() > 260 || i.plugin.find_first_of("/\\:") != std::string::npos || !i.localID || i.localID > 0xFFFFFF)
             throw std::runtime_error("Invalid plugin or local FormID");
-        if ((i.kind != "armor" && i.kind != "weapon" && i.kind != "ammo") || (i.hand != "" && i.hand != "left" && i.hand != "right") || (i.kind != "weapon" && !(p.weapons && i.kind=="armor") && !i.hand.empty()))
+        if ((i.kind != "armor" && i.kind != "weapon" && i.kind != "ammo" && !(p.weapons && i.kind=="spell")) || (i.hand != "" && i.hand != "left" && i.hand != "right") || (i.kind != "weapon" && !(p.weapons && (i.kind=="armor" || i.kind=="spell")) && !i.hand.empty()))
             throw std::runtime_error("Unsupported item kind or hand");
+        if(i.kind=="spell" && (i.preferred.custom || i.smithing.health!=1.f || i.smithing.scope || i.smithing.id || !i.enchantment.empty() || !i.registeredName.base.empty() || !i.registeredName.display.empty()))throw std::runtime_error("Invalid spell item metadata");
         if(!i.enchantment.empty()) {
             const auto recipe=EnchantProbe::ParseSignature(i.enchantment);
             if(i.kind!="armor" || EnchantProbe::FloatBits(recipe[13])!=i.smithing.health)throw std::runtime_error("Enchantment/smithing recipe mismatch");
@@ -463,10 +486,11 @@ void Validate(const Preset& p) {
 void WritePreset(const Preset& p, const std::filesystem::path& path) {
     Validate(p);
     const bool weaponSmithing=p.weapons && std::any_of(p.items.begin(),p.items.end(),[](const auto& item){return ValidSmithing(item.smithing.health);});
-    Json j = {{"schema",p.weapons?(weaponSmithing?7:6):(p.bathingNude?5:(p.accessories?4:(p.slotMask?2:1)))},{"name",p.name},{"photo",p.photo},{"items",Json::array()}};
+    Json j = {{"schema",p.weapons?((p.shout || std::any_of(p.items.begin(),p.items.end(),[](const auto& i){return i.kind=="spell";}))?8:(weaponSmithing?7:6)):(p.bathingNude?5:(p.accessories?4:(p.slotMask?2:1)))},{"name",p.name},{"photo",p.photo},{"items",Json::array()}};
     if(p.slotMask || p.accessories) j["slotMask"]=p.slotMask;
     if(p.equipmentEdited) j["equipmentEdited"]=true;
     if(!p.weaponPhoto.empty())j["weaponPhoto"]=p.weaponPhoto;
+    if(p.shout)j["shout"]={{"plugin",p.shout->plugin},{"localID",p.shout->localID},{"name",p.shout->name},{"kind",p.shout->kind}};
     for (const auto& i : p.items) {
         Json item={{"plugin",i.plugin},{"localID",i.localID},{"name",i.name},{"kind",i.kind},{"hand",i.hand}};
         if(ValidRegisteredName(i.registeredName)) item["registeredName"]={{"version",1},{"base",i.registeredName.base},{"display",i.registeredName.display}};
@@ -488,9 +512,15 @@ Preset ReadPreset(const std::filesystem::path& path) {
     if (std::filesystem::file_size(path) > 256*1024) throw std::runtime_error("Preset too large");
     std::ifstream in(path, std::ios::binary); Json j; in >> j;
     const int schema=j.at("schema").get<int>();
-    if (schema!=1 && schema!=2 && schema!=3 && schema!=4 && schema!=5 && schema!=6 && schema!=7) throw std::runtime_error("Unsupported preset schema");
+    if (schema!=1 && schema!=2 && schema!=3 && schema!=4 && schema!=5 && schema!=6 && schema!=7 && schema!=8) throw std::runtime_error("Unsupported preset schema");
     Preset p{j.at("name").get<std::string>(),j.at("photo").get<std::string>(),{}};
-    p.weapons=schema==6 || schema==7;
+    p.weapons=schema==6 || schema==7 || schema==8;
+    if(j.contains("shout")) {
+        if(schema!=8)throw std::runtime_error("Shout requires magic weapon schema");
+        const auto& s=j.at("shout");const auto id=s.at("localID").get<std::int64_t>();
+        if(id<=0 || id>0xFFFFFF)throw std::runtime_error("Invalid shout FormID");
+        p.shout=Item{s.at("plugin"),static_cast<std::uint32_t>(id),s.at("name"),s.value("kind",std::string{"shout"}),""};
+    }
     p.weaponPhoto=j.value("weaponPhoto",std::string{});
     p.bathingNude=schema==5;
     p.accessories=schema==3 || schema==4;
@@ -503,6 +533,7 @@ Preset ReadPreset(const std::filesystem::path& path) {
     for (const auto& i : j.at("items")) {
         const auto id = i.at("localID").get<std::int64_t>();
         if (id <= 0 || id > 0xFFFFFF) throw std::runtime_error("Invalid FormID");
+        if(i.at("kind")=="spell" && schema!=8)throw std::runtime_error("Spell requires magic weapon schema");
         p.items.push_back({i.at("plugin"),static_cast<std::uint32_t>(id),i.at("name"),i.at("kind"),i.at("hand")});
         if(i.contains("enchantmentRecipe")) {
             const auto& e=i.at("enchantmentRecipe");
@@ -600,6 +631,7 @@ std::optional<PresetEditOrigin> ReadPresetEditOrigin(const std::filesystem::path
 }
 namespace {
 bool SameEditedContents(const Preset& a,const Preset& b) {
+    if(a.shout.has_value()!=b.shout.has_value() || (a.shout && (a.shout->plugin!=b.shout->plugin || a.shout->localID!=b.shout->localID || a.shout->kind!=b.shout->kind)))return false;
     if(a.items.size()!=b.items.size())return false;
     for(const auto& i:a.items) {
         auto it=std::find_if(b.items.begin(),b.items.end(),[&](const auto& j){return SameBaseItem(i,j) && i.hand==j.hand;});

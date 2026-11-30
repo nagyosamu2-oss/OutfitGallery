@@ -1,0 +1,15 @@
+Outfit Gallery 2.3.3-subkey-test2 / metadata 2.3.3.5 / 2026-11-28
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known environment fixture limitation, not counted passing.
+Per-device subkeys cover menu, automatic outfit toggle and launcher activation.
+Tests cover hold cancellation, keyboard release activation, prefix reuse,
+trigger bits, canonical modifiers, settings migration/persistence, invalid and
+duplicate combinations and the actual launcher editor binding handler.
+SinglePadShortcut additionally preserves plain Start/View/R3 functions when
+the configured action requires a subkey. Modified input is consumed before
+ordinary capture/navigation handling. Mouse forwarding remains unchanged.
+No OS input replay, framework input injection, new native hooks, inventory,
+equipment, model or camera changes. Previous head/settings/ammo features included.
+Exports, metadata, object timestamps, archive bytes/CRC and prior archive hashes
+checked. In-game input coexistence verification pending. No deployment, live
+setting edits, Git sync or upload performed.

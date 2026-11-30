@@ -6,6 +6,7 @@ void Check(bool ok){if(!ok)throw std::runtime_error("Weapon launcher regression 
 int main(){try {
     using namespace Gallery;
     WeaponLauncherSettings s;Check(!s.key && !s.pad && s.closeAfter && !s.portrait && s.columns==4);
+    s.keySub=31;s.padSub=8192;
     s.key=30;s.modifiers=1;s.pad=16384;s.hold=1.2f;s.closeAfter=false;s.portrait=true;
     Check(LauncherInsert(s,"sword.png"));Check(LauncherInsert(s,"bow.png"));Check(LauncherInsert(s,"shield.png","bow.png"));
     Check(s.photos==std::vector<std::string>({"sword.png","shield.png","bow.png"}));
@@ -13,13 +14,17 @@ int main(){try {
     Check(LauncherInsert(s,"bow.png","sword.png"));Check(s.photos.front()=="bow.png" && s.photos.size()==3);
     Check(!LauncherInsert(s,"../outside.png"));
     const auto bytes=EncodeLauncherSettings(s);const auto restored=DecodeLauncherSettings(bytes);
-    Check(EncodeLauncherSettings(restored)==bytes);
+    Check(EncodeLauncherSettings(restored)==bytes);Check(restored.keySub==31 && restored.padSub==8192);
     const auto rejects=[&](const nlohmann::json& j){bool failed=false;try{DecodeLauncherSettings(j.dump());}catch(...){failed=true;}Check(failed);};
     auto j=nlohmann::json::parse(bytes);
     for(const char* field:{"key","modifiers","pad","columns"}){auto bad=j;bad[field]=-1;rejects(bad);}
     for(unsigned value:{1u,28u,200u,203u,205u,208u}){auto bad=j;bad["key"]=value;rejects(bad);}
     for(unsigned value:{3u,15u,65535u}){auto bad=j;bad["pad"]=value;rejects(bad);}
-    for(unsigned value:{1u,2u,4u,8u,4096u,8192u}){auto good=j;good["pad"]=value;Check(DecodeLauncherSettings(good.dump()).pad==value);}
+    for(unsigned value:{1u,2u,4u,8u,4096u,8192u}){auto good=j;good["padSub"]=0;good["pad"]=value;Check(DecodeLauncherSettings(good.dump()).pad==value);}
+    {auto legacy=j;legacy.erase("keySub");legacy.erase("padSub");const auto old=DecodeLauncherSettings(legacy.dump());Check(!old.keySub && !old.padSub);}
+    {auto bad=j;bad["padSub"]=16384;rejects(bad);}
+    {auto bad=j;bad["keySub"]=30;rejects(bad);}
+    {auto bad=j;bad["padSub"]=-1;rejects(bad);}
     {auto legacy=j;legacy.erase("catalogColumns");legacy.erase("optionsOpen");legacy.erase("showWeaponNames");const auto old=DecodeLauncherSettings(legacy.dump());Check(old.catalogColumns==5 && old.optionsOpen && old.showWeaponNames && old.photos==s.photos);}
     {auto bad=j;bad["catalogColumns"]=1;rejects(bad);}
     {auto bad=j;bad["catalogColumns"]=2.5;rejects(bad);}
@@ -61,7 +66,40 @@ int main(){try {
     {auto good=j;good["hold"]=0;Check(DecodeLauncherSettings(good.dump()).hold==0);}
     {auto bad=j;bad["columns"]=4294967300ull;rejects(bad);}
     {auto bad=j;bad["rect"]={0,0,0,1};rejects(bad);}
-    {auto bad=j;bad["schema"]=2;rejects(bad);}
+    {auto bad=j;bad["schema"]=3;rejects(bad);}
+    {
+        auto legacy=j;legacy["schema"]=1;legacy.erase("pages");legacy.erase("activePage");legacy.erase("firstPageName");
+        auto pages=DecodeLauncherSettings(legacy.dump());
+        Check(LauncherPageCount(pages)==1 && pages.activePage==0 && LauncherPageName(pages,0)=="Page 1" && LauncherPhotos(pages)==s.photos);
+        Check(!LauncherDeletePage(pages,0) && !LauncherStepPage(pages,1));
+        Check(LauncherCreatePage(pages) && pages.activePage==1 && LauncherPhotos(pages).empty());
+        Check(LauncherInsert(pages,"magic.png") && pages.photos==s.photos);
+        Check(LauncherRenamePage(pages,1,"魔法と撮影"));
+        Check(!LauncherRenamePage(pages,1,"") && !LauncherRenamePage(pages,1,"bad\nname") && !LauncherRenamePage(pages,1,std::string(97,'x')));
+        Check(LauncherInsert(pages,"bow.png")); // one photo may occur on separate pages
+        const auto saved=DecodeLauncherSettings(EncodeLauncherSettings(pages));
+        Check(saved.activePage==1 && LauncherPhotos(saved)==LauncherPhotos(pages) && saved.photos==s.photos && LauncherPageName(saved,1)=="魔法と撮影");
+        Check(LauncherStepPage(pages,1) && pages.activePage==0);
+        Check(LauncherStepPage(pages,-1) && pages.activePage==1);
+        Check(!LauncherSelectPage(pages,2));
+        Check(LauncherPageDelta(256)==-1 && LauncherPageDelta(512)==1 && LauncherPageDelta(768)==0);
+        Check(LauncherDeletePage(pages,0) && pages.activePage==0 && pages.photos==saved.pages[0].photos && pages.firstPageName=="魔法と撮影");
+        Check(!LauncherDeletePage(pages,0));
+        while(LauncherPageCount(pages)<launcherMaxPages)Check(LauncherCreatePage(pages));
+        Check(!LauncherCreatePage(pages));
+        const auto many=DecodeLauncherSettings(EncodeLauncherSettings(pages));Check(LauncherPageCount(many)==launcherMaxPages && many.activePage==launcherMaxPages-1);
+        auto invalid=nlohmann::json::parse(EncodeLauncherSettings(saved));
+        {auto bad=invalid;bad["activePage"]=2;rejects(bad);}
+        {auto bad=invalid;bad["activePage"]=-1;rejects(bad);}
+        {auto bad=invalid;bad["pages"][0]["photos"]={"same.png","same.png"};rejects(bad);}
+        {auto bad=invalid;bad["pages"][0]["photos"]={"../outside.png"};rejects(bad);}
+        {auto bad=invalid;bad["firstPageName"]="";rejects(bad);}
+        {auto bad=invalid;bad["pages"]="broken";rejects(bad);}
+        auto order=s;Check(LauncherCreatePage(order));Check(LauncherInsert(order,"a.png") && LauncherInsert(order,"b.png") && LauncherInsert(order,"b.png","a.png"));
+        Check(LauncherPhotos(order).front()=="b.png" && order.photos==s.photos);
+        Check(LauncherCreatePage(order));Check(LauncherRenamePage(order,2,"Last"));
+        Check(LauncherDeletePage(order,1) && order.activePage==1 && LauncherPageName(order,1)=="Last");
+    }
     WeaponLauncherSettings full;
     for(unsigned i=0;i<128;++i)Check(LauncherInsert(full,std::to_string(i)+".png"));
     Check(!LauncherInsert(full,"overflow.png"));Check(LauncherInsert(full,"127.png","0.png"));

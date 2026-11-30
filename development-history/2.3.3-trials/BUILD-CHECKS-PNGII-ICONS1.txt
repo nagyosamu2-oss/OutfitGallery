@@ -1,0 +1,23 @@
+OutfitGallery 2.3.3-pngii-icons-test1 / metadata 2.3.4.9
+Fresh Release DLL and 73 selected tests passed. TrashVirtualPathSafety retains
+the known fixture exclusion and is not counted passing. Tests include optional
+SVG/PNG path resolution, no fallback to legacy local art, missing-pack behavior,
+SVG dimensions/centering/transparency, malformed/oversized input rejection,
+and WARP GPU upload/readback through the real CreatePortraitView entry point.
+Existing PNG crop/live-preview tests passed. Actual ImGui icon/input tests passed
+with the new external paths, color/placement, both hands and voice markers.
+All ten actual user-installed PNGII 1.0.6 standard SVGs were separately rendered
+to RGBA with visible shapes and transparent backgrounds. A local contact sheet
+was visually inspected; neither artwork nor rendered proof enters either ZIP.
+Availability is cached for at most twenty standard-path probes; absent resources
+do not enter the generic portrait retry/WIC warning path. Existing texture-cache
+lifetime remains in use; SVG conversion does not write output files in-game.
+Engine-owned D3D device acquisition and original PNG color handling unchanged.
+Equipment, magic, random automation, all B fixes, settings and launcher behavior
+remain byte-identical to user-confirmed variation-back-test3 except metadata.
+NanoSVG headers copied byte-identical from the pinned Wheeler source with
+zlib-style notices and provenance retained. No PNGII DLL/API/source or assets
+redistributed. No SkyUI extracted art in runtime or source ZIP. No SMF config.
+Version/exports/object freshness/source comparison/ZIP CRC/old hashes verified.
+In-game display is pending user confirmation. No live deployment, game launch,
+Git synchronization, public release or upload performed.

@@ -49,6 +49,7 @@ std::string OutfitPhotoTooltip(const Preset& p,const Library& labels) {
             else if(item.hand=="left") {result+=Tr("Left hand");result+=": ";}
             result+=item.name;
         }
+        if(p.shout){result+="\n";result+=p.shout->name;}
         return result;
     }
     if(!HasLinkedWeaponMark(p,labels))return result;
@@ -110,6 +111,10 @@ void RenderBrowser(bool& addMissing) {
         UI::ImVec2 anchorMin{},anchorMax{};
     };
     static VariationView variation;
+    struct VariationInputScope {
+        VariationView& view;
+        ~VariationInputScope(){variationInputActive=!view.photo.empty() && !view.context && !organizer.active && !helpOpen && !bindingMode && !saveBusy && !UI::IsPopupOpen(nullptr,UI::ImGuiPopupFlags_AnyPopupId);}
+    } variationInputScope{variation};
     static bool cancelVerticalUntilRelease{};
     const auto variationNow=GetTickCount64();
     static bool tabsFocused{}, columnsFocused{};
@@ -394,9 +399,12 @@ void RenderBrowser(bool& addMissing) {
     bool tabChanged=false, shortcutToPhotos=false;
     // A vertical press cancels only the strip; navigation resumes on a new press.
     if(variation.click && navigating && padIntent) {variation.pad=true;variation.click=false;}
-    const bool cancelVariation=variation.pad && navigating && !reveal && (up || down);
+    const bool inputBack=variationBackRequested.exchange(false);
+    const auto backAction=Variations::BackActionFor(inputBack || PadPressed(UI::ImGuiKey_GamepadFaceRight,false),!variation.photo.empty(),navigating && !reveal,inputBack);
+    const bool cancelVariation=backAction==Variations::BackAction::Collapse || (variation.pad && navigating && !reveal && (up || down));
     if(cancelVariation) {
-        selected=variation.photo; variation={}; cancelVerticalUntilRelease=true;
+        if(backAction==Variations::BackAction::Collapse){openingPadBlock.fetch_or(8192);SKSE::log::info("OG-VARIATION B collapsed expanded outfit group inputOwned={}; suppress until release",inputBack);}
+        selected=variation.photo; variation={}; cancelVerticalUntilRelease=up || down;
         tabsFocused=false; columnsFocused=false; layoutButtonFocused=false; missingCheckFocused=false;
     }
     const bool browse=navigating && !reveal && !variation.pad && !cancelVariation;
@@ -420,7 +428,7 @@ void RenderBrowser(bool& addMissing) {
         category=tabs[idx].id;
         if(PadPressed(UI::ImGuiKey_GamepadL2,false)) {category="#head";tabsFocused=false;columnsFocused=false; layoutButtonFocused=false; missingCheckFocused=false;tabChanged=true;shortcutToPhotos=true;}
         if(PadPressed(UI::ImGuiKey_GamepadR2,false)) {category=NextAccessoryTab(category,library);tabsFocused=false;columnsFocused=false; layoutButtonFocused=false; missingCheckFocused=false;tabChanged=true;shortcutToPhotos=true;}
-        if(gamepadHotkey!=16 && autoGamepad!=16 && capturePads[0]!=16 && capturePads[1]!=16 && capturePads[2]!=16 && RawPadPressed(16,false)) {
+        if(!SinglePadShortcut(16,gamepadHotkey,gamepadSubkeys[0]) && !SinglePadShortcut(16,autoGamepad,gamepadSubkeys[1]) && capturePads[0]!=16 && capturePads[1]!=16 && capturePads[2]!=16 && RawPadPressed(16,false)) {
             category=NextWeaponTab(category,library);tabsFocused=false;columnsFocused=false;layoutButtonFocused=false;missingCheckFocused=false;tabChanged=true;shortcutToPhotos=true;
         }
     }
@@ -531,9 +539,9 @@ void RenderBrowser(bool& addMissing) {
         if(category==c.id && (tabChanged || reveal)) UI::SetScrollHereX(.5f);
     }
 
-    const bool viewAllowed=browse && autoGamepad!=32 && capturePads[0]!=32 && capturePads[1]!=32 && capturePads[2]!=32 &&
-        (gamepadHotkey!=32 || padHoldSeconds.load()>0);
-    const auto tapLimit=gamepadHotkey==32?static_cast<std::uint64_t>(padHoldSeconds.load()*1000.f):500ull;
+    const bool viewAllowed=browse && !SinglePadShortcut(32,autoGamepad,gamepadSubkeys[1]) && capturePads[0]!=32 && capturePads[1]!=32 && capturePads[2]!=32 &&
+        (!SinglePadShortcut(32,gamepadHotkey,gamepadSubkeys[0]) || padHoldSeconds.load()>0);
+    const auto tapLimit=SinglePadShortcut(32,gamepadHotkey,gamepadSubkeys[0])?static_cast<std::uint64_t>(padHoldSeconds.load()*1000.f):500ull;
     const bool cycleWithView=columnsTap.Update(RawPadPressed(32,false),(physicalPadHeld.load()&32)!=0,viewAllowed,GetTickCount64(),tapLimit);
     if(cycleWithView) {GalleryColumns()=GalleryColumns()==6?2:GalleryColumns()+1;SaveSettingsIfDue(true);}
     UI::EndChild();
@@ -559,6 +567,10 @@ void RenderBrowser(bool& addMissing) {
         return search[0] && p.name.find(search)==std::string::npos;
     });
     if(missingCheckMode && !missingCheckPending && missingCheckError.empty()) MissingPresetsFirst(cards,missingResults);
+    if(autoPanel && AutoRandom::NormalTab(library,category)) {
+        Preset randomCard;randomCard.photo=AutoRandom::Token(category);randomCard.name=RandomAutoTitle(randomCard.photo);
+        cards.insert(cards.begin(),std::move(randomCard));
+    }
     const bool collapseVariations=!autoPanel && category!="#trash" && !missingCheckMode && !photoRetakeActive;
     const auto variationGroups=collapseVariations?Variations::Collapse(cards,library):std::map<std::string,std::vector<Preset>>{};
     if(!variation.Reconcile(variationGroups)) variation={};
@@ -608,12 +620,13 @@ void RenderBrowser(bool& addMissing) {
         std::any_of(library.categories.begin(),library.categories.end(),[&](const auto& c){return c.id==category && c.accessories;})) && !autoPanel)
         UI::TextWrapped("%s",Tr("Head and accessory sets: click to equip; click again when all registered items are equipped to remove only those items."));
     if(IsWeaponCollection(library,category) && !autoPanel) {
-        UI::TextUnformatted(Tr(replenishWeaponAmmo.load()?"Weapons and shields only; registered ammunition is replenished up to 20.":"Weapons and shields only; arrows must be owned."));
+        UI::TextUnformatted(Tr(replenishWeaponAmmo.load()?"Registered hands and voice; registered ammunition is replenished up to 20.":"Registered hands and voice; ammunition must be owned."));
         UI::SameLine();if(UI::Button("?##weaponCategoryHelp"))UI::OpenPopup("Weapon set help");
         UI::SetNextWindowSize({uiLayoutScreen.x*.30f,0},UI::ImGuiCond_Appearing);
         UI::SetNextWindowBgAlpha(1.f);
         if(UI::BeginPopup("Weapon set help")) {
             UI::TextWrapped("%s",Tr("Weapon sets change held equipment only. Missing weapons and shields follow their addition option; registered ammunition has its own replenishment option."));
+            UI::TextWrapped("%s",Tr("Weapon sets also remember equipped learned spells and the selected shout or power. An unregistered voice selection stays unchanged. Magic is selected only, never learned or cast."));
             UI::Spacing();UI::TextWrapped("%s",Tr("Select the same equipped weapon set again to unequip it. Clothing stays unchanged."));
             UI::Spacing();UI::TextWrapped("%s",Tr("A weapon set without a shield unequips the current shield. Owned items stay in inventory."));
             UI::Spacing();UI::TextWrapped("%s",Tr("Weapons and shields reproduce smithing only; custom weapon enchantments are not restored."));
@@ -622,11 +635,17 @@ void RenderBrowser(bool& addMissing) {
         }
         UI::BeginDisabled(saveBusy || studioFollower || command.load());
         if(UI::Button(Label("Register weapon set")) && !saveBusy.exchange(true)) {{std::scoped_lock lock(presetsMutex);requestedName.clear();}command=kSaveWeaponSet;}
+        if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("Register held weapons, shields, spells and ammunition without the selected shout or power."));
+        UI::EndDisabled();
+        UI::SameLine();
+        UI::BeginDisabled(saveBusy || studioFollower || command.load());
+        if(UI::Button(Label("Register weapons + shout")) && !saveBusy.exchange(true)) {{std::scoped_lock lock(presetsMutex);requestedName.clear();}command=kSaveWeaponVoiceSet;}
+        if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("Also register the currently selected shout or power. A shout or power can be registered with empty hands."));
         UI::EndDisabled();
         UI::SameLine();
         UI::BeginDisabled(saveBusy || studioFollower || command.load() || !libraryWritable);
         const bool assignmentShortcut=category=="#weapons" && browse && tabsFocused && !saveBusy && !studioFollower && !command.load() && libraryWritable && PadPressed(UI::ImGuiKey_GamepadR3,false) &&
-            gamepadHotkey!=128 && autoGamepad!=128 && capturePads[0]!=128 && capturePads[1]!=128 && capturePads[2]!=128;
+            !SinglePadShortcut(128,gamepadHotkey,gamepadSubkeys[0]) && !SinglePadShortcut(128,autoGamepad,gamepadSubkeys[1]) && capturePads[0]!=128 && capturePads[1]!=128 && capturePads[2]!=128;
         if(UI::Button(Label("Assign to outfits")) || assignmentShortcut)WeaponAssignment::Begin();
         if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("R3 on the Weapons tab opens assignment."));
         UI::EndDisabled();
@@ -651,13 +670,13 @@ void RenderBrowser(bool& addMissing) {
             if(variationGroups.contains(cards[index].photo)) {variation.photo=cards[index].photo;variation.pad=true;variation.click=false;variation.index=0;}
             else queueApply(cards[index]);
         }
-        if(PadPressed(UI::ImGuiKey_GamepadR3,false)) {contextPhoto=cards[index].photo; strcpy_s(editName,cards[index].name.c_str()); openEdit=true;}
+        if(!AutoRandom::IsRandom(cards[index].photo) && PadPressed(UI::ImGuiKey_GamepadR3,false)) {contextPhoto=cards[index].photo; strcpy_s(editName,cards[index].name.c_str()); openEdit=true;}
     }
     if(browse && tabsFocused && !columnsFocused && !layoutButtonFocused && !missingCheckFocused && PadPressed(UI::ImGuiKey_GamepadR3,false) && !category.empty() && !category.starts_with("#")) {
         auto it=std::find_if(library.categories.begin(),library.categories.end(),[&](const auto& c){return c.id==category;});
         if(it!=library.categories.end()) {newCategory=false; editCategory=category; strcpy_s(tabName,it->name.c_str()); openTab=true;}
     }
-    if(browse && PadPressed(UI::ImGuiKey_GamepadFaceRight,false)) { GALLERY_DIAG("OG-OPEN-DIAG gallery B-close"); command=2; }
+    if(browse && backAction==Variations::BackAction::CloseGallery) { GALLERY_DIAG("OG-OPEN-DIAG gallery B-close"); command=2; }
     if(browse && RawPadPressed(capturePads[1]) && !saveBusy.exchange(true)) {
         {std::scoped_lock lock(presetsMutex); requestedName.clear();} command=5;
     }
@@ -703,6 +722,22 @@ void RenderBrowser(bool& addMissing) {
         const auto& p=cards[n];
         UI::SetCursorPos({UiPx(8.f)+col*stepX,origin+row*stepY});
         UI::BeginGroup();
+        if(AutoRandom::IsRandom(p.photo)) {
+            UI::PushID(p.photo.c_str());
+            const bool highlight=p.photo==selected && !tabsFocused;
+            if(highlight)UI::PushStyleColor(UI::ImGuiCol_Button,{.55f,.43f,.19f,1.f});
+            if(UI::Button("##randomOutfitCard",{w+UiPx(6.f),h+UiPx(6.f)})){selected=p.photo;autoSelectedPhoto=p.photo;tabsFocused=false;}
+            if(highlight)UI::PopStyleColor();
+            const auto a=UI::GetItemRectMin(),b=UI::GetItemRectMax();DrawAutoRandomMark(a,b);
+            if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("Drag to a condition slot. Choose one outfit from this tab when conditions change. Linked weapons are not applied."));
+            if(UI::BeginDragDropSource(UI::ImGuiDragDropFlags_SourceAllowNullID)) {
+                UI::SetDragDropPayload("OUTFIT_PHOTO",p.photo.c_str(),p.photo.size()+1);UI::TextUnformatted(p.name.c_str());UI::EndDragDropSource();
+            }
+            UI::PushTextWrapPos(UI::GetCursorPosX()+w);
+            UI::TextWrapped("%s",p.name.c_str());
+            UI::PopTextWrapPos();
+            UI::PopID();UI::EndGroup();continue;
+        }
         const auto path=(photoRetakeActive && p.photo==photoUpdate.Photo() && !photoUpdate.Draft().empty() ? photoUpdate.Draft() : std::filesystem::path("Data/SKSE/Plugins/OutfitGallery/Captures")/p.photo).generic_string();
         visible.push_back(path);
         const auto texture=LoadPortraitView(path);
@@ -721,6 +756,8 @@ void RenderBrowser(bool& addMissing) {
         if(p.photo==selected && !tabsFocused) UI::PopStyleColor();
         const bool hover=UI::IsItemHovered();
         const auto photoMin=UI::GetItemRectMin(), photoMax=UI::GetItemRectMax();
+        for(const auto& iconPath:DrawRegisteredHandIcons(p,photoMin,photoMax,SpellIconUI::Hands(p)))visible.push_back(iconPath);
+        if(const auto iconPath=DrawRegisteredVoiceIcon(p,photoMin,photoMax);!iconPath.empty())visible.push_back(iconPath);
         if(const auto g=variationGroups.find(p.photo);g!=variationGroups.end()) {
             const auto badge="+"+std::to_string(g->second.size()-1);
             const float bw=UI::CalcTextSize(badge.c_str()).x+UiPx(12.f),bh=UI::GetTextLineHeightWithSpacing()+UiPx(4.f);
@@ -949,7 +986,7 @@ void RenderBrowser(bool& addMissing) {
     }
     if(autoPanel) {
         std::scoped_lock lock(autoMutex);
-        for(const auto& photo:autoSlots) if(!photo.empty()) visible.push_back((std::filesystem::path("Data/SKSE/Plugins/OutfitGallery/Captures")/photo).generic_string());
+        for(const auto& photo:autoSlots) if(!photo.empty() && !AutoRandom::IsRandom(photo)) visible.push_back((std::filesystem::path("Data/SKSE/Plugins/OutfitGallery/Captures")/photo).generic_string());
     }
     for(const auto& path:loaded) if(std::find(visible.begin(),visible.end(),path)==visible.end()) DisposePortraitView(path);
     loaded=std::move(visible);

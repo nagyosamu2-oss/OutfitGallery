@@ -1,0 +1,17 @@
+OutfitGallery 2.3.3-spell-icon-test2 / metadata 2.3.3.12
+Release build and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known fixture limitation and not counted passing.
+Nine transparent SkyUI source icons exported with recorded labels/frame/hash.
+PNG bytes are unchanged from export; I4 standard elemental tint values applied
+at draw time: red fire, cyan frost, yellow shock; white school/generic symbols.
+Real ImGui tests draw all nine images at left/right lower corners in normal
+and portrait modes; verify per-hand image selection/color and mixed elements.
+School/element fallback, unresolved forms, non-spell exclusion, normalized
+two-hand spell handling, catalog caching and missing-PNG fallback covered.
+Native school/costliest-effect resistance resolver compiled against CommonLib.
+In-game appearance and custom spell data remain pending user verification.
+No I4 rule matching, hooks, tasks, new input or persistent setting changes.
+Equipment/pause/page code byte-identical; existing texture cache/device reused.
+SKSE export triad, version, object freshness, ZIP CRC/bytes and old hashes verified.
+Confirmed pages and restoration-trial archives retained. No live deployment,
+game launch, Git sync or public release performed.

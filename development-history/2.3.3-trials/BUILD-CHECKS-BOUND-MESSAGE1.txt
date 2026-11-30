@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-bound-message-test1 / metadata 2.3.4.4
+Release DLL built. Exact source diff confirms only the bound-weapon message,
+Japanese translation, external translation template, metadata and trial guide
+changed. Bound-weapon rejection and all equipment behavior unchanged.
+No new tests for a wording-only change. Previous organizer trial passed its
+2 focused UI tests; earlier magic-skip behavior passed 71 selected tests and
+user confirmation. No game launch or live deployment performed.
+SKSE exports/version, object freshness, ZIP CRC/bytes and old hashes verified.

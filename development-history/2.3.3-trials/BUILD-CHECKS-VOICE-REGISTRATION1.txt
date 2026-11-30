@@ -1,0 +1,18 @@
+OutfitGallery 2.3.3-voice-registration-test1 / metadata 2.3.3.13
+Release build and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known fixture limitation and not counted passing.
+Normal registration explicitly excludes selected shout/power. A separate
+registration command opts in; hand spells and ammunition remain captured.
+SnapshotWeapons defaults includeVoice=false; voice read/validation is gated
+by this separate parameter. Existing equip/generation/cleanup code unchanged.
+New button and both tooltips have Japanese/English translation entries.
+Stored shout/power metadata marks existing and new sets without rewriting them.
+Shared badge renderer used by gallery and launcher; right corner above hand
+icons, transparent SkyUI shout/power glyph on black background.
+Real ImGui tests verify shout/power texture selection, simultaneous hand icons,
+non-overlapping position, missing-image fallback and absent/invalid metadata.
+Command policy tests cover ordinary/explicit/unrelated command separation.
+Native capture/UI compiled; in-game registration and appearance pending user.
+Prior nine icon PNGs byte-identical; tenth is SkyUI frame103 default_shout.
+SKSE triad/version, object freshness, ZIP CRC/bytes and old hashes verified.
+No live deployment/config mutation, game launch, Git sync or public release.

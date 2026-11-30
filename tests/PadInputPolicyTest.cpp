@@ -23,6 +23,9 @@ int main() {
     check(RemainingOpeningBlock(8192,0,8192)==8192); // UI press after physical release
     check(RemainingOpeningBlock(0x10000,0x10000,0)==0x10000);
     check((8u&~8192u)==8); // other buttons are not suppressed
+    check(MergeDeferred(0,8192,8192)==0); // no delayed B leak on guarded release
+    check(MergeDeferred(0,8192,0)==8192); // normal shared-subkey tap still works
+    check(MergeDeferred(4,8|8192,8192)==12); // other navigation remains independent
     RepeatState r;
     check(r.Update(1,1,1000)==1);
     check(r.Update(0,1,1200)==0);

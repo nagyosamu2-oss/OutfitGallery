@@ -58,6 +58,28 @@ struct HoverClock {
         return now-outside>=delay;
     }
 };
+// One B press belongs to the innermost open view. Popups/text input own
+// their input when gallery navigation is blocked.
+// Input-thread gesture ownership survives the renderer collapsing the strip.
+// The release must not become a deferred B tap or a menu-toggle hold.
+struct BackPressOwner {
+    bool owned{};
+    struct Result {bool consume{},collapse{};};
+    Result Observe(bool expanded,bool down,bool pressed) {
+        if(down)owned=expanded;
+        const Result result{owned,owned && down};
+        if(!pressed)owned=false;
+        return result;
+    }
+};
+enum class BackAction { None, Collapse, CloseGallery };
+constexpr BackAction BackActionFor(bool pressed,bool expanded,bool navigationAllowed,bool expansionOwned=false) {
+    if(!pressed || !navigationAllowed)return BackAction::None;
+    // A queued expansion cancel can arrive AFTER translated UI B collapsed it.
+    // It never gains permission to close the parent gallery.
+    if(expansionOwned && !expanded)return BackAction::None;
+    return expanded?BackAction::Collapse:BackAction::CloseGallery;
+}
 enum class PrimaryAction { None, Expand, Apply };
 constexpr PrimaryAction PhotoAction(bool grouped,bool hoverExpand,bool clicked,bool blocked) {
     if(!clicked || blocked) return PrimaryAction::None;

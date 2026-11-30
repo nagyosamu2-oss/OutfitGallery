@@ -1,0 +1,14 @@
+{
+  "source": "https://github.com/D7ry/wheeler",
+  "commit": "5124a10a24a841886fa3a16510764325f37c69f8",
+  "paths": {
+    "nanosvg.h": {
+      "upstream_path": "src/include/lib/nanosvg.h",
+      "sha256": "e1858fe42cb869109208a3d1bc8202f51617f6a88a95cbb2f9e20e24d151b75d"
+    },
+    "nanosvgrast.h": {
+      "upstream_path": "src/include/lib/nanosvgrast.h",
+      "sha256": "ba13345f9e18b030229f28fadb1d7d28e56613e0d867271ca3e79beebf025775"
+    }
+  }
+}

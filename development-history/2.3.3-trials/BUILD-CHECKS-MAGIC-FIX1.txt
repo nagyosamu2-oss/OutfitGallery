@@ -1,0 +1,20 @@
+OutfitGallery 2.3.3-magic-fix-test1 / metadata 2.3.3.14
+Release build and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known fixture limitation and not counted passing.
+Gallery and launcher now share hand icon rendering; gallery caches resolution
+by preset/library revisions. Existing voice badges and all PNG bytes retained.
+Common clearUnspecifiedSpells control moved to launcher options, same studio
+setting and persistence. Actual ImGui checkbox toggle/save exercised.
+Clear empty hand magic with engine hand-specific unequip (37947/38903,
+0=left/1=right), signature from pinned Wheeler source; BSD notice retained.
+Two-handed weapon skip no longer bypasses off-hand spell cleanup. Explicit
+two-handed spell target still owns both hands. No forgotten/dispelled spells,
+dummy equipment, raw game field writes, new hooks or polling loops.
+Existing deferred verification now checks spells in unspecified hands when ON.
+Policy tests cover ON/OFF, explicit hands and two-handed spell coverage.
+Image/voice mixed-hand tests and shared icon cache assertions passed.
+Native unequip entry compiled; user in-game validation remains pending.
+Snapshot registration, config schema, launcher input/pause/pages, preset,
+equipment generation/reclaim and transmog code outside this fix unchanged.
+SKSE triad/version, object freshness, ZIP CRC/bytes and old hashes verified.
+Existing archives retained; no live deployment/settings write, launch or Git.

@@ -6,6 +6,7 @@
 #include <iostream>
 #include <vector>
 #include <WICTextureLoader.h>
+#include <fstream>
 
 using Microsoft::WRL::ComPtr;
 void Check(HRESULT hr) { if (FAILED(hr)) throw std::runtime_error(std::format("HRESULT 0x{:08X}", static_cast<unsigned>(hr))); }
@@ -153,6 +154,28 @@ int main() {
         try { (void)Gallery::SavePortraitTexture(nullptr,"capture-test-output"); }
         catch(const std::runtime_error&) { rejected=true; }
         if(!rejected) throw std::runtime_error("Null input was not rejected");
+        // The same public display loader must upload optional SVGs correctly.
+        const auto svgPath=std::filesystem::path("capture-test-output/optional-icon.svg");
+        {std::ofstream out(svgPath);out<<R"(<svg width="100" height="50"><rect width="100" height="50" fill="#ffffff"/></svg>)";}
+        ComPtr<ID3D11ShaderResourceView> svgView;
+        Gallery::CreatePortraitView(device.Get(),svgPath,svgView.GetAddressOf());
+        D3D11_SHADER_RESOURCE_VIEW_DESC svgDesc{};svgView->GetDesc(&svgDesc);
+        if(svgDesc.Format!=DXGI_FORMAT_R8G8B8A8_UNORM)throw std::runtime_error("SVG icon uses wrong color space");
+        ComPtr<ID3D11Resource> svgResource;svgView->GetResource(svgResource.GetAddressOf());
+        ComPtr<ID3D11Texture2D> svgTexture;Check(svgResource.As(&svgTexture));
+        D3D11_TEXTURE2D_DESC svgTextureDesc{};svgTexture->GetDesc(&svgTextureDesc);
+        if(svgTextureDesc.Width!=128 || svgTextureDesc.Height!=128)throw std::runtime_error("SVG texture not bounded");
+        svgTextureDesc.Usage=D3D11_USAGE_STAGING;svgTextureDesc.BindFlags=0;svgTextureDesc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
+        ComPtr<ID3D11Texture2D> svgRead;Check(device->CreateTexture2D(&svgTextureDesc,nullptr,svgRead.GetAddressOf()));
+        context->CopyResource(svgRead.Get(),svgTexture.Get());
+        D3D11_MAPPED_SUBRESOURCE svgMapped{};Check(context->Map(svgRead.Get(),0,D3D11_MAP_READ,0,&svgMapped));
+        const auto* rgba=static_cast<const BYTE*>(svgMapped.pData);
+        if(rgba[64*svgMapped.RowPitch+64*4+3]!=255 || rgba[5*svgMapped.RowPitch+64*4+3]!=0)
+            throw std::runtime_error("SVG GPU texture loses opacity or transparent fit margins");
+        context->Unmap(svgRead.Get(),0);
+        if(!Gallery::SpellIconAssetExists(svgPath.generic_string()))throw std::runtime_error("Installed optional asset not detected");
+        if(Gallery::SpellIconAssetExists("capture-test-output/missing-optional.svg"))throw std::runtime_error("Missing optional asset incorrectly detected");
+        std::filesystem::remove(svgPath);
         std::cout << "PASS: PNG 450x840, all crop pixels correct, null input rejected\n";
         return 0;
     } catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }

@@ -45,7 +45,10 @@ bool SaveAutoOutfitPreferences(const AutoOutfitSlots& slots,int seconds,int colu
 }
 bool AssignAutoPhoto(unsigned slot,const std::string& photo) {
     if((!PanelFollowerID() && !autoSlotsWritable) || !libraryWritable || slot>=31 || (PanelFollowerID() && ((slot>=23 && slot<=25) || slot>=28))) return false;
-    if(!photo.empty()) {
+    if(AutoRandom::IsRandom(photo)) {
+        const auto id=AutoRandom::CategoryID(photo);
+        if(!id || !AutoRandom::NormalTab(library,*id)){SetStatus("Invalid random outfit tab");return false;}
+    } else if(!photo.empty()) {
         std::scoped_lock lock(presetsMutex);
         const auto it=std::find_if(presets.begin(),presets.end(),[&](const auto& p){return p.photo==photo;});
         const auto label=library.labels.find(photo);
@@ -76,6 +79,22 @@ bool SaveAutoOutfitToggles(bool enabled,bool paused,bool combat,bool playerOnly=
         return true;
     }catch(const std::exception& e){SetStatus(e.what());return false;}
 }
+std::string RandomAutoTitle(const std::string& token) {
+    const auto id=AutoRandom::CategoryID(token);
+    if(!id)return Tr("Random tab missing");
+    if(id->empty())return std::string(Tr("Random"))+" / "+Tr("All");
+    for(const auto& c:library.categories)if(c.id==*id && !c.accessories && !c.weapons)return std::string(Tr("Random"))+" / "+CategoryTitle(c);
+    return Tr("Random tab missing");
+}
+void DrawAutoRandomMark(UI::ImVec2 a,UI::ImVec2 b) {
+    // Code-drawn dice: no texture, external font glyph or asset dependency.
+    const float size=std::min(b.x-a.x,b.y-a.y)*.34f;
+    const UI::ImVec2 lo{(a.x+b.x-size)*.5f,(a.y+b.y-size)*.5f},hi{lo.x+size,lo.y+size};
+    auto* draw=UI::GetWindowDrawList();
+    UI::ImDrawListManager::AddRectFilled(draw,lo,hi,0xFFE0CEAB,size*.12f,0);
+    for(const auto& dot:std::array<UI::ImVec2,5>{{{.25f,.25f},{.75f,.25f},{.5f,.5f},{.25f,.75f},{.75f,.75f}}})
+        UI::ImDrawListManager::AddCircleFilled(draw,{lo.x+size*dot.x,lo.y+size*dot.y},size*.065f,0xFF282828,12);
+}
 // Render-thread preference write, same path as the enable checkbox.
 void ProcessAutoToggle() {
     if(!autoToggleRequested.exchange(false)) return;
@@ -83,10 +102,8 @@ void ProcessAutoToggle() {
     const bool enabled=!autoEnabled.load() || autoPaused.load();
     if(!SaveAutoOutfitToggles(enabled,false,autoCombatEnabled.load(),true)) return;
     const std::string message=Tr(enabled?"Automatic outfits: ON":"Automatic outfits: OFF");
-    SetStatus(message);
-    noticeCompact=true;
+    ShowStatusNotice(message,true);
     noticeUntil=GetTickCount64()+2500;
-    if(noticeWindow) noticeWindow->IsOpen=true;
 }
 void AutoSameLineIfFits(float width) {
     const float end=UI::GetWindowPos().x+UI::GetWindowSize().x-UI::GetStyle()->WindowPadding.x-UI::GetStyle()->ScrollbarSize;
@@ -402,7 +419,8 @@ void RenderAutoOutfitPanel(UI::ImVec2 screen) {
             if(UI::IsItemHovered()) {if(n==29)UI::SetTooltip("%s\n%s",Tr(AutoPlaceLabel(n)),Tr("Uses the official-style environmental cold calculation for region, night, rain and snow. Works with Survival Mode OFF."));else UI::SetTooltip("%s%s%s",Tr(n==4?"Used during combat when the matching weapon-style slot is empty or no style matches.":AutoPlaceLabel(n)),combatOff?"\n":"",combatOff?Tr("Combat switching is OFF. Assignments can still be edited."):"");}
             UI::SetCursorScreenPos({start.x+col*(width+gap),rowY+rowHeaderHeight+UI::GetStyle()->ItemSpacing.y});
             const auto path=(std::filesystem::path("Data/SKSE/Plugins/OutfitGallery/Captures")/slots[n]).generic_string();
-            const auto tex=slots[n].empty()?nullptr:LoadPortraitView(path);
+            const bool randomSlot=AutoRandom::IsRandom(slots[n]);
+            const auto tex=slots[n].empty() || randomSlot?nullptr:LoadPortraitView(path);
             UI::SetNextItemAllowOverlap();
             if(tex) {
                 auto* view=static_cast<ID3D11ShaderResourceView*>(tex);
@@ -416,8 +434,9 @@ void RenderAutoOutfitPanel(UI::ImVec2 screen) {
                 else {const float fraction=sourceAspect/targetAspect; uv0.y=(1.f-fraction)*.5f; uv1.y=1.f-uv0.y;}
                 UI::ImageButton("##autoSlot",tex,{imageWidth,cardHeight},uv0,uv1);
             }
-            else UI::Button(Tr("Drop outfit here"),{width,cardHeight+frameY*2.f});
+            else UI::Button(randomSlot?"##randomAutoSlot":Tr("Drop outfit here"),{width,cardHeight+frameY*2.f});
             const auto photoMin=UI::GetItemRectMin(),photoMax=UI::GetItemRectMax();
+            if(randomSlot){DrawAutoRandomMark(photoMin,photoMax);const auto text=RandomAutoTitle(slots[n]);auto* draw=UI::GetWindowDrawList();UI::ImDrawListManager::PushClipRect(draw,photoMin,photoMax,true);UI::ImDrawListManager::AddText(draw,UI::GetFont(),UI::GetFontSize()*.85f,{photoMin.x+UiPx(6.f),photoMin.y+UiPx(6.f)},0xFFFFFFFF,text.c_str(),nullptr,std::max(1.f,width-UiPx(12.f)));UI::ImDrawListManager::PopClipRect(draw);}
             if((n==27 || n==28 || n==29 || n==30) && slots[n].empty()) {
                 // Draw within the photo/button, without adding a tall layout
                 // item beneath this card or changing its drag/drop hit area.
@@ -465,6 +484,7 @@ void RenderAutoOutfitPanel(UI::ImVec2 screen) {
                     else if(!label->second.name.empty()) title=label->second.name;
                 }
             }
+            if(randomSlot)title=RandomAutoTitle(slots[n]);
             if(photoHovered && !UI::GetDragDropPayload()) {
                 const auto cursor=UI::GetCursorPos();
                 const float size=std::min(UI::GetFrameHeight(),width*.32f);

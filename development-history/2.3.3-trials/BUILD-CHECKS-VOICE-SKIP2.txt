@@ -1,0 +1,15 @@
+OutfitGallery 2.3.3-voice-skip-test2 / metadata 2.3.4.0
+Release DLL build and focused WeaponLauncherEditorInteractions test passed.
+Voice icon renderer restored byte-for-byte from magic-fix-test1: above right
+hand's lower-corner icon. Main gallery/editor/runtime use this shared renderer.
+Real ImGui test checks restored placement and no hand-icon overlap, including
+small thumbnails. Existing spell/power glyph and input interaction checks pass.
+Only renderer, trial metadata/docs and corresponding UI test assertion differ
+from voice-skip-test1. Equipment/voice availability/hand cleanup/registration/
+persistent settings/input/pages and every PNG byte are unchanged.
+The base trial had 71 selected tests passing and user-confirmed voice skipping;
+this positioning-only revision reran the affected UI test, not the full suite.
+SKSE export triad, packed version, object freshness, ZIP CRC/bytes and all older
+ZIP hashes verified. Final version component is four bits; internal identifier
+advanced from 2.3.3.15 to 2.3.4.0 without changing the intended public version.
+No live deployment/config writes, game launch, Git operations or publication.

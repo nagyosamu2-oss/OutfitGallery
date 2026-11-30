@@ -38,6 +38,7 @@ bool MaintainCraft(RE::PlayerCharacter* player,RE::UI* ui,ULONGLONG now) {
         ResetCraft();return false;
     }
     std::string photo;{std::scoped_lock lock(autoMutex);photo=autoSlots[slot];}
+    const bool randomOutfit=AutoRandom::IsRandom(photo);
     const bool scene=OStimBlocksAutomatic(player) || BathingBlocksEquipment(player);
     const bool allowed=!autoAppearanceOnly && target && CraftFurnitureKind(target.get())==craft.kind && autoEnabled && !autoPaused && !photo.empty() &&
         !scene && !active && !editPending && !saveBusy && now>=equipmentLaneDue && !verificationTicks && !player->IsInCombat() &&
@@ -48,6 +49,7 @@ bool MaintainCraft(RE::PlayerCharacter* player,RE::UI* ui,ULONGLONG now) {
     const bool wasAttempted=craft.attempted;
     if(craft.Try(same,menu,craftMenuSerial.load(),allowed)) {
         try {
+            photo=ResolveRandomAutoPhoto(photo,autoPolicy.lastPhoto);
             Preset p;bool found=false;
             {std::scoped_lock lock(presetsMutex);for(const auto& entry:presets) if(entry.photo==photo){p=entry;found=true;break;}}
             if(!found) throw std::runtime_error("Assigned preset not found");
@@ -60,6 +62,7 @@ bool MaintainCraft(RE::PlayerCharacter* player,RE::UI* ui,ULONGLONG now) {
                 if(it!=labels.labels.end()) p.outfitItems=it->second.outfitItems;
             }
             if(p.outfitItems) p=FilterExchangeSlots(p,{});
+            if(randomOutfit)p=AutoRandom::ClothingOnly(p);
             (void)ResolvePresetSlots(AvailableEquipmentPreset(p));
             if(ClothingPreset(p).items.empty()) throw std::runtime_error("Assigned outfit has no armor");
             // Recheck after disk work. A menu that opened and closed also invalidates the attempt.

@@ -88,6 +88,37 @@ int main() {
         {std::ofstream output(folder/"unsupported-smithing.json");output<<unsupported;}
         bool rejectedRecipe=false;try {ReadPreset(folder/"unsupported-smithing.json");} catch(...) {rejectedRecipe=true;}
         if(!rejectedRecipe) throw std::runtime_error("Unknown smithing version silently downgraded");
+        {
+            const StudioSettings defaults;
+            if(defaults.tryOnFillSlots || defaults.tryOnMixColors || defaults.tryOnWithWeapons || defaults.tryOnRandomHead)
+                throw std::runtime_error("Try-on settings must default OFF");
+            for(unsigned bits=0;bits<16;++bits) {
+                StudioSettings preferences;
+                preferences.tryOnFillSlots=(bits&1)!=0;preferences.tryOnMixColors=(bits&2)!=0;
+                preferences.tryOnWithWeapons=(bits&4)!=0;preferences.tryOnRandomHead=(bits&8)!=0;
+                WriteStudioSettings(preferences,folder/"tryon-preferences.json");
+                const auto loaded=ReadStudioSettings(folder/"tryon-preferences.json");
+                if(loaded.tryOnFillSlots!=preferences.tryOnFillSlots || loaded.tryOnMixColors!=preferences.tryOnMixColors ||
+                   loaded.tryOnWithWeapons!=preferences.tryOnWithWeapons || loaded.tryOnRandomHead!=preferences.tryOnRandomHead)
+                    throw std::runtime_error("Try-on independent settings roundtrip");
+            }
+            nlohmann::json legacy;
+            {std::ifstream input(folder/"tryon-preferences.json");input>>legacy;}
+            for(const auto* key:{"tryOnFillSlots","tryOnMixColors","tryOnWithWeapons","tryOnRandomHead"})legacy.erase(key);
+            {std::ofstream output(folder/"tryon-legacy.json");output<<legacy;}
+            const auto old=ReadStudioSettings(folder/"tryon-legacy.json");
+            if(old.tryOnFillSlots || old.tryOnMixColors || old.tryOnWithWeapons || old.tryOnRandomHead)
+                throw std::runtime_error("Old settings must migrate try-on preferences OFF");
+            legacy["tryOnWithWeapons"]=true;
+            {std::ofstream output(folder/"tryon-partial.json");output<<legacy;}
+            const auto partial=ReadStudioSettings(folder/"tryon-partial.json");
+            if(!partial.tryOnWithWeapons || partial.tryOnFillSlots || partial.tryOnMixColors || partial.tryOnRandomHead)
+                throw std::runtime_error("Partial try-on settings preserve other defaults");
+            legacy["tryOnRandomHead"]="yes";
+            {std::ofstream output(folder/"tryon-invalid.json");output<<legacy;}
+            bool rejected=false;try {ReadStudioSettings(folder/"tryon-invalid.json");}catch(...) {rejected=true;}
+            if(!rejected)throw std::runtime_error("Malformed try-on flag accepted");
+        }
         StudioSettings prefSettings;
         if(prefSettings.replenishAmmo)throw std::runtime_error("Ammo replenishment must default OFF");
         prefSettings.replenishAmmo=true;WriteStudioSettings(prefSettings,folder/"ammo-preference.json");
@@ -361,6 +392,23 @@ int main() {
             s.autoKeyboard=0;s.autoModifiers=0;s.autoGamepad=0;
             WriteInputSettings(s,folder/"auto-hotkeys.json");r=ReadInputSettings(folder/"auto-hotkeys.json");
             if(r.autoKeyboard || r.autoGamepad)throw std::runtime_error("auto shortcuts cannot disable");
+        }
+        {
+            InputSettings combinations;combinations.gamepad=8192;combinations.autoGamepad=16384;
+            combinations.gamepadSubkeys[1]=8192;combinations.keyboardSubkeys[1]=30;combinations.autoKeyboard=45;
+            WriteInputSettings(combinations,folder/"subkeys.json");const auto loaded=ReadInputSettings(folder/"subkeys.json");
+            if(loaded.gamepadSubkeys!=combinations.gamepadSubkeys || loaded.keyboardSubkeys!=combinations.keyboardSubkeys)throw std::runtime_error("Subkeys lost on reload");
+            for(unsigned test=0;test<4;++test) {
+                auto bad=combinations;
+                if(test==0)bad.gamepadSubkeys[1]=16384;
+                if(test==1)bad.keyboardSubkeys[1]=45;
+                if(test==2){bad.autoGamepad=8192;bad.gamepadSubkeys[1]=0;}
+                if(test==3){bad.autoKeyboard=66;bad.keyboardSubkeys[1]=0;}
+                bool caught=false;try{WriteInputSettings(bad,folder/"bad-subkeys.json");}catch(...){caught=true;}
+                if(!caught)throw std::runtime_error("Invalid or duplicate subkey accepted");
+            }
+            const auto legacy=ReadInputSettings(folder/"legacy-auto-hotkeys.json");
+            if(legacy.keyboardSubkeys!=std::array<unsigned,2>{} || legacy.gamepadSubkeys!=std::array<unsigned,2>{})throw std::runtime_error("Legacy subkeys must be unbound");
         }
         WriteInputSettings({65,128,1.2f},folder/"hotkeys.json");
         auto keys=ReadInputSettings(folder/"hotkeys.json");

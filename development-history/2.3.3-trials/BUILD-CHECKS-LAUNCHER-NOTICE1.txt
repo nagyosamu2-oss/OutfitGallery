@@ -1,0 +1,12 @@
+OutfitGallery 2.3.3-launcher-notice-test1 / metadata 2.3.4.2
+Release DLL build passed. Exact diff check: the sole behavioral source change
+replaces launcher-open Message(...) with SKSE::log::info(...). It no longer
+writes a UI status, but retains the log line. Version/build label also updated.
+All other implementation files byte-identical to magic-skip-test1, which had
+71 selected tests passing and user-confirmed partial apply/skip notifications.
+No new tests added or full suite repeated for this logging-only change.
+Skipped-magic aggregate notice/error paths, captured notice text, hand cleanup,
+registration, icons, pages, input, pause ownership and stored settings retained.
+SKSE export triad, packed metadata, object freshness, ZIP CRC/bytes, image hashes
+and older ZIP hashes verified. In-game check pending. No live deployment,
+settings write, game launch, Git sync or publication.

@@ -1,0 +1,17 @@
+OutfitGallery 2.3.3-launcher-tabs-test1 / metadata 2.3.4.11 / 2026-11-30
+
+Fresh MSVC Release DLL build and 73 selected tests passed. The actual ImGui
+launcher editor test exercises the help popup, tab clicking, LB/RB wrapping,
+empty tabs, removed-tab fallback, membership filtering, unchanged preview/page,
+popup and binding-capture input guards, and existing drag/drop operations.
+The existing suite includes weapon safety, partial magic, SVG raster/WARP GPU,
+organizer, hotkeys and automation policies. User-confirmed bound-switch code
+is byte-identical to the prior trial. This UI trial's gameplay test is pending.
+TrashVirtualPathSafety remains excluded for its documented workspace fixture
+limitation, not counted passing. Existing unrelated compiler warnings remain.
+
+No deployment, launch, Git sync or upload. Export triad, packed metadata, object
+timestamps, source scope, licenses, ZIP bytes/CRC and old archives verified.
+No SMF configuration, PNGII DLL or SkyUI/PNGII artwork is bundled.
+
+DLL SHA256: 110DB575E29BA79937339271E355A8A33CFF4201E553B6284D65CF134D39B86B

@@ -1,0 +1,14 @@
+OutfitGallery 2.3.3-spell-icon-test1 / metadata 2.3.3.11
+Release build and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known fixture limitation and not counted passing.
+Real ImGui overlay tests cover right/left lower corners, both-hand draws,
+uncropped UVs, non-restoration/weapon exclusion, and missing-texture fallback.
+Catalog resolver caching checked: unchanged refresh does not query spells again.
+One 128x128 transparent PNG from the actual SkyUI extraction proof, byte-identical.
+Native resolver compiled against CommonLibSSE-NG; in-game school resolution and
+GPU appearance remain pending user verification. No I4 final-rule/color resolution.
+Equipment, input, pause, page implementation and persistent settings unchanged.
+Existing texture loader/device ownership reused; no new hooks, tasks or polling.
+SKSE export triad, packed version, object freshness, ZIP CRC/bytes and old hashes verified.
+Confirmed pages-test1 source/runtime ZIPs unchanged. No live deployment, settings
+write, game launch, Git operation or publication.

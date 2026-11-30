@@ -1,0 +1,21 @@
+OutfitGallery 2.3.3-bound-switch-test1 / metadata 2.3.4.10 / 2026-11-30
+
+Fresh MSVC Release DLL build and 73 selected tests passed. Weapon policy
+regressions cover strict registration/recoverable originals, mixed ordinary and
+bound melee hands, duplicated two-handed bound bow slots and ammo exclusion.
+The existing suite also checks partial magic application, spell clearing,
+launcher/editor, organizer, optional SVG raster/WARP GPU and automation policies.
+TrashVirtualPathSafety remains excluded for its documented managed-workspace
+fixture limitation; it is not counted passing. Existing unrelated compiler
+shadowing/deprecation warnings remain. Gameplay verification is pending.
+
+Only hand-switch rollback opts into omitting bound objects. Registration and
+recoverable preview remain strict. Failure before native hand mutation does
+not start equipment rollback. No regeneration or recasting of bound objects.
+After hand mutation starts, dismissed temporary objects cannot be restored.
+
+No deployment, launch, Git sync or upload. Export triad, packed metadata, object
+timestamps, source scope, licenses, ZIP bytes/CRC and old archives verified.
+No SMF configuration, PNGII DLL or SkyUI/PNGII artwork is bundled.
+
+DLL SHA256: C26AD9EBD339BC1ED879CB83A9DCC2FF6EE756A36F32482BB795B806C4000D52

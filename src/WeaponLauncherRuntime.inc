@@ -2,7 +2,7 @@ namespace Launcher {
 SKSEMenuFramework::Model::WindowInterface* window{};
 std::atomic<bool> opened{},editor{},toggleRequested{},closeRequested{},hasSelection{};
 std::atomic<bool> padMode{};
-std::atomic<unsigned> key{},modifiers{},pad{},padEvents{},binding{},captured{},capturedMods{};
+std::atomic<unsigned> key{},modifiers{},pad{},keySub{},padSub{},padEvents{},binding{},captured{},capturedMods{};
 std::atomic<float> hold{.8f};std::atomic<bool> closeAfter{true},allowGeneration{true},allowAmmo{};
 std::atomic<ULONGLONG> nextAttempt{};
 std::mutex requestMutex,messageMutex;
@@ -13,18 +13,18 @@ bool writable=true;ULONGLONG dirty{};
 PhotoPause pause;LauncherSelection selection; // game-thread only
 LauncherPadGesture openingHold;unsigned openingBlock{},seenInputReset{}; // input-thread only
 std::atomic<unsigned> inputReset{};
+std::atomic<unsigned> pageCount{1};
 void BeginEditor();void RenderEditor();void NewFrame();void __stdcall RenderWindow();
-bool KeyConflict(unsigned,unsigned);bool PadConflict(unsigned);
+bool KeyConflict(unsigned,unsigned,unsigned=0);bool PadConflict(unsigned,unsigned=0);
 void Message(const std::string& value,bool notify=false) {
     {std::scoped_lock lock(messageMutex);if(message==value && !notify)return;message=value;}
-    SetStatus(value);
-    if(notify){noticeCompact=true;noticeUntil=GetTickCount64()+6000;if(noticeWindow)noticeWindow->IsOpen=true;}
+    if(notify)ShowStatusNotice(value,true);else SetStatus(value);
 }
-void PublishKeys(){key=settings.key;modifiers=settings.modifiers;pad=settings.pad;hold=settings.hold;closeAfter=settings.closeAfter;allowGeneration=settings.addMissing;allowAmmo=settings.replenishAmmo;}
+void PublishKeys(){pageCount=LauncherPageCount(settings);deferredBackTap=0;++subkeyReset;keySub=settings.keySub;padSub=settings.padSub;key=settings.key;modifiers=settings.modifiers;pad=settings.pad;hold=settings.hold;closeAfter=settings.closeAfter;allowGeneration=settings.addMissing;allowAmmo=settings.replenishAmmo;}
 void Load() {
     try {
         if(std::filesystem::exists(file)) {
-            if(std::filesystem::file_size(file)>65536)throw std::runtime_error("Launcher settings too large");
+            if(std::filesystem::file_size(file)>launcherMaxSettingsBytes)throw std::runtime_error("Launcher settings too large");
             std::ifstream in(file,std::ios::binary);if(!in)throw std::runtime_error("Could not read launcher settings");
             settings=DecodeLauncherSettings(std::string((std::istreambuf_iterator<char>(in)),{}));
         }
@@ -68,7 +68,7 @@ void Tick() {
             BathingBlocksEquipment(actor) || OStimBlocksAutomatic(actor))Message("Weapon launcher unavailable in the current state.",true);
         else {
             if(!main->GetRuntimeData().freezeTime)pause.Toggle(main->GetRuntimeData().freezeTime);
-            opened=true;window->IsOpen=true;padEvents=0;Message("Weapon launcher: game time paused.");
+            opened=true;window->IsOpen=true;padEvents=0;SKSE::log::info("Weapon launcher: game time paused.");
         }
     }
     if(opened && (!window || !window->IsOpen || !actor || !actor->Get3D() || actor->IsDead() || !main || (ui && ui->GameIsPaused())))closeRequested=true;
@@ -105,14 +105,14 @@ void Tick() {
 }
 void PadAction(unsigned code) {
     if(code==8192)closeRequested=true;
-    else if(code==1 || code==2 || code==4 || code==8 || code==4096)padEvents.fetch_or(code);
+    else if(code==1 || code==2 || code==4 || code==8 || code==256 || code==512 || code==4096)padEvents.fetch_or(code);
 }
 bool HandleInput(RE::INPUT_DEVICE device,unsigned code,bool down,bool pressed,float duration,unsigned mods) {
     const auto serial=inputReset.load();if(seenInputReset!=serial){seenInputReset=serial;openingHold={};openingBlock=0;}
     const auto capture=binding.load();
     if(editor && active && capture && down) {
         if(device==RE::INPUT_DEVICE::kKeyboard && code==1){binding=0;return true;}
-        if((capture==1 && device==RE::INPUT_DEVICE::kKeyboard) || (capture==2 && device==RE::INPUT_DEVICE::kGamepad)) {
+        if(((capture==1 || capture==3) && device==RE::INPUT_DEVICE::kKeyboard) || ((capture==2 || capture==4) && device==RE::INPUT_DEVICE::kGamepad)) {
             if(capture==1 && HotkeyChord::ModifierForKey(code))return true;
             capturedMods=mods & ~HotkeyChord::ModifierForKey(code);captured=(capture<<16)|code;binding=0;return true;
         }
@@ -121,21 +121,36 @@ bool HandleInput(RE::INPUT_DEVICE device,unsigned code,bool down,bool pressed,fl
         if(!pressed){openingBlock=0;openingHold={};}
         return true;
     }
-    if(!active && device==RE::INPUT_DEVICE::kGamepad && pad && code==pad && !PadConflict(pad)) {
+    // Once the opening key has been released, shoulders navigate multi-page
+    // launchers even when a shoulder is the configured zero-hold hotkey.
+    if(opened && pageCount.load()>1 && device==RE::INPUT_DEVICE::kGamepad && (code==256 || code==512)) {
+        padMode=true;
+        if(PadIsSubkey(code)) {
+            const auto bit=SubkeyPadBit(code);if(down)subkeyState.navPending|=bit;
+            if(!pressed && (subkeyState.navPending&bit) && !subkeyState.Blocked(false,code))PadAction(code);
+        } else if(down)PadAction(code);
+        return true;
+    }
+    if(!active && device==RE::INPUT_DEVICE::kGamepad && pad && code==pad && !PadConflict(pad,padSub) && SubkeyPadMatches(code,padSub)) {
         const auto gesture=openingHold.Update(down,pressed,duration,hold,opened);
         if(gesture==LauncherPadGesture::Event::Toggle){padMode=true;toggleRequested=true;openingBlock=code;}
         else if(gesture==LauncherPadGesture::Event::Tap)PadAction(code);
-        return LauncherConsumePad(opened,gesture);
+        return padSub || LauncherConsumePad(opened,gesture);
     }
-    if(!active && device==RE::INPUT_DEVICE::kKeyboard && key && code==key && !KeyConflict(key,modifiers) && HotkeyChord::Matches(modifiers,mods & ~HotkeyChord::ModifierForKey(code))) {
-        if(down){padMode=false;toggleRequested=true;}return true;
+    if(!active && device==RE::INPUT_DEVICE::kKeyboard && key && code==key && !KeyConflict(key,modifiers,keySub) && SubkeyKeyboardPress(code,keySub,down,pressed) && HotkeyChord::Matches(modifiers.load()|HotkeyChord::ModifierForKey(keySub),SubkeyMods(code,mods & ~HotkeyChord::ModifierForKey(code)))) {
+        padMode=false;toggleRequested=true;return true;
     }
     if(!opened)return false;
+    if(device==RE::INPUT_DEVICE::kGamepad && PadIsSubkey(code)) {
+        const auto bit=SubkeyPadBit(code);if(down)subkeyState.navPending|=bit;
+        if(!pressed && (subkeyState.navPending&bit) && !subkeyState.Blocked(false,code))PadAction(code);
+        return true;
+    }
     if(down && device==RE::INPUT_DEVICE::kGamepad) {
         padMode=true;
         PadAction(code);
     }
-    if(down && device==RE::INPUT_DEVICE::kKeyboard) {
+    if(device==RE::INPUT_DEVICE::kKeyboard && SubkeyKeyboardPress(code,0,down,pressed)) {
         if(code==1)closeRequested=true;
         else if(code==200)padEvents.fetch_or(1);else if(code==208)padEvents.fetch_or(2);
         else if(code==203)padEvents.fetch_or(4);else if(code==205)padEvents.fetch_or(8);else if(code==28)padEvents.fetch_or(4096);

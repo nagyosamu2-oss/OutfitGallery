@@ -1,0 +1,17 @@
+Outfit Gallery 2.3.3-subkey-test1 / metadata 2.3.3.4 / 2026-11-28
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known environment fixture limitation, not counted passing.
+Optional per-device subkeys added to menu, automatic-outfit toggle and launcher.
+Legacy files default to no subkey. Combination-level conflict checks preserve
+unmodified bindings and permit using a menu button as a launcher modifier.
+Tests cover B hold cancellation after B+X, reuse of B for another action,
+release/rearm, deferred keyboard singles, trigger bit separation, canonical
+Ctrl/Shift/Alt equivalence, persistence/migration and invalid/duplicate rejection.
+The actual launcher editor binding handler is tested for B as subkey and for
+rejecting identical primary/modifier roles. Existing mouse forwarding retained.
+Prefix/chord suppression uses internal input state and existing mod UI edge
+queues, not OS input replay or framework event injection. Inventory, native
+equipment, camera/model and randomization paths remain unchanged.
+Exports, metadata, object timestamps, archive bytes/CRC and prior archive hashes
+checked. In-game input coexistence verification pending. No deployment, live
+setting edits, Git sync or upload performed.

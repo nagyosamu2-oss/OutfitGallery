@@ -1,0 +1,18 @@
+OutfitGallery 2.3.3-variation-back-test3 / metadata 2.3.4.8
+Release DLL built; 4 focused tests passed: VariationGroupingAndHover,
+VariationWindowStacking, AutomaticRandomOutfits, PadInputFocusPolicy.
+Actual test2 log showed UI collapse (inputOwned=false), then input-owned cancel
+at the same timestamp. Old UI routing could convert that queued cancel into
+CloseGallery on the next frame because the strip was already absent.
+BackActionFor now retains expansion-only ownership even when delayed. Collapse
+arms the existing B release mask. Native B down arriving after UI collapse also
+respects that mask, so renderer/input callback order cannot rearm menu hold.
+Deferred subkey taps now respect the pre-release mask instead of bypassing it.
+Added regression replay for both UI-first/native-first order, duplicate queued
+requests, translated-held lag, deferred release, and independent next B press.
+Native callback after renderer collapse plus long hold/release is covered too.
+Existing A/equip and rendered strip input byte-identical to test2. Other input
+buttons unaffected. Existing opening guard and shared-subkey tap tests pass.
+Equipment, random outfits, launcher, icons, persistence unchanged.
+Exports/version/object freshness/ZIP CRC and old ZIP hashes verified.
+In-game behavior pending user confirmation. No deployment, launch or Git action.

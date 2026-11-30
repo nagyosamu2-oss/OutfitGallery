@@ -1,0 +1,20 @@
+OutfitGallery 2.3.3-magic-skip-test1 / metadata 2.3.4.1
+Release build and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known fixture limitation and not counted passing.
+Available-magic policy filters unavailable/unlearned hand spells and voice in
+an application copy, retains usable items, aggregates/deduplicates names and
+leaves stored source untouched. Mixed/fully available/all-skipped/duplicate/
+non-spell preservation and partial-selection toggle suppression covered.
+All-skipped result returns before snapshot or equipment mutation. Remaining
+hand items use existing clear-spells ON/OFF policy; voice-only preserves hands.
+Registration stays strict; no grant/unlock/forget/dispel or config schema change.
+Successful skip reports use one compact captured notice, independent of later
+status updates. Existing refusal/launcher/auto-toggle notices use same snapshot
+plumbing; auto-toggle retains its 2.5sec duration. No timers or hooks introduced.
+Japanese/English/external/fallback translation tests cover skip prefixes and
+spell-error names. Real ImGui launcher regression test remains included.
+Hand-specific cleanup, portrait/voice position, preset serialization, weapon
+generation/identity/reclaim rules and all PNGs retained byte-identical.
+Native gameplay/visible notification confirmation pending user verification.
+SKSE triad/version, object freshness, ZIP CRC/bytes and old hashes verified.
+No live deployment/config mutation, game launch, Git operation or publication.

@@ -1,0 +1,12 @@
+Outfit Gallery 2.3.3-launcher-ammo-test1 / metadata 2.3.3.3 / 2026-11-28
+MSVC Release and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known environment fixture limitation, not counted passing.
+Shared launcher Details formatter now appends registered ammunition names
+after right/left weapon names, omitting empty groups. No title or hand labels.
+The actual ImGui UI regression checks ammo names for mouse and gamepad, popup
+disabling, no-ammo and ammo-only details, and source-order-independent grouping.
+Source scope proves surrounding UI, launcher runtime, inventory, equipment,
+ammo generation and try-on settings persistence unchanged.
+Exports, metadata, object timestamps, archive bytes/CRC and previous archives
+checked. In-game popup verification pending. No deployment, live setting
+edit, Git sync or upload performed.

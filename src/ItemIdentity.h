@@ -20,7 +20,7 @@ inline RE::TESForm* ResolveItem(const Item& item) {
  if(!data) return nullptr;
  auto matchesKind=[&](RE::TESForm* f) {
   return f && ((item.kind=="armor" && f->As<RE::TESObjectARMO>()) ||
-   (item.kind=="weapon" && f->As<RE::TESObjectWEAP>()) || (item.kind=="ammo" && f->As<RE::TESAmmo>()));
+   (item.kind=="weapon" && f->As<RE::TESObjectWEAP>()) || (item.kind=="ammo" && f->As<RE::TESAmmo>()) || (item.kind=="spell" && f->As<RE::SpellItem>()) || (item.kind=="shout" && f->As<RE::TESShout>()) || (item.kind=="power" && f->As<RE::SpellItem>()));
  };
  auto* direct=data->LookupForm(item.localID,item.plugin);
  if(matchesKind(direct)) return direct;

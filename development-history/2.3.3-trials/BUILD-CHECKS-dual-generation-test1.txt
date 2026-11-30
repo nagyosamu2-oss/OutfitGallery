@@ -1,0 +1,17 @@
+OutfitGallery 2.3.3-dual-generation-test1 / metadata 2.3.4.15 / 2026-11-30
+
+MSVC Release DLL build and 74 selected tests passed. New pair policy tests cover
+owned counts 0/1/2/more, exact-pair reuse, generation-disabled and blocked states,
+invalid counts and wrong scope. Shared generation evidence tests exercise each
++1 singleton addition in the presence of existing possessions, rejecting old
+identities, merged counts and ambiguous IDs. Existing UID reservations/repair,
+smithing, input, launcher, partial magic and SVG/WARP regressions also pass.
+TrashVirtualPathSafety retains its documented workspace exclusion, not counted
+passing. Native engine inventory behavior for this new trial needs gameplay
+confirmation. No claim of a game run is made by these policy tests.
+
+No deployment, launch, Git sync or upload. Export triad, packed metadata, object
+timestamps, source scope, licenses, ZIP bytes/CRC and old archives verified.
+No SMF configuration, PNGII DLL or SkyUI/PNGII artwork is bundled.
+
+DLL SHA256: BB5A6F4165EA80396CC55A4381DEB15D5DFDCC71D49DE7C654B7E2C6B9623851

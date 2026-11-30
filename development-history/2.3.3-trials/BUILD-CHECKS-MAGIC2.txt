@@ -1,0 +1,18 @@
+Outfit Gallery 2.3.3-magic-test2 / metadata 2.3.3.9 / 2026-11-28
+Release build and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known fixture limitation and not counted passing.
+Voice capture/readback uses Actor runtime selectedPower via CommonLib
+accessor, not AIProcess currentShout. Kind-checked SHOU/SPEL dispatch uses
+EquipShout or EquipSpell with VoiceEquip. No grant/unlock/cast/cooldown edits.
+Optional voice kind persists powers; missing kind reads old schema8 shouts.
+Main options add clearUnspecifiedSpells, default ON, shared by manual photo
+selection/launcher. Missing-field default and ON/OFF persistence tested.
+Automatic changes preserve their existing empty-hand magic behavior.
+Explicit toggle still removes registered hand magic even with option OFF.
+Voice-only selection has deferred voice verification and never checks or
+clears the existing shield. Popups show voice names; tests cover powers.
+ManagedItems, smithing, ammunition, generation, input and launcher runtime
+remain byte-identical to magic-test1. No new hook/poll/idle task.
+Export triad, packed metadata, source/object freshness, archive CRC/bytes
+and previous ZIP hashes checked. In-game verification pending.
+No deployment, live data edit, Git operation or upload performed.

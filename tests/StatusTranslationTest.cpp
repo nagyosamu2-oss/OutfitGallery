@@ -51,5 +51,12 @@ int main() {
     language=2;externalTranslation=Translation::Parse(R"({"schema":1,"strings":{"Weapon is unavailable, ambiguous or generation is blocked: ":"UNAVAILABLE: "}})",Translation::Keys());
     if(StatusText(unavailable)!="UNAVAILABLE: AE PinkyNurse Battleaxe")return 21;
     externalTranslation={};if(StatusText(unavailable)!=unavailable)return 22;
+    const std::string skipped="Skipped unavailable magic: 雷のマント / 揺るぎ無き力";
+    language=0;if(StatusText(skipped)!=skipped)return 23;
+    language=1;if(StatusText(skipped)!="未習得・利用不可のためスキップ：雷のマント / 揺るぎ無き力")return 24;
+    language=2;externalTranslation=Translation::Parse(R"({"schema":1,"strings":{"Skipped unavailable magic: ":"SKIP: "}})",Translation::Keys());
+    if(StatusText(skipped)!="SKIP: 雷のマント / 揺るぎ無き力")return 25;
+    externalTranslation={};if(StatusText(skipped)!=skipped)return 26;
+    language=1;if(StatusText("Registered spell is unavailable or not learned: 雷のマント")!="登録した魔法が見つからないか、未習得です：雷のマント")return 27;
     std::cout<<"Equipment notices: English, Japanese, external and fallback passed\n";
 }

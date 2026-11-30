@@ -1,8 +1,9 @@
 #pragma once
 #include "Presets.h"
+#include "WeaponSnapshotPolicy.h"
 namespace SKSE {class SerializationInterface;}
 namespace Gallery {
-Preset SnapshotWeapons(RE::Actor*,bool allowEmpty=false,bool automaticCombat=false);
+Preset SnapshotWeapons(RE::Actor*,bool allowEmpty=false,bool automaticCombat=false,bool includeMagic=false,bool includeVoice=false,WeaponSnapshotPolicy::Purpose purpose=WeaponSnapshotPolicy::Purpose::RecoverableOriginal);
 void ValidateOwnedWeapons(RE::Actor*,const Preset&);
 void ValidateWeaponSelection(RE::Actor*,const Preset&,bool allowGeneration,bool automaticCombat=false,bool replenishAmmo=false);
 bool WeaponPreviewProtectsItem(std::uint32_t owner,std::uint32_t form,std::uint16_t id);

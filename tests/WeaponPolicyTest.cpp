@@ -1,10 +1,16 @@
 #include "WeaponPolicy.h"
+#include "WeaponSnapshotPolicy.h"
+#include "MagicSelectionPolicy.h"
+#include "VoiceAvailabilityPolicy.h"
+#include "SpellHandPolicy.h"
+#include "WeaponRegistrationPolicy.h"
 #include "OutfitWeaponReturn.h"
 #include "WeaponSmithingPolicy.h"
 #include <limits>
 #include "WeaponInstanceBindings.h"
 #include "WeaponAttachmentPolicy.h"
 #include "WeaponGenerationPolicy.h"
+#include "WeaponPairPolicy.h"
 #include "AmmunitionPolicy.h"
 #include "Presets.h"
 #include "WeaponAssignment.h"
@@ -12,8 +18,67 @@
 #include <filesystem>
 #include <fstream>
 #include <chrono>
+#include <iostream>
+#undef assert
+#define assert(condition) do { if(!(condition)){std::cerr<<"Assertion failed at line "<<__LINE__<<": "<<#condition<<std::endl;std::abort();} } while(false)
 int main() {
     using namespace Gallery;
+    {
+        using namespace WeaponSnapshotPolicy;
+        // Strict registration AND recoverable preview reject summoned gear.
+        for(bool ranged:{false,true}) {
+            Filter strict;
+            bool rejected=false;try {strict.IncludeWeapon(true,ranged);}catch(const std::runtime_error&){rejected=true;}
+            assert(rejected);
+        }
+        // Switching away from summoned melee preserves the ordinary off hand
+        // and ordinary ammunition in the rollback, never the summoned object.
+        Filter melee{Purpose::SwitchRollback};
+        assert(!melee.IncludeWeapon(true,false));
+        assert(melee.IncludeWeapon(false,false) && melee.IncludeAmmo());
+        // A summoned bow can occupy both reported hand slots. Neither it nor
+        // its temporary arrows may enter Plan, UID tagging, or recovery data.
+        Filter bow{Purpose::SwitchRollback};
+        assert(!bow.IncludeWeapon(true,true) && !bow.IncludeWeapon(true,true));
+        assert(!bow.IncludeAmmo());
+        Filter ordinary;
+        assert(ordinary.IncludeWeapon(false,true) && ordinary.IncludeAmmo());
+    }
+
+    {
+        Preset source;source.weapons=true;
+        source.items={Item{"Skyrim.esm",1,"Lightning Cloak","spell","right"},Item{"Skyrim.esm",2,"Candlelight","spell","left"}};
+        source.shout=Item{"Skyrim.esm",3,"Unrelenting Force","shout",""};
+        const auto partial=FilterAvailableMagic(source,[](const Item& item){return item.localID==2;},[](const Preset&){return false;});
+        assert(partial.preset.items.size()==1 && partial.preset.items[0].hand=="left" && !partial.preset.shout);
+        assert(partial.skipped.Message()=="Skipped unavailable magic: Lightning Cloak / Unrelenting Force");
+        assert(!AllowMagicSelectionToggle(partial.skipped));
+        assert(source.items.size()==2 && source.shout); // original stored set untouched
+        const auto none=FilterAvailableMagic(source,[](const Item&){return false;},[](const Preset&){return false;});
+        assert(none.preset.items.empty() && !none.preset.shout && none.skipped.names.size()==3);
+        const auto all=FilterAvailableMagic(source,[](const Item&){return true;},[](const Preset&){return true;});
+        assert(all.preset.items.size()==2 && all.preset.shout && all.skipped.Message().empty() && AllowMagicSelectionToggle(all.skipped));
+        source.items[1]=source.items[0];source.items[1].hand="left";
+        const auto duplicate=FilterAvailableMagic(source,[](const Item&){return false;},[](const Preset&){return true;});
+        assert(duplicate.skipped.names==std::vector<std::string>{"Lightning Cloak"} && duplicate.preset.shout);
+        source.items[0].kind="weapon";
+        const auto equipment=FilterAvailableMagic(source,[](const Item&){return false;},[](const Preset&){return false;});
+        assert(equipment.preset.items.size()==1 && equipment.preset.items[0].kind=="weapon");
+    }
+
+    static_assert(!VoiceAvailabilityPolicy::MustFail(false,true)); // apply known equipment, preserve current voice
+    static_assert(!VoiceAvailabilityPolicy::MustFail(false,false)); // filtered all-skipped selection is a no-op
+    static_assert(VoiceAvailabilityPolicy::MustFail(true,true)); // registration still requires learned voice
+    static_assert(VoiceAvailabilityPolicy::MustFail(true,false));
+
+    static_assert(SpellHandPolicy::Clear(true,false,false)); // empty off hand, including two-handed WEAP
+    static_assert(!SpellHandPolicy::Clear(false,false,false)); // OFF retains off-hand spell
+    static_assert(!SpellHandPolicy::Clear(true,true,false)); // explicit hand remains in the set
+    static_assert(!SpellHandPolicy::Clear(true,false,true)); // a two-handed SPELL owns both hands
+
+    static_assert(IsWeaponRegistration(kSaveWeaponSet) && IsWeaponRegistration(kSaveWeaponVoiceSet));
+    static_assert(!IncludesRegisteredVoice(kSaveWeaponSet) && IncludesRegisteredVoice(kSaveWeaponVoiceSet));
+    static_assert(!IsWeaponRegistration(kApplyWeaponSet) && !IsWeaponRegistration(3));
     {
         using namespace AmmunitionPolicy;
         assert(Compatible(true,false,false) && Compatible(false,true,true));
@@ -230,6 +295,39 @@ int main() {
         assert(!WeaponAssignmentPolicy::Assign(links,catalog,outfit.photo,""));
         assert(!WeaponAssignmentPolicy::Assign(links,catalog,"absent.png",""));
     }
+    {
+        using namespace WeaponPairPolicy;
+        for(int owned:{0,1,2,3,20}) {
+            assert(Decide(owned,false,true,true,false)==Decision::CreatePair);
+            assert(CreationAllowed(true,true,true,owned,owned));
+            assert(CreationAllowed(true,true,true,owned+1,owned+1));
+            assert(!CreationAllowed(true,true,true,owned+2,owned+1));
+            assert(Decide(owned,false,false,true,false)==Decision::Refuse);
+            assert(Decide(owned,false,true,true,true)==Decision::Refuse);
+            assert(Decide(owned,false,true,false,false)==Decision::Refuse);
+        }
+        assert(Decide(2,true,false,false,true)==Decision::Reuse);
+        assert(Decide(3,true,true,true,false)==Decision::Reuse);
+        assert(Decide(-1,false,true,true,false)==Decision::Refuse);
+        assert(Decide(std::numeric_limits<int>::max(),false,true,true,false)==Decision::Refuse);
+        assert(!CreationAllowed(false,true,true,1,1));
+        assert(!CreationAllowed(true,false,true,1,1));
+        assert(!CreationAllowed(true,true,false,1,1));
+        assert(!CreationAllowed(true,true,true,1,0));
+        assert(!CreationAllowed(true,true,true,-1,-1));
+        // The shared factory verifies each +1 addition independently even
+        // when private same-base copies already exist. Old identities never
+        // qualify as evidence for either newly created hand.
+        for(int before:{0,1,2,10})for(unsigned id:{101u,102u}) {
+            SmithingGenerationEvidence e;e.before=before;e.after=before+1;e.instanceCount=1;e.matches=1;
+            e.actor=0x14;e.owner=0x14;e.expected=e.actual=static_cast<std::uint16_t>(id);
+            assert(VerifiedSmithingGeneration(e));
+            e.wasPresent=true;assert(!VerifiedSmithingGeneration(e));e.wasPresent=false;
+            e.instanceCount=2;assert(!VerifiedSmithingGeneration(e));e.instanceCount=1;
+            e.matches=2;assert(!VerifiedSmithingGeneration(e));e.matches=1;
+            e.after=before+2;assert(!VerifiedSmithingGeneration(e));
+        }
+    }
     using G=WeaponGenerationPolicy::Decision;
     assert(WeaponGenerationPolicy::Decide(0,1,false,true,false,true)==G::Create);
     assert(WeaponGenerationPolicy::Decide(1,1,false,true,true,false)==G::Reuse); // existing possessions never regenerated
@@ -299,6 +397,50 @@ int main() {
     p.items[0].preferred={true,12345,55,{}};
     WritePreset(p,root/"weapon.json");const auto q=ReadPreset(root/"weapon.json");
     assert(q.weapons && q.items.size()==2 && q.items[0].hand=="right" && q.items[1].hand=="left" && q.items[0].preferred.scope==12345);
+    {
+        auto magic=p;magic.items[1]={"Skyrim.esm",0x12FCD,"Flames","spell","left"};
+        magic.shout=Item{"Skyrim.esm",0x13E07,"Unrelenting Force","shout",""};
+        WritePreset(magic,root/"magic.json");const auto saved=ReadPreset(root/"magic.json");
+        assert(saved.weapons && saved.items[0].preferred.id==55 && saved.items[1].kind=="spell" && saved.items[1].hand=="left");
+        assert(saved.shout && saved.shout->plugin=="Skyrim.esm" && saved.shout->localID==0x13E07);
+        nlohmann::json encoded;{std::ifstream f(root/"magic.json");f>>encoded;}
+        assert(encoded.at("schema")==8);
+        assert(encoded.at("shout").at("kind")=="shout");
+        auto legacyShout=encoded;legacyShout["shout"].erase("kind");
+        {std::ofstream f(root/"old-shout.json");f<<legacyShout;}
+        assert(ReadPreset(root/"old-shout.json").shout->kind=="shout");
+        auto power=magic;power.shout=Item{"Skyrim.esm",0xABC,"Battle Cry","power",""};
+        WritePreset(power,root/"power.json");const auto savedPower=ReadPreset(root/"power.json");
+        assert(savedPower.shout && savedPower.shout->kind=="power" && savedPower.shout->localID==0xABC);
+        auto badPower=power;badPower.shout->kind="spell";bool powerRejected=false;
+        try{Validate(badPower);}catch(...){powerRejected=true;}assert(powerRejected);
+        auto dual=magic;dual.items={magic.items[1],magic.items[1]};dual.items[0].hand="right";
+        WritePreset(dual,root/"magic-dual.json");assert(ReadPreset(root/"magic-dual.json").items.size()==2);
+        auto voice=magic;voice.items.clear();WritePreset(voice,root/"voice.json");assert(ReadPreset(root/"voice.json").shout);
+        for(unsigned n=0;n<9;++n) {
+            auto bad=magic;
+            if(n==0)bad.weapons=false;
+            if(n==1)bad.items[1].hand="right";
+            if(n==2)bad.items[1].preferred={true,123,9,{}};
+            if(n==3)bad.items[1].smithing.health=1.5f;
+            if(n==4)bad.shout->plugin="../bad.esp";
+            if(n==5)bad.shout->localID=0;
+            if(n==6)bad.shout->kind="spell";
+            if(n==7)bad.shout->hand="left";
+            if(n==8)bad.items[1].hand.clear();
+            bool rejected=false;try{Validate(bad);}catch(...){rejected=true;}assert(rejected);
+        }
+        encoded["schema"]=6;{std::ofstream f(root/"bad-schema.json");f<<encoded;}
+        bool rejected=false;try{ReadPreset(root/"bad-schema.json");}catch(...){rejected=true;}assert(rejected);
+        // Ordinary weapon-only files still use schema 6 and do not gain a shout.
+        assert(!ReadPreset(root/"weapon.json").shout);
+        WeaponPolicy::Validate({{"right",true}}); // normalized two-hand spell
+        WeaponPolicy::Validate({{"right"},{"left"}}); // dual spells or weapon + spell
+        bool overlap=false;try{WeaponPolicy::Validate({{"right",true},{"left"}});}catch(...){overlap=true;}assert(overlap);
+        const WeaponPolicy::HeldState hands{0x12FCD,0x12FCD,0};
+        assert(WeaponPolicy::CanToggleOff(true,false,false,2,true,hands,hands,false));
+        assert(!WeaponPolicy::CanToggleOff(true,false,false,2,false,hands,hands,false)); // different shout
+    }
     auto upgraded=p;
     upgraded.items[0].smithing={1.7f,12345,55};upgraded.items[1].smithing={1.4f,22345,56};
     WritePreset(upgraded,root/"smithing-weapons.json");
@@ -330,13 +472,17 @@ int main() {
     Library lib;lib.labels["clothes.png"].weaponPhoto="weapon.png";WriteLibrary(lib,root/"library.json");assert(ReadLibrary(root/"library.json").labels.at("clothes.png").weaponPhoto=="weapon.png");
     lib.labels["clothes.png"].weaponPhoto="";WriteLibrary(lib,root/"library.json");const auto noLink=ReadLibrary(root/"library.json").labels.at("clothes.png").weaponPhoto;assert(noLink && noLink->empty());
     lib.labels["clothes.png"].weaponPhoto="../bad.png";bool threw=false;try{WriteLibrary(lib,root/"library.json");}catch(...){threw=true;}assert(threw);
-    StudioSettings studio;assert(studio.removeUnspecifiedShield);
+    StudioSettings studio;assert(studio.removeUnspecifiedShield && studio.clearUnspecifiedSpells);
+    studio.clearUnspecifiedSpells=false;WriteStudioSettings(studio,root/"clear-spells.json");
+    assert(!ReadStudioSettings(root/"clear-spells.json").clearUnspecifiedSpells);
+    studio.clearUnspecifiedSpells=true;WriteStudioSettings(studio,root/"clear-spells.json");
+    assert(ReadStudioSettings(root/"clear-spells.json").clearUnspecifiedSpells);
     studio.removeUnspecifiedShield=false;WriteStudioSettings(studio,root/"studio.json");
     assert(!ReadStudioSettings(root/"studio.json").removeUnspecifiedShield);
     studio.removeUnspecifiedShield=true;WriteStudioSettings(studio,root/"studio.json");
     assert(ReadStudioSettings(root/"studio.json").removeUnspecifiedShield);
     {std::ofstream f(root/"old-studio.json");f<<R"({"schema":1,"distance":217,"height":67,"orbit":0,"pitch":0,"fov":60})";}
-    assert(ReadStudioSettings(root/"old-studio.json").removeUnspecifiedShield);
+    assert(ReadStudioSettings(root/"old-studio.json").removeUnspecifiedShield && ReadStudioSettings(root/"old-studio.json").clearUnspecifiedSpells);
     AutoOutfitSettings settings;assert(!settings.applyLinkedWeapons);
     settings.applyLinkedWeapons=true;WriteAutoOutfitSettings(settings,root/"auto.json");
     assert(ReadAutoOutfitSettings(root/"auto.json").applyLinkedWeapons);

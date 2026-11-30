@@ -1,0 +1,21 @@
+Outfit Gallery 2.3.3-pages-test1 / metadata 2.3.3.10 / 2026-11-28
+Release build and 71 selected tests passed. TrashVirtualPathSafety excluded
+for its known fixture limitation and not counted passing.
+Legacy schema1 migration retains first-page photos/appearance/input prefs.
+Schema2 persists page names, per-page photos and last active page. Tests
+cover create/rename/delete, first-page promotion, bounds, per-page duplicate
+rules, page-local insertion/order and settings round trip.
+Real ImGui tests exercise Add page, editor tab/preview switching, catalog
+insertion into only the selected page, right-click context actions,
+runtime arrow/shoulder navigation and wrapping, no equip on page changes,
+and hidden runtime header when returning to a single page.
+Runtime header is fixed over a scrolling child. Page changes save on the
+explicit action, reset cursor/scroll and do not reset hotkey chord tracking.
+LB/RB have page priority only while multi-page launcher is open, after
+opening release guard. Shared modifier keys keep release-based navigation.
+Weapon/magic/voice application, cleanup, ammo, settings unrelated to launcher
+and generic input/chord code remain byte-identical to magic-test2.
+No new input hook, polling loop, game mutation or idle task was introduced.
+Exports, packed metadata, object freshness, ZIP bytes/CRC and old ZIP hashes
+verified. In-game verification pending. No live deployment/config write,
+Git sync or publication performed.

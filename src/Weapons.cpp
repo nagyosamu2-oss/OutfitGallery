@@ -1,10 +1,14 @@
 #include "Weapons.h"
+#include "MagicSelectionPolicy.h"
+#include "VoiceAvailabilityPolicy.h"
+#include "SpellHandPolicy.h"
 #include "OutfitWeaponReturn.h"
 #include "Transmog.h"
 #include "ManagedItems.h"
 #include "WeaponPolicy.h"
 #include "WeaponAttachmentPolicy.h"
 #include "WeaponGenerationPolicy.h"
+#include "WeaponPairPolicy.h"
 #include "AmmunitionPolicy.h"
 #include "WeaponInstanceBindings.h"
 #include "WeaponSmithingPolicy.h"
@@ -18,8 +22,10 @@
 #include <random>
 #undef GetObject
 namespace Gallery {
+extern std::atomic<bool> clearUnspecifiedSpells;
 bool OStimBlocksAutomatic(RE::PlayerCharacter*);
 void SetStatus(std::string);
+void NotifySkippedMagic(const std::string&);
 namespace {
 using Json=nlohmann::json;
 constexpr std::uint32_t record=0x57505256;
@@ -70,13 +76,71 @@ void Remember(Item& item,RE::Actor* actor,RE::ExtraDataList* extra) {
     if(!item.preferred.id || !item.preferred.scope)throw std::runtime_error("Weapon identity belongs to another scope; this trial will not replace it");
     item.preferred.signature.clear(); // exact instance only, never regenerate or substitute
 }
+bool MagicHands(const Preset& p) {
+    return std::any_of(p.items.begin(),p.items.end(),[](const auto& i){return i.kind=="spell";});
+}
+RE::SpellItem* CheckedSpell(RE::Actor* actor,const Item& item,bool strict=true) {
+    auto* form=ResolveItem(item);auto* spell=form?form->As<RE::SpellItem>():nullptr;
+    if(!spell || spell->IsDeleted() || spell->IsIgnored() || !actor->HasSpell(spell)) {
+        if(!strict)return nullptr;
+        throw std::runtime_error("Registered spell is unavailable or not learned: "+item.name);
+    }
+    if(spell->GetSpellType()!=RE::MagicSystem::SpellType::kSpell || !Hand(item.hand))
+        throw std::runtime_error("Registered spell cannot use this hand: "+item.name);
+    auto* slot=spell->GetEquipSlot();auto* defaults=RE::BGSDefaultObjectManager::GetSingleton();
+    const auto* either=defaults?defaults->GetObject<RE::BGSEquipSlot>(RE::DEFAULT_OBJECT::kEitherHandEquip):nullptr;
+    if(!slot || (!spell->IsTwoHanded() && slot!=Hand(item.hand) && slot!=either))
+        throw std::runtime_error("Registered spell cannot use this hand: "+item.name);
+    return spell;
+}
+RE::TESForm* SelectedVoice(RE::Actor* actor) {
+    // The menu's selected voice is not AIProcess::high->currentShout.
+    // Read the runtime-varying Actor structure through CommonLib's accessor.
+    return actor->GetActorRuntimeData().selectedPower;
+}
+bool IsPower(RE::SpellItem* spell) {
+    return spell && (spell->GetSpellType()==RE::MagicSystem::SpellType::kPower ||
+                     spell->GetSpellType()==RE::MagicSystem::SpellType::kLesserPower);
+}
+const RE::BGSEquipSlot* VoiceSlot() {
+    auto* defaults=RE::BGSDefaultObjectManager::GetSingleton();
+    return defaults?defaults->GetObject<RE::BGSEquipSlot>(RE::DEFAULT_OBJECT::kVoiceEquip):nullptr;
+}
+RE::TESForm* CheckedVoice(RE::Actor* actor,const Preset& source,bool strict=true) {
+    if(!source.shout)return nullptr;
+    if(source.shout->kind!="shout" && source.shout->kind!="power")throw std::runtime_error("Invalid weapon set");
+    auto* form=ResolveItem(*source.shout);
+    auto* shout=form?form->As<RE::TESShout>():nullptr;
+    auto* power=form?form->As<RE::SpellItem>():nullptr;
+    const bool learned=source.shout->kind=="shout"?(shout && actor->HasShout(shout)):
+        source.shout->kind=="power" && IsPower(power) && VoiceSlot() && actor->HasSpell(power);
+    if(!form || form->IsDeleted() || form->IsIgnored() || !learned) {
+        if(VoiceAvailabilityPolicy::MustFail(strict,!source.items.empty()))
+            throw std::runtime_error("Registered shout or power is unavailable or not learned: "+source.shout->name);
+        GALLERY_DIAG("OG-MAGIC skip unavailable voice plugin={} local={:06X} kind={} name={} resolved={} learned={}; keep current voice",source.shout->plugin,source.shout->localID,source.shout->kind,source.shout->name,form!=nullptr,learned);
+        return nullptr;
+    }
+    return form;
+}
+void ApplyVoice(RE::Actor* actor,RE::TESForm* voice) {
+    if(!voice || SelectedVoice(actor)==voice)return;
+    auto* manager=RE::ActorEquipManager::GetSingleton();
+    if(!manager)throw std::runtime_error("Equipment manager unavailable");
+    if(auto* shout=voice->As<RE::TESShout>())manager->EquipShout(actor,shout);
+    else if(auto* power=voice->As<RE::SpellItem>();IsPower(power))manager->EquipSpell(actor,power,VoiceSlot());
+}
+Item EncodeMagic(RE::TESForm* form,const std::string& kind,const std::string& hand={}) {
+    const auto* owner=ItemOwner(form);
+    if(form->GetFormID()>>24==0xFF)throw std::runtime_error("Cannot register a dynamic spell or shout");
+    return {std::string(owner->GetFilename()),LocalFormID(form->GetFormID()),form->GetName()?form->GetName():"Magic",kind,hand};
+}
 struct Planned {Item item;RE::TESBoundObject* object{};};
-struct Verification {std::vector<Planned> plan;std::uint64_t due{};unsigned attempts{};bool removing{};} verification;
-WeaponPolicy::HeldState HeldEquipmentState(RE::Actor* actor) {
-    const auto held=[](RE::TESForm* form) -> RE::FormID {
+struct Verification {std::vector<Planned> plan;std::uint64_t due{};unsigned attempts{};bool removing{};RE::TESForm* voice{};bool magicHands{},voiceOnly{};} verification;
+WeaponPolicy::HeldState HeldEquipmentState(RE::Actor* actor,bool includeSpells=false) {
+    const auto held=[&](RE::TESForm* form) -> RE::FormID {
         if(!form)return 0;
         const auto* shield=form->As<RE::TESObjectARMO>();
-        return form->As<RE::TESObjectWEAP>() || (shield && shield->IsShield())?form->GetFormID():0;
+        return (includeSpells && form->As<RE::SpellItem>()) || form->As<RE::TESObjectWEAP>() || (shield && shield->IsShield())?form->GetFormID():0;
     };
     const auto* ammo=actor->GetCurrentAmmo();
     return {held(actor->GetEquippedObject(false)),held(actor->GetEquippedObject(true)),ammo?ammo->GetFormID():0};
@@ -94,28 +158,41 @@ void ObserveWeapons() {
     LogWeaponModels(actor,"settled");
     bool matched=true;
     if(verification.removing) {
-        const auto actual=HeldEquipmentState(actor);
+        const auto actual=HeldEquipmentState(actor,verification.magicHands);
         matched=WeaponPolicy::RestorationMatches({},actual,false);
         SKSE::log::info("OG-WEAPON verify removal right={:08X} left={:08X} ammo={:08X} matched={}",actual.right,actual.left,actual.ammo,matched);
     }
     for(const auto& p:verification.plan) {
         const bool ammo=p.item.kind=="ammo";
         auto* actual=ammo?static_cast<RE::TESForm*>(actor->GetCurrentAmmo()):actor->GetEquippedObject(p.item.hand=="left");
-        auto* extra=ammo?nullptr:WornExtra(actor,p.object,p.item.hand=="left");
+        auto* extra=ammo || p.item.kind=="spell"?nullptr:WornExtra(actor,p.object,p.item.hand=="left");
         const auto* id=extra?extra->GetByType<RE::ExtraUniqueID>():nullptr;
         const bool same=actual==p.object && (!p.item.preferred.custom || (id && id->uniqueID==p.item.preferred.id && id->baseID==0x14));
         matched&=same;
         GALLERY_DIAG("OG-WEAPON verify plugin={} hand={} expected={:08X} actual={:08X} uid={} matched={}",p.item.plugin,p.item.hand,p.object->GetFormID(),actual?actual->GetFormID():0,p.item.preferred.id,same);
     }
+    if(verification.magicHands && !verification.removing && !verification.voiceOnly) {
+        bool twoHandSpell=false;
+        for(const auto& item:verification.plan)if(item.item.kind=="spell" && item.item.hand=="right")twoHandSpell=item.object->As<RE::SpellItem>()->IsTwoHanded();
+        for(bool left:{true,false}) {
+            const bool target=std::any_of(verification.plan.begin(),verification.plan.end(),[&](const auto& p){return p.item.kind!="ammo" && p.item.hand==(left?"left":"right");});
+            if(!SpellHandPolicy::Clear(true,target,left && twoHandSpell))continue;
+            const auto* current=actor->GetEquippedObject(left);const bool remaining=current && current->As<RE::SpellItem>();
+            matched&=!remaining;
+            GALLERY_DIAG("OG-MAGIC verify empty hand={} actual={:08X} spellRemaining={}",left?"left":"right",current?current->GetFormID():0,remaining);
+        }
+    }
     const bool wantsShield=std::any_of(verification.plan.begin(),verification.plan.end(),[](const auto& p){return p.item.kind=="armor";});
-    if(!wantsShield) {
+    if(verification.voice)matched&=SelectedVoice(actor)==verification.voice;
+    if(!wantsShield && !verification.voiceOnly) {
         const bool worn=WornShield(actor);matched&=!worn;
         SKSE::log::info("OG-WEAPON verify shieldAbsent={} (worn armor inventory)",!worn);
     }
     if(!matched && ++verification.attempts<3) {verification.due=GetTickCount64()+250;return;}
     if(!matched)SetStatus(verification.removing?"Weapon removal was not confirmed. See OG-WEAPON in OutfitGallery.log.":"Weapon equip was not confirmed. See OG-WEAPON in OutfitGallery.log.");
+    const bool reclaim=matched && !verification.voiceOnly;
     verification={};
-    if(matched)try {ReclaimManagedItems(actor,false);}catch(const std::exception& e){SKSE::log::warn("OG-WEAPON reclaim deferred: {}",e.what());}
+    if(reclaim)try {ReclaimManagedItems(actor,false);}catch(const std::exception& e){SKSE::log::warn("OG-WEAPON reclaim deferred: {}",e.what());}
 }
 std::vector<Planned> Plan(RE::Actor* actor,const Preset& source,bool allowSoleOwned=false,const std::set<RE::FormID>& fresh={},bool automaticCombat=false,bool resolveBindings=false) {
     Target(actor,automaticCombat);
@@ -126,6 +203,10 @@ std::vector<Planned> Plan(RE::Actor* actor,const Preset& source,bool allowSoleOw
     std::set<std::pair<std::uint64_t,unsigned>> selectedIDs;
     std::vector<Planned> result;std::vector<WeaponPolicy::Slot> slots;
     for(auto item:source.items) {
+        if(item.kind=="spell") {
+            auto* spell=CheckedSpell(actor,item);slots.push_back({item.hand,spell->IsTwoHanded(),false,false});
+            result.push_back({std::move(item),spell});continue;
+        }
         auto* f=ResolveItem(item);auto* object=f?f->As<RE::TESBoundObject>():nullptr;
         auto* weapon=object?object->As<RE::TESObjectWEAP>():nullptr;
         auto* armor=object?object->As<RE::TESObjectARMO>():nullptr;
@@ -136,7 +217,7 @@ std::vector<Planned> Plan(RE::Actor* actor,const Preset& source,bool allowSoleOw
         slots.push_back({item.hand,TwoHand(weapon),ammo!=nullptr,armor!=nullptr});
         const auto it=inventory.find(object);
         if(it==inventory.end() || it->second.first<++needed[object])throw std::runtime_error("Weapon is not owned: "+item.name);
-        if(!ammo && !fresh.contains(object->GetFormID())) {
+        if(!ammo && (!fresh.contains(object->GetFormID()) || item.preferred.custom)) {
             if(!Hand(item.hand))throw std::runtime_error("Weapon hand unavailable");
             if(item.preferred.custom) {
                 // Only saved-set selection resolves bindings. Live snapshots,
@@ -187,15 +268,22 @@ std::vector<Planned> Plan(RE::Actor* actor,const Preset& source,bool allowSoleOw
     }
     WeaponPolicy::Validate(slots);return result;
 }
-struct Selection {Preset preset;std::vector<RE::TESBoundObject*> missing;std::vector<RE::TESAmmo*> ammunition;bool missingAmmo{};};
-Selection AnalyzeSelection(RE::Actor* actor,const Preset& source,bool generate,bool automaticCombat=false,bool replenishAmmo=false) {
+struct Selection {MagicSkipReport skipped;Preset preset;std::vector<RE::TESBoundObject*> missing;std::vector<RE::TESAmmo*> ammunition;bool missingAmmo{};std::map<RE::TESBoundObject*,int> pairs;};
+Selection AnalyzeSelection(RE::Actor* actor,const Preset& original,bool generate,bool automaticCombat=false,bool replenishAmmo=false) {
     Target(actor,automaticCombat);
-    if(!source.weapons || source.items.empty() || source.items.size()>4 || source.slotMask || source.accessories || source.exchangeSlots || source.bathingNude)
+    if(!original.weapons || (original.items.empty() && !original.shout) || original.items.size()>4 || original.slotMask || original.accessories || original.exchangeSlots || original.bathingNude)
         throw std::runtime_error("Invalid weapon set");
+    auto available=FilterAvailableMagic(original,[&](const Item& item){return CheckedSpell(actor,item,false)!=nullptr;},[&](const Preset& preset){return CheckedVoice(actor,preset,false)!=nullptr;});
+    const auto& source=available.preset;
+    if(source.items.empty() && !source.shout){Selection result;result.preset=source;result.skipped=std::move(available.skipped);return result;}
+    const auto* availableVoice=CheckedVoice(actor,source,false);
     const auto inventory=actor->GetInventory();
     std::vector<RE::TESBoundObject*> objects;std::vector<WeaponPolicy::Slot> slots;
     std::map<RE::TESBoundObject*,unsigned> needed;
     for(const auto& item:source.items) {
+        if(item.kind=="spell") {
+            auto* spell=CheckedSpell(actor,item);objects.push_back(spell);slots.push_back({item.hand,spell->IsTwoHanded(),false,false});continue;
+        }
         auto* f=ResolveItem(item);auto* object=f?f->As<RE::TESBoundObject>():nullptr;
         auto* weapon=object?object->As<RE::TESObjectWEAP>():nullptr;
         auto* armor=object?object->As<RE::TESObjectARMO>():nullptr;
@@ -208,9 +296,36 @@ Selection AnalyzeSelection(RE::Actor* actor,const Preset& source,bool generate,b
     WeaponPolicy::Validate(slots);
     RE::TESObjectWEAP* ranged=nullptr;
     if(replenishAmmo)for(std::size_t n=0;n<source.items.size();++n)if(source.items[n].hand=="right")ranged=objects[n]->As<RE::TESObjectWEAP>();
-    Selection result;result.preset=source;result.preset.items.clear();Preset owned=source;owned.items.clear();std::vector<std::size_t> ownedIndices;
+    Selection result;result.skipped=std::move(available.skipped);result.preset=source;result.preset.items.clear();Preset owned=source;owned.items.clear();std::vector<std::size_t> ownedIndices;
+    // A same-base one-handed pair is resolved as a unit. Never choose two
+    // arbitrary owned copies when saved identities are missing.
+    for(const auto& [object,uses]:needed)if(uses==2) {
+        auto* weapon=object->As<RE::TESObjectWEAP>();
+        if(!weapon || TwoHand(weapon))continue;
+        const auto found=inventory.find(object);const int count=found==inventory.end()?0:found->second.first;
+        bool exact=count>=2,registered=true;std::set<std::pair<std::uint64_t,unsigned>> ids,savedIDs;
+        for(std::size_t n=0;n<source.items.size();++n)if(objects[n]==object) {
+            const auto& item=source.items[n];auto preferred=item.preferred;
+            registered&=WeaponInstanceBindings::Valid(preferred) && savedIDs.emplace(preferred.scope,preferred.id).second;
+            if(const auto bound=instanceBindings.Find(object->GetFormID(),preferred);bound && PreferredScope(bound->id)==bound->scope)preferred=*bound;
+            unsigned matches{};
+            if(found!=inventory.end() && found->second.second && found->second.second->extraLists)
+                for(auto* extra:*found->second.second->extraLists)if(extra && extra->GetCount()==1)
+                    if(const auto* uid=extra->GetByType<RE::ExtraUniqueID>();uid && uid->baseID==0x14 && uid->uniqueID==preferred.id)++matches;
+            exact&=WeaponInstanceBindings::Valid(preferred) && PreferredScope(preferred.id)==preferred.scope && matches==1 && ids.emplace(preferred.scope,preferred.id).second;
+        }
+        const bool ordinary=object->GetFormID()>>24!=0xFF && !object->IsDeleted() && !object->IsIgnored() && weapon->GetPlayable() && !weapon->IsBound();
+        if(registered && WeaponPairPolicy::Decide(count,exact,generate,ordinary,blockedGeneration.contains(object->GetFormID()))==WeaponPairPolicy::Decision::CreatePair)
+            result.pairs.emplace(object,count);
+    }
     for(std::size_t n=0;n<source.items.size();++n) {
-        auto item=source.items[n];auto* object=objects[n];const auto found=inventory.find(object);
+        auto item=source.items[n];auto* object=objects[n];
+        if(item.kind=="spell") {ownedIndices.push_back(result.preset.items.size());owned.items.push_back(item);result.preset.items.push_back(std::move(item));continue;}
+        if(result.pairs.contains(object)) {
+            if(std::find(result.missing.begin(),result.missing.end(),object)==result.missing.end())result.missing.push_back(object);
+            item.preferred={};result.preset.items.push_back(std::move(item));continue;
+        }
+        const auto found=inventory.find(object);
         const int count=found==inventory.end()?0:found->second.first;
         auto* weapon=object->As<RE::TESObjectWEAP>();
         auto* shield=object->As<RE::TESObjectARMO>();
@@ -233,7 +348,10 @@ Selection AnalyzeSelection(RE::Actor* actor,const Preset& source,bool generate,b
         else {ownedIndices.push_back(result.preset.items.size());owned.items.push_back(item);}
         result.preset.items.push_back(std::move(item));
     }
-    if(result.preset.items.empty())throw std::runtime_error("No available weapon/shield or owned ammunition in this set");
+    if(result.preset.items.empty() && !availableVoice) {
+        if(!result.skipped.names.empty())return result;
+        throw std::runtime_error("No available weapon/shield or owned ammunition in this set");
+    }
     const auto ownedPlan=Plan(actor,owned,true,{},automaticCombat,true);
     for(std::size_t n=0;n<ownedPlan.size();++n)result.preset.items[ownedIndices[n]]=ownedPlan[n].item;
     return result;
@@ -251,7 +369,7 @@ RE::ExtraDataList* ResolveExtra(RE::Actor* actor,const Planned& plan) {
 bool AlreadyHeld(RE::Actor* actor,const Planned& p) {
     if(p.item.kind=="ammo")return actor->GetCurrentAmmo()==p.object;
     if(actor->GetEquippedObject(p.item.hand=="left")!=p.object)return false;
-    if(!p.item.preferred.custom)return true;
+    if(p.item.kind=="spell" || !p.item.preferred.custom)return true;
     auto* extra=WornExtra(actor,p.object,p.item.hand=="left");
     const auto* id=extra?extra->GetByType<RE::ExtraUniqueID>():nullptr;
     return id && id->baseID==0x14 && id->uniqueID==p.item.preferred.id;
@@ -296,7 +414,17 @@ void AttachSelectedQueuedModels(RE::Actor* actor,const std::vector<Planned>& pla
     flush(player);
     LogWeaponModels(actor,"after-queued-attach");
 }
-void ApplyPlan(RE::Actor* actor,const std::vector<Planned>& plan) {
+// Engine unequip-by-hand entry point, cross-checked against Wheeler Utils::Slot::UnEquipSpell.
+// Actor::DeselectSpell does not provide a hand and is not this equipment operation.
+void UnequipHandSpell(RE::Actor* actor,RE::SpellItem* spell,bool left) {
+    auto* manager=RE::ActorEquipManager::GetSingleton();
+    if(!actor || !manager || !spell || actor->GetEquippedObject(left)!=spell)return;
+    using Fn=void (*)(RE::ActorEquipManager*,RE::Actor*,RE::SpellItem*,int);
+    static REL::Relocation<Fn> unequip{RELOCATION_ID(37947,38903)};
+    unequip(manager,actor,spell,left?0:1);
+    GALLERY_DIAG("OG-MAGIC unequip hand={} spell={:08X}",left?"left":"right",spell->GetFormID());
+}
+void ApplyPlan(RE::Actor* actor,const std::vector<Planned>& plan,bool clearSpells=false) {
     auto* manager=RE::ActorEquipManager::GetSingleton();if(!manager)throw std::runtime_error("Equipment manager unavailable");
     LogWeaponModels(actor,"before-delta");
     unsigned removed{},equipped{},kept{};bool shieldChanged=false;
@@ -332,9 +460,15 @@ void ApplyPlan(RE::Actor* actor,const std::vector<Planned>& plan) {
     // replacement of a different base weapon; do not first create an empty hand.
     for(bool left:{true,false}) {
         if(desired(left?"left":"right"))continue;
-        if(left && right && TwoHand(right->object->As<RE::TESObjectWEAP>()))continue;
         auto* f=actor->GetEquippedObject(left);auto* object=f?f->As<RE::TESBoundObject>():nullptr;
         if(object && removedShields.contains(object->GetFormID()))continue;
+        const bool covered=left && right && right->item.kind=="spell" && right->object->As<RE::SpellItem>()->IsTwoHanded();
+        if(object && object->As<RE::SpellItem>() && SpellHandPolicy::Clear(clearSpells,false,covered)) {
+            UnequipHandSpell(actor,object->As<RE::SpellItem>(),left);++removed;continue;
+        }
+        // A two-handed weapon replaces ordinary left-hand equipment itself,
+        // but its previously selected spell must be explicitly unequipped above.
+        if(left && right && TwoHand(right->object->As<RE::TESObjectWEAP>()))continue;
         if(!object || (!object->As<RE::TESObjectWEAP>() && !(object->As<RE::TESObjectARMO>() && object->As<RE::TESObjectARMO>()->IsShield())))continue;
         if(left && TwoHand(object->As<RE::TESObjectWEAP>()))continue;
         shieldChanged|=object->As<RE::TESObjectARMO>() && object->As<RE::TESObjectARMO>()->IsShield();
@@ -343,6 +477,10 @@ void ApplyPlan(RE::Actor* actor,const std::vector<Planned>& plan) {
     const bool wantsAmmo=std::any_of(plan.begin(),plan.end(),[](const auto& p){return p.item.kind=="ammo";});
     if(!wantsAmmo)if(auto* ammo=actor->GetCurrentAmmo()) {manager->UnequipObject(actor,ammo,nullptr,1,nullptr,false,false,false,true);++removed;}
     for(const auto& p:plan) {
+        if(p.item.kind=="spell") {
+            if(AlreadyHeld(actor,p)){++kept;continue;}
+            manager->EquipSpell(actor,p.object->As<RE::SpellItem>(),Hand(p.item.hand));++equipped;continue;
+        }
         const bool ammo=p.item.kind=="ammo";
         auto* current=ammo?static_cast<RE::TESForm*>(actor->GetCurrentAmmo()):actor->GetEquippedObject(p.item.hand=="left");
         const auto change=WeaponPolicy::HeldTransition(current?current->GetFormID():0,p.object->GetFormID(),AlreadyHeld(actor,p));
@@ -354,6 +492,15 @@ void ApplyPlan(RE::Actor* actor,const std::vector<Planned>& plan) {
             auto* extra=ResolveExtra(actor,p); // reacquire after every native mutation
             manager->EquipObject(actor,p.object,extra,1,p.item.kind=="weapon"?Hand(p.item.hand):nullptr,false,false,false,true);++equipped;
         });
+    }
+    // A native weapon replacement/removal can restore a previously selected
+    // spell. Finish with the empty-hand policy after the item transitions too.
+    if(clearSpells)for(bool left:{true,false}) {
+        const bool covered=left && right && right->item.kind=="spell" && right->object->As<RE::SpellItem>()->IsTwoHanded();
+        if(!SpellHandPolicy::Clear(true,desired(left?"left":"right")!=nullptr,covered))continue;
+        if(auto* current=actor->GetEquippedObject(left))if(auto* spell=current->As<RE::SpellItem>()) {
+            UnequipHandSpell(actor,spell,left);++removed;
+        }
     }
     SKSE::log::info("OG-WEAPON delta kept={} equipped={} removed={}",kept,equipped,removed);
     shieldChanged|=oldShield!=shieldInHand(); // native weapon replacement can remove a shield too
@@ -377,9 +524,15 @@ std::array<RE::FormID,2> Spells(RE::Actor* actor) {
 void Restore(RE::Actor* actor,const Preset& before,const std::array<RE::FormID,2>& spells,bool automaticCombat=false) {
     const auto plan=Plan(actor,before,false,{},automaticCombat); // all original instances must still exist
     ApplyPlan(actor,plan);
+    // Clear only magic in originally empty hands. Keep matching originals;
+    // Clear the specific hand before restoring its original counterpart.
+    for(unsigned n=0;n<2;++n)if(!spells[n])if(auto* f=actor->GetEquippedObject(n==1))
+        if(auto* spell=f->As<RE::SpellItem>())UnequipHandSpell(actor,spell,n==1);
     for(unsigned n=0;n<2;++n)if(spells[n])if(auto* spell=RE::TESForm::LookupByID<RE::SpellItem>(spells[n]);spell && actor->GetEquippedObject(n==1)!=spell)
         RE::ActorEquipManager::GetSingleton()->EquipSpell(actor,spell,Hand(n==1?"left":"right"));
-    WeaponPolicy::HeldState wanted{spells[0],spells[1],0};bool two=false;
+    WeaponPolicy::HeldState wanted{spells[0],spells[1],0};
+    const auto* rightSpell=spells[0]?RE::TESForm::LookupByID<RE::SpellItem>(spells[0]):nullptr;
+    bool two=rightSpell && rightSpell->IsTwoHanded();
     for(const auto& p:plan) {
         if(!AlreadyHeld(actor,p))throw std::runtime_error("Original weapon instance restoration has not been confirmed");
         if(p.item.kind=="ammo")wanted.ammo=p.object->GetFormID();
@@ -411,13 +564,21 @@ void LogWeaponModels(RE::Actor* actor,const char* phase) {
     }
     if(!entries)SKSE::log::info("OG-WEAPON model phase={} no weapon/quiver model entries",phase);
 }
-Preset SnapshotWeapons(RE::Actor* actor,bool allowEmpty,bool automaticCombat) {
+Preset SnapshotWeapons(RE::Actor* actor,bool allowEmpty,bool automaticCombat,bool includeMagic,bool includeVoice,WeaponSnapshotPolicy::Purpose purpose) {
     Target(actor,automaticCombat);Preset p;p.name="Weapons";p.weapons=true;
+    WeaponSnapshotPolicy::Filter snapshot{purpose};
     auto* right=actor->GetEquippedObject(false);
     for(bool left:{false,true})if(auto* f=actor->GetEquippedObject(left))if(auto* object=f->As<RE::TESBoundObject>()) {
+        if(includeMagic)if(auto* spell=object->As<RE::SpellItem>()) {
+            if(left && object==right && spell->IsTwoHanded())continue;
+            p.items.push_back(EncodeMagic(spell,"spell",left?"left":"right"));continue;
+        }
         auto* weapon=object->As<RE::TESObjectWEAP>();auto* shield=object->As<RE::TESObjectARMO>();
         if(!weapon && !(shield && shield->IsShield()))continue;
-        if(weapon && weapon->IsBound())throw std::runtime_error("Temporary bound weapons cannot be registered or used as a recoverable preview original.");
+        if(weapon && !snapshot.IncludeWeapon(weapon->IsBound(),weapon->IsBow() || weapon->IsCrossbow())) {
+            SKSE::log::info("OG-WEAPON switch rollback omits temporary bound weapon form={:08X} hand={}",weapon->GetFormID(),left?"left":"right");
+            continue;
+        }
         if(left && object==right && TwoHand(weapon))continue;
         auto item=EncodeWeapon(object,left?"left":"right");
         auto* extra=WornExtra(actor,object,left);Remember(item,actor,extra);
@@ -425,12 +586,18 @@ Preset SnapshotWeapons(RE::Actor* actor,bool allowEmpty,bool automaticCombat) {
         if(ValidSmithing(health))item.smithing={health,item.preferred.scope,item.preferred.id};
         p.items.push_back(std::move(item));
     }
-    if(auto* ammo=actor->GetCurrentAmmo()) {
+    if(auto* ammo=actor->GetCurrentAmmo();ammo && snapshot.IncludeAmmo()) {
         const auto inventory=actor->GetInventory([&](RE::TESBoundObject& o){return &o==ammo;});
         const auto it=inventory.find(ammo);
         if(it!=inventory.end() && it->second.first>0)p.items.push_back(EncodeWeapon(ammo,{}));
     }
-    if(p.items.empty() && !allowEmpty)throw std::runtime_error("No equipped weapon or shield to register");
+    if(includeVoice)if(auto* voice=SelectedVoice(actor)) {
+        if(voice->As<RE::TESShout>())p.shout=EncodeMagic(voice,"shout");
+        else if(IsPower(voice->As<RE::SpellItem>()))p.shout=EncodeMagic(voice,"power");
+        GALLERY_DIAG("OG-MAGIC capture voice={:08X} kind={} name={}",voice->GetFormID(),p.shout?p.shout->kind:"unsupported",voice->GetName()?voice->GetName():"");
+    }
+    if(p.items.empty() && !p.shout && !allowEmpty)throw std::runtime_error(includeVoice?"No equipped weapon, shield, spell or shout to register":"No equipped weapon, shield or spell to register");
+    if(includeVoice)(void)CheckedVoice(actor,p);
     (void)Plan(actor,p,false,{},automaticCombat);return p;
 }
 void ValidateOwnedWeapons(RE::Actor* actor,const Preset& p) {(void)Plan(actor,p,true);}
@@ -457,7 +624,8 @@ Preset PrepareLinkedWeapons(Preset& clothing,const Preset& weapons) {
     bool occupied=false;
     for(const auto& item:weapons.items) {
         auto* form=ResolveItem(item);auto* w=form?form->As<RE::TESObjectWEAP>():nullptr;
-        occupied|=item.hand=="left" || TwoHand(w);
+        auto* spell=form?form->As<RE::SpellItem>():nullptr;
+        occupied|=item.hand=="left" || TwoHand(w) || (spell && spell->IsTwoHanded());
     }
     // The weapon set owns the final shield choice. Transfer a clothing shield
     // only into a free compatible left hand; generate it through one lane only.
@@ -471,30 +639,44 @@ Preset PrepareLinkedWeapons(Preset& clothing,const Preset& weapons) {
 }
 void ApplyWeaponSet(RE::Actor* actor,const Preset& p,bool generate,bool automaticCombat,bool* manualRemoval,bool manualOutfitCombat,bool replenishAmmo) {
     if(manualRemoval)*manualRemoval=false;
-    if(p.items.empty())throw std::runtime_error("Empty weapon sets are not applied");
+    if(p.items.empty() && !p.shout)throw std::runtime_error("Empty weapon sets are not applied");
     const bool combatTarget=WeaponPolicy::UseCombatTargetChecks(automaticCombat,manualRemoval!=nullptr || manualOutfitCombat,actor && actor->IsInCombat());
     LogWeaponModels(actor,"before-plan");
     SKSE::log::info("OG-WEAPON request set={} items={}",p.name,p.items.size());
     for(const auto& item:p.items)GALLERY_DIAG("OG-WEAPON registered item kind={} hand={} name={}",item.kind,item.hand,item.name);
     auto selection=AnalyzeSelection(actor,p,generate,combatTarget,replenishAmmo);
     if(!selection.missing.empty())GALLERY_DIAG("OG-WEAPON-IDENTITY generation-context set={} actor={:08X} combat={} frozen={} automatic={} manual={} replenishAmmo={}",p.name,actor->GetFormID(),actor->IsInCombat(),RE::Main::GetSingleton() && RE::Main::GetSingleton()->GetRuntimeData().freezeTime,automaticCombat,manualRemoval!=nullptr || manualOutfitCombat,replenishAmmo);
+    auto* voice=CheckedVoice(actor,selection.preset,false);
+    const auto skipped=selection.skipped.Message();
+    if(selection.preset.items.empty() && !voice){NotifySkippedMagic(skipped);return;}
+
+    if(selection.preset.items.empty() && voice) {
+        // A voice-only set never clears hands, ammunition or shields.
+        ApplyVoice(actor,voice);
+        verification={{},GetTickCount64()+750,0,false,voice,false,true};
+        NotifySkippedMagic(skipped);return;
+    }
+    const bool magicHands=MagicHands(selection.preset);
+    const bool clearSpells=clearUnspecifiedSpells.load() && !automaticCombat;
     LogWeaponModels(actor,"after-plan");
-    const auto before=SnapshotWeapons(actor,true,combatTarget);const auto spells=Spells(actor);
+    const auto before=SnapshotWeapons(actor,true,combatTarget,false,false,WeaponSnapshotPolicy::Purpose::SwitchRollback);const auto spells=Spells(actor);
     LogWeaponModels(actor,"after-snapshot");
     std::set<RE::FormID> fresh;
+    bool handChangeStarted=false;
     try {
-        if(manualRemoval && !automaticCombat && selection.missing.empty() && !selection.missingAmmo) {
+        if(manualRemoval && AllowMagicSelectionToggle(selection.skipped) && !automaticCombat && selection.missing.empty() && !selection.missingAmmo) {
             const auto currentPlan=Plan(actor,selection.preset,true,{},combatTarget);
             bool sameInstances=true,twoHanded=false;WeaponPolicy::HeldState wanted;
             for(const auto& item:currentPlan) {
                 sameInstances&=AlreadyHeld(actor,item);
                 if(item.item.kind=="ammo")wanted.ammo=item.object->GetFormID();
                 else if(item.item.hand=="left")wanted.left=item.object->GetFormID();
-                else {wanted.right=item.object->GetFormID();twoHanded=TwoHand(item.object->As<RE::TESObjectWEAP>());}
+                else {wanted.right=item.object->GetFormID();twoHanded=TwoHand(item.object->As<RE::TESObjectWEAP>()) || (item.item.kind=="spell" && item.object->As<RE::SpellItem>()->IsTwoHanded());}
             }
-            if(WeaponPolicy::CanToggleOff(true,automaticCombat,!selection.missing.empty(),currentPlan.size(),sameInstances,wanted,HeldEquipmentState(actor),twoHanded)) {
-                ApplyPlan(actor,{}); // proven empty-hand delta; no generation or inventory deletion
-                verification={{},GetTickCount64()+750,0,true};
+            if(WeaponPolicy::CanToggleOff(true,automaticCombat,!selection.missing.empty(),currentPlan.size(),sameInstances && (!voice || SelectedVoice(actor)==voice),wanted,HeldEquipmentState(actor,magicHands || clearSpells),twoHanded)) {
+                handChangeStarted=true;
+                ApplyPlan(actor,{},magicHands || clearSpells); // explicit toggle always removes the registered magic too
+                verification={{},GetTickCount64()+750,0,true,nullptr,magicHands || clearSpells};
                 *manualRemoval=true;
                 SKSE::log::info("OG-WEAPON manual toggle removed set={} items={}",p.name,currentPlan.size());
                 return;
@@ -502,6 +684,29 @@ void ApplyWeaponSet(RE::Actor* actor,const Preset& p,bool generate,bool automati
         }
         if(!selection.missing.empty())BeginManagedAddition(actor);
         for(auto* object:selection.missing) {
+            if(const auto pair=selection.pairs.find(object);pair!=selection.pairs.end()) {
+                Target(actor,combatTarget);
+                if(blockedGeneration.size()>=1024)throw std::runtime_error("Weapon generation safety ledger is full");
+                blockedGeneration.insert(object->GetFormID());fresh.insert(object->GetFormID());
+                unsigned created{};std::set<unsigned> newIDs;
+                for(auto& item:selection.preset.items) {
+                    auto* form=ResolveItem(item);if(form!=object || item.kind!="weapon")continue;
+                    const float health=WeaponSmithingPolicy::GenerationHealth(item.smithing.health,RestoreSavedUpgrades());
+                    const auto id=PrepareWeaponPairInstance(actor,object,health,pair->second+static_cast<int>(created));
+                    if(!newIDs.insert(id).second)throw std::runtime_error("Generated weapon pair identity is duplicated");
+                    auto inventory=actor->GetInventory([&](RE::TESBoundObject& candidate){return &candidate==object;});
+                    const auto found=inventory.find(object);RE::ExtraDataList* exact{};
+                    if(found!=inventory.end() && found->second.second && found->second.second->extraLists)
+                        for(auto* extra:*found->second.second->extraLists)if(extra && extra->GetCount()==1)
+                            if(const auto* uid=extra->GetByType<RE::ExtraUniqueID>();uid && uid->baseID==0x14 && uid->uniqueID==id) {
+                                if(exact)throw std::runtime_error("Generated weapon pair identity is ambiguous");exact=extra;
+                            }
+                    Remember(item,actor,exact);++created;
+                    SKSE::log::info("OG-WEAPON pair generated form={:08X} hand={} uid={} priorOwned={} health={}",object->GetFormID(),item.hand,id,pair->second,health);
+                }
+                if(created!=2)throw std::runtime_error("Weapon pair generation is incomplete");
+                continue;
+            }
             const auto inventory=actor->GetInventory([&](RE::TESBoundObject& o){return &o==object;});
             const auto it=inventory.find(object);
             if(it!=inventory.end() && it->second.first!=0)throw std::runtime_error("Inventory changed before weapon generation");
@@ -546,16 +751,26 @@ void ApplyWeaponSet(RE::Actor* actor,const Preset& p,bool generate,bool automati
             }
         }
         auto plan=Plan(actor,selection.preset,true,fresh,combatTarget);
-        ApplyPlan(actor,plan);
+        handChangeStarted=true;
+        ApplyPlan(actor,plan,clearSpells);
         if(!fresh.empty()) {
             TrackNewManagedItems(actor,cleanupCompatibility.load(),true);
             for(auto* object:selection.missing) {
-                if(!HasManagedItemClaim(actor,object))throw std::runtime_error("Generated weapon identity was not confirmed; further generation stopped");
+                bool claimed=HasManagedItemClaim(actor,object);
+                if(selection.pairs.contains(object)) {
+                    unsigned copies{};std::set<unsigned> ids;claimed=true;
+                    for(const auto& item:selection.preset.items)if(ResolveItem(item)==object && item.kind=="weapon") {
+                        claimed&=WeaponInstanceBindings::Valid(item.preferred) && ids.insert(item.preferred.id).second && HasManagedInstanceClaim(actor,object,item.preferred.id);
+                        ++copies;
+                    }
+                    claimed&=copies==2;
+                }
+                if(!claimed)throw std::runtime_error("Generated weapon identity was not confirmed; further generation stopped");
                 blockedGeneration.erase(object->GetFormID());
             }
             plan=Plan(actor,selection.preset,true,{},combatTarget);
         }
-        verification={plan,GetTickCount64()+750,0};
+        verification={plan,GetTickCount64()+750,0,false,voice,clearSpells};
         // The source file may refer to an older, absent individual. Remember
         // only the concrete singleton already selected by the successful plan.
         // No guessing by quality/name, no inventory edits, no global preset edits.
@@ -573,13 +788,21 @@ void ApplyWeaponSet(RE::Actor* actor,const Preset& p,bool generate,bool automati
                 else SKSE::log::warn("OG-WEAPON binding not stored: capacity or identity guard");
             }catch(const std::exception& e){SKSE::log::warn("OG-WEAPON binding not stored: {}",e.what());}
         }
+        // Voice selection is the final native mutation, after all hand/generation
+        // work that can fail. Unregistered voice is untouched, including toggle.
+        ApplyVoice(actor,voice);
         SKSE::log::info("OG-WEAPON apply items={} actor={:08X} generated={}",plan.size(),actor->GetFormID(),fresh.size());
+        NotifySkippedMagic(skipped);
     }catch(...) {
         if(!fresh.empty())try {
             TrackNewManagedItems(actor,cleanupCompatibility.load(),true);
-            for(auto* object:selection.missing)if(HasManagedItemClaim(actor,object))blockedGeneration.erase(object->GetFormID());
+            for(auto* object:selection.missing)if(!selection.pairs.contains(object) && HasManagedItemClaim(actor,object))blockedGeneration.erase(object->GetFormID());
         }catch(...) {}
-        try {Restore(actor,before,spells,combatTarget);}catch(...) {
+        // Planning/generation failures must not dismiss a still-held summon.
+        // Once native hand changes start, restore only persistent equipment;
+        // never generate, equip or recast a temporary bound object.
+        for(const auto& [object,_]:selection.pairs)blockedGeneration.insert(object->GetFormID());
+        if(handChangeStarted)try {Restore(actor,before,spells,combatTarget);}catch(...) {
             if(!preview.active){preview.before=before;preview.spells=spells;preview.active=true;}
             preview.recover=true;preview.due=GetTickCount64()+500;
         }

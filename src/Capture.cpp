@@ -1,4 +1,6 @@
 #include "Capture.h"
+#include "SvgIconRaster.h"
+#include <fstream>
 #include <d3d11.h>
 #include <wrl/client.h>
 #include <wincodec.h>
@@ -88,7 +90,31 @@ void ScalePNG(const std::filesystem::path& input, const std::filesystem::path& o
     Check(encoder->Commit(),"Commit PNG");
 }
 }
+bool SpellIconAssetExists(const std::string& path) {
+    // At most twenty bounded probes per process (SVG + PNG for ten icons).
+    // A missing optional mod is quiet and never reaches WIC/the retry logger.
+    static std::map<std::string,bool> available;
+    if(const auto it=available.find(path);it!=available.end())return it->second;
+    std::error_code error;const bool exists=std::filesystem::is_regular_file(std::filesystem::path(path),error);
+    return available.emplace(path,exists && !error).first->second;
+}
+void CreateSVGIconView(ID3D11Device* device,const std::filesystem::path& path,ID3D11ShaderResourceView** view) {
+    std::ifstream in(path,std::ios::binary|std::ios::ate);
+    if(!in)throw std::runtime_error("Optional SVG icon cannot be opened");
+    const auto length=in.tellg();
+    if(length<=0 || length>1024*1024)throw std::runtime_error("Optional SVG icon size is invalid");
+    std::string bytes(static_cast<std::size_t>(length),'\0');in.seekg(0);in.read(bytes.data(),bytes.size());
+    if(!in)throw std::runtime_error("Optional SVG icon cannot be read");
+    const auto bitmap=RasterizeSvgIcon(std::span<const char>(bytes.data(),bytes.size()));
+    D3D11_TEXTURE2D_DESC desc{};desc.Width=bitmap.size;desc.Height=bitmap.size;desc.MipLevels=1;desc.ArraySize=1;
+    desc.Format=DXGI_FORMAT_R8G8B8A8_UNORM;desc.SampleDesc.Count=1;desc.Usage=D3D11_USAGE_IMMUTABLE;desc.BindFlags=D3D11_BIND_SHADER_RESOURCE;
+    const D3D11_SUBRESOURCE_DATA data{bitmap.rgba.data(),bitmap.size*4,0};
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
+    Check(device->CreateTexture2D(&desc,&data,texture.GetAddressOf()),"Create optional SVG texture");
+    Check(device->CreateShaderResourceView(texture.Get(),nullptr,view),"Create optional SVG display view");
+}
 void CreatePortraitView(ID3D11Device* device,const std::filesystem::path& path,ID3D11ShaderResourceView** view) {
+    if(path.extension()==L".svg"){CreateSVGIconView(device,path,view);return;}
     const HRESULT com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
     if(FAILED(com) && com!=RPC_E_CHANGED_MODE) Check(com,"Portrait COM");
     // The standard ImGui shader does not re-encode linear samples for an UNORM
