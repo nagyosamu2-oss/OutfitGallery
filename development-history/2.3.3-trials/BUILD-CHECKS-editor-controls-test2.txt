@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-controls-test2 / metadata 2.3.7.11 / 2026-12-03
+MSVC Release build passed; 87 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover all eight action-row controls with native shoulder navigation and clamped ends, directional focus tracking, old-commit A isolation, modest scrollbar edge interaction and existing regressions.
+Previous editor-controls-test1 source matches its source ZIP byte for byte.
+Main browser, game Input hook, main toolbar navigation, editor transactions, organizer, weapon assignment, image loaders and appearance hooks retained. Editor renderer and editor focus enum changed.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 545 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 879F389FAB827B7F0BAD753A7C4BDC3AC72C8EB3215300D1B4A74FA08195492C

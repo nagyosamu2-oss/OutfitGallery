@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-width-only-test1 / metadata 2.3.8.7 / 2026-12-04
+MSVC Release build passed; 88 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover aligned plugin fields and existing regressions. Photo renderer and engine code match the delivered pre-colour-change baseline byte-for-byte.
+Previous editor-hover-pad-test1 source matches its source ZIP byte for byte.
+Main browser, game Input hook, main toolbar navigation, editor transactions, organizer, weapon assignment, image loaders and appearance hooks retained. Compared with pre-colour baseline, only editor plugin input width and its UI test changed. Photo renderer, engine code and all input hooks are restored unchanged.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 569 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: BABE523C30B6198C4C29AE6548B146CB3AEF0DD775938173F471E75C1123DA24

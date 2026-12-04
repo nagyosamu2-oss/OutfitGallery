@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-pad-local-test2 / metadata 2.3.6.14 / 2026-12-02
+MSVC Release build passed; 82 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Native ImGui tests cover B cancellation guard, Escape, non-centering photo scrolling and removed duplicate tooltips, plus previous editor pad regressions.
+Previous editor-pad-local-test1 source matches its source ZIP byte for byte.
+Main browser and game Input hook retained except separating editor Escape from B; editor actions, preferences and model recovery retained.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 519 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 9BCBCD9CCB18A1D724046B72CE8F5453E6B3E9F60748BED56581C5666C8632E6

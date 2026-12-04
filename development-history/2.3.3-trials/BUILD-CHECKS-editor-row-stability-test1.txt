@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-row-stability-test1 / metadata 2.3.7.4 / 2026-12-03
+MSVC Release build passed; 86 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover retained rows through OFF/conflicts/catalog changes and a single mouse-prioritized preview request under native ImGui focus, plus existing regressions.
+Previous editor-filter-test1 source matches its source ZIP byte for byte.
+Main browser, game Input hook, equipment transactions, image loaders, appearance hooks, save/load and explicit clear paths retained.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 531 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 24455CDDF38DCD29EC3D156676561330DF97346755AAFC511D51580C80DE31E3

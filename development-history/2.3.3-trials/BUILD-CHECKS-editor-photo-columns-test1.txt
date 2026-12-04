@@ -1,0 +1,6 @@
+MSVC Release build passed; 88 selected tests passed; TrashVirtualPathSafety excluded.
+Shared View short-press cycle, real photo dimensions, one settings save, held/rebound/popup/pending/list guards, head/accessory/full chooser checks and existing native UI regressions.
+Main gallery policy extracted byte-equivalently; opening restore and all equipment/appearance/input hook code unchanged.
+Confirmed baseline editor-base-restore-test1 (2.3.8.11), runtime SHA256 EC5792CF5C2DA6A8B1E6523CD4825B036A8F94E1D4A8CD0E9A5DB438B16B40F8; baseline source ZIP byte verified.
+All 579 previous ZIPs unchanged. No game runtime verification, deployment, upload or Git sync.
+DLL SHA256: C21877022EDD7F13FA3303CDD5EAC147E709309869813516C89C4E7777E79F24

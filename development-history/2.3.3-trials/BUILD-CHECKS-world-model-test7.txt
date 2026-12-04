@@ -1,0 +1,10 @@
+OutfitGallery 2.3.3-world-model-test7 / metadata 2.3.5.14 / 2026-12-01
+MSVC Release build passed; 80 selected tests passed, including WARP GPU frame
+isolation, crop projection and editor hover/picker behavior. TrashVirtualPathSafety
+remains excluded due to the existing managed-workspace fixture limitation.
+Engine model loading/rendering/cleanup, SE/AE gameplay and shader-mod integration
+are NOT verified. No deployment, launch, upload or Git sync.
+Previous test6 source matches its completed source ZIP byte for byte.
+Exports, packed metadata, object/include timestamps and archive bytes verified.
+All 487 previous ZIP hashes preserved. No artwork or SMF config bundled.
+DLL SHA256: F199C033414F9AF36246EFB4B06757F5BF070A864152D9C4E398922AB768F702

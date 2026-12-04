@@ -1,0 +1,9 @@
+OutfitGallery 2.3.3-editor-preferences-test1 / metadata 2.3.6.11 / 2026-12-02
+MSVC Release build passed; 82 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover inversion, source slot filtering, favorites UI add/select/remove, popup back,
+settings round trip, legacy defaults, invalid-write preservation and layout.
+Previous model-recovery-test1 source matches its source ZIP byte for byte.
+Core model recovery, transmog, main pad input and photo navigation retained.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 513 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: D9BF5BC887DA33F05A8A5736582AF0D3E665FCF00B92FB249A6F8C5009A87139

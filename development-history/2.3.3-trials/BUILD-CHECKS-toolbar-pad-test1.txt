@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-toolbar-pad-test1 / metadata 2.3.7.8 / 2026-12-03
+MSVC Release build passed; 87 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover isolated main toolbar mode, native ImGui focus/A/foldout navigation, transition input isolation, shoulder return filtering, retained photo selection and existing regressions.
+Previous editor-boundary-test1 source matches its source ZIP byte for byte.
+Game Input hook, clothing editor, organizer, weapon assignment, equipment application, image loaders and appearance hooks retained. Main browser pad routing and main header native nav are changed.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 539 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 201B85556642C63133CCA3F6A21048F06EC47C646E05AF525A49D4F9B0AF5B6B

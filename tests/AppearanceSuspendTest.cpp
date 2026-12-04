@@ -36,6 +36,15 @@ struct RuntimeActor : WrongCompileTimeBase {
 };
 int main() {
     CheckBathingLookSelection();
+    assert(Gallery::ShouldPauseForEmptyBody(true,true,false));
+    assert(!Gallery::ShouldPauseForEmptyBody(false,true,false));
+    assert(!Gallery::ShouldPauseForEmptyBody(true,false,false));
+    assert(!Gallery::ShouldPauseForEmptyBody(true,true,true));
+    assert(!Gallery::ShouldPauseForEmptyBody(true,true,false,true));
+    const auto body=static_cast<std::uint32_t>(Gallery::AppearancePauseReason::EmptyBody);
+    const auto bath=static_cast<std::uint32_t>(Gallery::AppearancePauseReason::Bathing);
+    assert(body!=bath && Gallery::SetAppearancePauseReason(body|bath,body,false)==bath);
+
     using namespace Gallery;
     FakeEffect playerEffect{1},npcEffect{2};RuntimeActor actor;
     actor.storage.active=1;assert(ActorHasBathingEffect(&actor,&playerEffect,&npcEffect));

@@ -1,0 +1,16 @@
+OutfitGallery 2.3.3-outfit-editor-test4 / metadata 2.3.5.5 / 2026-12-01
+
+MSVC Release DLL build passed. 76 selected tests passed. Extended tests check
+name display OFF by default, conditional search, preference persistence,
+one-line defaults and legacy layout migration, UTF-8 name truncation, and
+title-bar cancellation deferred until a pending edit finishes. Previous
+custom selection, tab, layout, history, cache and window-order tests pass.
+World-model APIs were inspected locally; viewport/render integration is
+unverified and no model preview is enabled (see source research note).
+TrashVirtualPathSafety remains excluded (existing managed-workspace fixture).
+Game/renderer/MO2 input integration is unverified. World-model display deferred.
+
+Exports, packed version, object/header timestamps, immutable baseline comparison,
+licenses, archive CRC/bytes and previous ZIP hashes verified. No deployment,
+game launch, upload or Git sync. No user data, SMF config or icon artwork bundled.
+DLL SHA256: D3484D8111DC621D98F5E6CCD12B4459D01018241041D20347FAACC6AA6B1D8C

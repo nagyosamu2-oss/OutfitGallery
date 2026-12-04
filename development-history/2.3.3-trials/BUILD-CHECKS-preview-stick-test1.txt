@@ -1,0 +1,10 @@
+OutfitGallery 2.3.3-preview-stick-test1 / metadata 2.3.6.8 / 2026-12-02
+MSVC Release build passed; 82 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover analog camera policy, frame-rate independence, limits, drift, rearming,
+and first-use mouse/gamepad language selection without committing an outfit choice.
+Main browser navigation, editor B/photo selection and input hook retained from baseline.
+Previous editor-candidates-test1 source matches its source ZIP byte for byte.
+FSMP/body pause/engine rendering source retained byte for byte.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 507 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 417C950415619CCD88EC4BF99C5170397FAF07179F6DDA900C3361D4E78BA322

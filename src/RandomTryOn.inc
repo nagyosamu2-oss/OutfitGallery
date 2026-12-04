@@ -43,15 +43,15 @@ struct TryOnPlugin {
     std::vector<TryOnCandidate> inferredOutfits;
 };
 
-std::uint32_t TryOnSlots(Armor* armor, RE::TESRace* race, bool female) {
+std::uint32_t TryOnSlots(Armor* armor, RE::TESRace* race, bool female, bool manual=false) {
     const auto slots = armor->GetSlotMask().underlying();
     if (!slots || (slots & shieldSlot)) return 0;
     bool hasModel = false;
     for (auto* addon : armor->armorAddons) {
-        if (!addon || !addon->IsValidRace(race)) continue;
+        if (!addon) continue;
         const auto* male = addon->bipedModels[0].GetModel();
         const auto* femaleModel = addon->bipedModels[1].GetModel();
-        if (!HasAppearanceModel(female, male && *male, femaleModel && *femaleModel)) continue;
+        if (!ClothingModelCandidate(manual,manual || addon->IsValidRace(race),female,male && *male,femaleModel && *femaleModel)) continue;
         if (addon->GetSlotMask().underlying() & shieldSlot) return 0;
         hasModel = true;
     }
@@ -134,7 +134,7 @@ struct TryOnCatalog {
     std::map<RE::FormID, TryOnPart> parts;
 };
 
-TryOnCatalog ScanTryOnParts(RE::Actor* actor, std::string_view filter, bool exactPlugin, const std::set<std::string>* weaponPlugins=nullptr) {
+TryOnCatalog ScanTryOnParts(RE::Actor* actor, std::string_view filter, bool exactPlugin, const std::set<std::string>* weaponPlugins=nullptr,bool manual=false) {
     auto* data = RE::TESDataHandler::GetSingleton();
     auto* race = actor->GetRace();
     const auto* base = actor->GetActorBase();
@@ -146,10 +146,11 @@ TryOnCatalog ScanTryOnParts(RE::Actor* actor, std::string_view filter, bool exac
     TryOnCatalog catalog;
     for (auto* armor : data->GetFormArray<Armor>()) {
         if (!armor || armor->IsDeleted() || armor->IsIgnored() ||
-            (armor->GetFormFlags() & Armor::RecordFlags::kNonPlayable)) continue;
+            !ClothingPlayableCandidate(manual,(armor->GetFormFlags() & Armor::RecordFlags::kNonPlayable)!=0)) continue;
         const auto* name = armor->GetName();
-        if (!name || !*name) continue;
+        if ((!name || !*name) && !manual) continue;
         const auto id = armor->GetFormID();
+        const auto displayName=name && *name?std::string(name):fmt::format("[{:08X}]",id);
         const auto* file = FormOwner(data, id);
         if (!file) continue;
         const auto filename = file->GetFilename();
@@ -157,17 +158,18 @@ TryOnCatalog ScanTryOnParts(RE::Actor* actor, std::string_view filter, bool exac
         const auto winningName = winner ? winner->GetFilename() : filename;
         const auto lower = RandomTryOn::LowerAscii(filename);
         const bool matches = !RandomTryOn::MatchEquipmentPlugin(filename, winningName, query, exactPlugin).empty();
-        if (!matches || !RandomTryOn::WeaponPluginAllowed(filename,winningName,weaponPlugins) || std::find(baseFiles.begin(), baseFiles.end(), lower) != baseFiles.end()) continue;
-        const auto slots = TryOnSlots(armor, race, base->IsFemale());
+        if (!matches || !RandomTryOn::WeaponPluginAllowed(filename,winningName,weaponPlugins) || !ClothingPluginCandidate(manual,std::find(baseFiles.begin(),baseFiles.end(),lower)!=baseFiles.end())) continue;
+        const auto slots = TryOnSlots(armor, race, base->IsFemale(),manual);
         if (!slots || data->LookupForm(LocalFormID(id), filename) != armor) continue;
         const auto [part, added] = catalog.parts.try_emplace(id, TryOnPart{
-            {std::string(filename), LocalFormID(id), name, "armor", {}, {}, {}}, slots,
-            (armor->GetSlotMask().underlying() & bodySlot) != 0, RandomTryOn::ParseOutfitName(name),
+            {std::string(filename), LocalFormID(id), displayName, "armor", {}, {}, {}}, slots,
+            (armor->GetSlotMask().underlying() & bodySlot) != 0, RandomTryOn::ParseOutfitName(displayName),
             std::string(winningName)
         });
         if (added)
             catalog.plugins[std::string(filename)].families[part->second.outfitName.family].push_back(&part->second);
     }
+    if(manual)return catalog; // editor lists matching records directly; no random-outfit family inference
     // Conversion patches can introduce new pieces alongside their overrides.
     // Keep each item's real identity, but make compatible, same-series additions
     // available to the original body's plugin pool too.
@@ -594,9 +596,7 @@ void RenderRandomTryOn() {
     }
     UI::SameLine();
     if (UI::Button(EquipmentText("装備カスタマイズ", "Customize equipment"))) {
-        { std::scoped_lock lock(randomTryOnMutex); tryOnCustom={}; tryOnCustom.session=studioOpenSerial.load(); }
-        tryOnCustomPending=true; command=kOpenTryOnCustom;
-        tryOnCustomVisible=true;
+        OpenClothingEditor(true);
     }
     UI::EndDisabled();
     UI::SameLine();
@@ -609,6 +609,6 @@ void RenderRandomTryOn() {
         UI::OpenPopup("装備を一括取得 / Acquire###tryOnInventory");
     }
     UI::EndDisabled();
-    RenderTryOnDialogs();
+    RenderTryOnInventoryDialog();
 }
 

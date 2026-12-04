@@ -4,6 +4,11 @@
 #include <cstring>
 #include <limits>
 namespace Gallery {
+// The exact same measured FSMP binary/layout is required separately at install.
+// This whitelist alone never authorizes a foreign-module patch.
+constexpr bool NativeHairRuntimeSupported(unsigned major,unsigned minor,unsigned patch,unsigned build) {
+    return major==1 && build==0 && ((minor==5 && patch==97) || (minor==6 && patch==1170));
+}
 constexpr bool NativeHairPhysicsVisible(std::uint32_t scope,std::uint32_t headCoverage) {
     // Own native hair visibility only where this look owns31 and displays
     // neither a head-covering helmet nor a hair-covering armor addon.

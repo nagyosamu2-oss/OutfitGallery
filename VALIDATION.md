@@ -1,40 +1,31 @@
-# Validation — Outfit Gallery 2.3.3 final3 preparation
+# Validation — Outfit Gallery 2.4.0
 
-Baseline: user-confirmed 2.3.3-dual-generation-test1. It includes the separately
-user-confirmed bound-weapon switching fix. This preparation changes version
-metadata/labels and documentation only; all other implementation, tests, default
-INI, translation files and dependencies are identical to that tested trial.
+Baseline: OutfitGallery-2.3.3-outfit-unselect-weapons-test1, DLL metadata 2.3.9.3.
+The user confirmed editor controls, history, locks, opening-state comparisons,
+direct OFF, footer help and linked-weapon return in game. The gold apply-text
+trial was rejected and is not included. All implementation and tests match the
+confirmed baseline; only main.cpp release labels/metadata and the CMake project
+version change. Documentation and packaging are updated for release.
 
-The user confirmed sword and dagger pair generation/reclamation, re-registration
-with only one hand upgraded, and regeneration of that mixed-upgrade pair from
-no owned weapons. These confirmations apply to dual-generation-test1. Source
-equality is checked against that trial except version labels/metadata.
+A fresh MSVC Release build and 88 selected tests are required before packaging.
+TrashVirtualPathSafety is excluded because its junction fixture is unavailable
+in this managed workspace; exclusion is not a pass. Tests cover actual ImGui
+editor controls and popup/input ownership, fixed history rows, photo frames,
+preview and restore timing, sort/thumbnail shortcuts, lock/slot policies,
+original-weapon return state, prior weapon/spell/launcher behavior and rendering.
 
-A fresh MSVC Release build and 74 selected tests are required for packaging.
-TrashVirtualPathSafety remains excluded for its documented managed-workspace
-fixture limitation and is not counted passing. Tests cover actual ImGui editor
-help, category filtering and LB/RB, popup/binding guards, existing drag/drop,
-spell/voice partial application, bound snapshot policy, pages/subkeys, B input
-ownership, random automation, SVG rasterization and WARP GPU upload/readback.
-The headless UI test models keyboard navigation and gamepad availability.
+Gameplay confirmations apply to the baseline trial, not to a separate run of
+the release-labelled DLL. The primary gameplay environment is Steam 1.6.1170.
+Other accepted runtimes and modlists were not equally tested. GOG and the added
+1.5.97 native-hair bridge path remain gameplay-unverified. FSMP bridge checks
+target exact measured 4.1.1 AVX binaries, not every FSMP build.
 
-The user confirmed compact main/automatic shortcut UI and selected the original
-Capture keys heading (hotkey-layout-test2), with keyboard disabling excluded.
-Existing modifier persistence tests cover all Ctrl/Shift/Alt combinations.
-The user also confirmed launcher help/tab usability in game on 2026-11-30, after
-confirming switching away from summoned weapons. Earlier confirmations cover
-optional PNGII icons, pages, subkeys, ordinary/transmog random automation, B
-collapse, magic handling and partial-skip notifications. User confirmation is
-not a claim that every edge case or supported runtime has been exercised.
+Packaging checks baseline source-archive bytes, unchanged implementation/tests,
+default INI/assets/translations, fresh objects, SKSE exports, packed metadata,
+ZIP contents/CRC and hashes of all previous archives. The runtime ZIP excludes
+trial history, test binaries, user photos/presets/settings, logs, saves, SMF
+configuration and third-party mod artwork. Historical notes are source-only.
 
-Primary gameplay environment: Steam 1.6.1170. Other supported executables and
-modlists were not equally tested; GOG remains untested. The final release-labelled
-DLL has not received a separate gameplay run. No new functional changes were
-introduced after the latest confirmed trial.
-
-Runtime/source ZIPs exclude SkyUI/PNGII artwork, user photos/presets/live settings,
-logs/saves, SMF configuration and test executables. PNG Icon Injector remains
-optional and separately installed. Historical trial documentation is source-only.
-Exports, packed metadata, object freshness, baseline code equality and ZIP bytes,
-CRC and previous archive hashes are checked. No deployment, game launch, Git
-synchronization, public upload or publication is performed by preparation.
+This preparation does not deploy, launch Skyrim, upload, publish or sync Git.
+See BUILD-CHECKS-2.4.0.txt and the external SHA256 file for the completed build
+and archive checks.

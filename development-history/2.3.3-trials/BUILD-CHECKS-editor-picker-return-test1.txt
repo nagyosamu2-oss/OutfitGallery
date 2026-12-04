@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-picker-return-test1 / metadata 2.3.8.0 / 2026-12-03
+MSVC Release build passed; 87 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover photo picker persistence outside its bounds, right-preview drag persistence, outfit/head/accessory right-click return, click-through isolation and existing regressions.
+Previous editor-recent-test2 source matches its source ZIP byte for byte.
+Main browser, game Input hook, main toolbar navigation, editor transactions, organizer, weapon assignment, image loaders and appearance hooks retained. Only photo-picker return policy and its UI tests changed. No engine or world-model changes.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 555 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 88DA2C193B0090016BA2866C812133ACD385DF38106CA0943F4FD144E9B68BEB

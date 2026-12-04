@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-hover-test2 / metadata 2.3.8.3 / 2026-12-03
+MSVC Release build passed; 88 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover shorter hover dwell, delayed history opening, pass-through cancellation, history/outside-left restoration, same-part re-preview and existing regressions.
+Previous editor-hover-test1 source matches its source ZIP byte for byte.
+Main browser, game Input hook, main toolbar navigation, editor transactions, organizer, weapon assignment, image loaders and appearance hooks retained. Only UI dwell policy and tests changed. Customization dispatcher, Input hook, Transmog.cpp, world-model renderer and CS settings unchanged.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 561 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 0DDF144150DAD162B3798F123574848A6A038C11862B386A825083681C46758F

@@ -1,0 +1,16 @@
+OutfitGallery 2.3.3-outfit-editor-test6 / metadata 2.3.5.7 / 2026-12-01
+
+MSVC Release DLL build passed. 76 selected tests passed. Extended tests check
+slotless equipment excluded from appearance opening masks and hover worn panel
+suppressed in photo selection. Visual replay completeness checks remain intact;
+the fix does not equip, remove or generate inventory items. Previous hover,
+checkbox, history, metadata, name, tab, cache and window-order tests pass.
+Actual failure was identified from the user log: a slotless item was omitted by
+normal transmog, then counted as missing by the editor's opening check.
+TrashVirtualPathSafety remains excluded (existing managed-workspace fixture).
+Game/renderer/MO2 input integration is unverified. World-model display deferred.
+
+Exports, packed version, object/header timestamps, immutable baseline comparison,
+licenses, archive CRC/bytes and previous ZIP hashes verified. No deployment,
+game launch, upload or Git sync. No user data, SMF config or icon artwork bundled.
+DLL SHA256: D37784F8ADF2DF1DF9FA8B7267067AD979806D3597212DB8D57B831556562783

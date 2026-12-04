@@ -90,6 +90,30 @@ int main() {
         if(!rejectedRecipe) throw std::runtime_error("Unknown smithing version silently downgraded");
         {
             const StudioSettings defaults;
+            if(defaults.pauseWhenBodyUnequipped)throw std::runtime_error("Body slot pause must default OFF");
+            for(bool enabled:{false,true}) {
+                auto body=defaults;body.pauseWhenBodyUnequipped=enabled;
+                WriteStudioSettings(body,folder/"body-slot-pause.json");
+                const auto loaded=ReadStudioSettings(folder/"body-slot-pause.json");
+                if(loaded.pauseWhenBodyUnequipped!=enabled || loaded.pauseForBathing!=defaults.pauseForBathing)
+                    throw std::runtime_error("Body slot pause settings roundtrip damaged bathing preference");
+            }
+            {std::ofstream legacy(folder/"body-slot-legacy.json");legacy<<R"({"schema":1,"distance":220,"height":65,"orbit":0,"pitch":0,"fov":60})";}
+            if(ReadStudioSettings(folder/"body-slot-legacy.json").pauseWhenBodyUnequipped)throw std::runtime_error("Legacy settings enabled body slot pause");
+
+            if(defaults.presetNameLines!=0 || defaults.editorShowNames)throw std::runtime_error("New name display defaults");
+            for(int lines:{0,1,2,8}) {
+                auto names=defaults;names.presetNameLines=lines;names.editorShowNames=true;
+                WriteStudioSettings(names,folder/"name-display.json");
+                const auto loadedNames=ReadStudioSettings(folder/"name-display.json");
+                if(loadedNames.presetNameLines!=lines || !loadedNames.editorShowNames)throw std::runtime_error("Name display roundtrip");
+            }
+            nlohmann::json oldNames;
+            {std::ifstream input(folder/"name-display.json");input>>oldNames;}
+            oldNames.erase("presetNameLines");oldNames.erase("editorShowNames");
+            {std::ofstream output(folder/"legacy-name-display.json");output<<oldNames;}
+            const auto legacyNames=ReadStudioSettings(folder/"legacy-name-display.json");
+            if(legacyNames.presetNameLines!=0 || legacyNames.editorShowNames)throw std::runtime_error("Legacy name display layout preservation");
             if(defaults.tryOnFillSlots || defaults.tryOnMixColors || defaults.tryOnWithWeapons || defaults.tryOnRandomHead)
                 throw std::runtime_error("Try-on settings must default OFF");
             for(unsigned bits=0;bits<16;++bits) {
@@ -255,6 +279,18 @@ int main() {
         bool caught=false; try { ReadPreset(folder/"broken.json"); } catch(const std::exception&) { caught=true; }
         if(!caught) throw std::runtime_error("accepted broken JSON");
         StudioSettings settings{219.916f,64.189f,-6.545f,.350f,60.846f,4};
+        {
+            StudioSettings preferences;
+            if(!preferences.editorRaceOnly || preferences.editorExcludeOfficial || preferences.invertPadY || !preferences.invertMouseY || preferences.editorIncludeWigs || preferences.editorWigSlots!=0x802 || !preferences.favoritePlugins.empty())throw std::runtime_error("Editor preference defaults");
+            preferences.editorRaceOnly=false;preferences.editorExcludeOfficial=true;preferences.invertPadY=true;preferences.invertMouseY=false;preferences.editorIncludeWigs=true;preferences.editorWigSlots=1u<<30;
+            preferences.favoritePlugins={"Original.esp","UBE patch.esp"};
+            WriteStudioSettings(preferences,folder/"editor-preferences.json");
+            const auto loaded=ReadStudioSettings(folder/"editor-preferences.json");
+            if(loaded.editorRaceOnly || !loaded.editorExcludeOfficial || !loaded.invertPadY || loaded.invertMouseY || !loaded.editorIncludeWigs || loaded.editorWigSlots!=(1u<<30) || loaded.favoritePlugins!=preferences.favoritePlugins)throw std::runtime_error("Editor preferences persistence");
+            preferences.favoritePlugins.push_back("original.ESP");
+            bool refused=false;try{WriteStudioSettings(preferences,folder/"editor-preferences.json");}catch(...){refused=true;}
+            if(!refused || ReadStudioSettings(folder/"editor-preferences.json").favoritePlugins!=loaded.favoritePlugins)throw std::runtime_error("Invalid favorites must preserve settings file");
+        }
         auto lowCamera=settings; lowCamera.height=-20;
         WriteStudioSettings(lowCamera,folder/"low-camera.json");
         CameraBank lowBank{}; lowBank[2]=lowCamera;
@@ -492,6 +528,7 @@ int main() {
         if(ReadStudioSettings(folder/"settings.json").addMissing) throw std::runtime_error("add missing disabled preference lost");
         {std::ofstream out(folder/"legacy-settings.json"); out << R"({"schema":1,"distance":220,"height":65,"orbit":0,"pitch":0,"fov":60})";}
         if(!ReadStudioSettings(folder/"legacy-settings.json").addMissing) throw std::runtime_error("missing addMissing setting should default to enabled");
+        {const auto legacy=ReadStudioSettings(folder/"legacy-settings.json");if(!legacy.editorRaceOnly || legacy.editorExcludeOfficial || legacy.invertPadY || !legacy.invertMouseY || legacy.editorIncludeWigs || legacy.editorWigSlots!=0x802 || !legacy.favoritePlugins.empty())throw std::runtime_error("Legacy editor preference defaults");}
         if(ReadStudioSettings(folder/"legacy-settings.json").portraitThumbnails) throw std::runtime_error("legacy thumbnail mode changed");
         settings.portraitThumbnails=true; WriteStudioSettings(settings,folder/"portrait.json");
         if(!ReadStudioSettings(folder/"portrait.json").portraitThumbnails) throw std::runtime_error("portrait mode lost");

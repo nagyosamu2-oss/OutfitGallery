@@ -93,7 +93,7 @@
     "D-pad Left": "D-pad Left",
     "D-pad Right": "D-pad Right",
     "D-pad Up": "D-pad Up",
-    "D-pad: select. A: apply. LB/RB: tabs. LT: head. RT: accessories. R3: photo menu. B: close.": "D-pad: select. A: apply. LB/RB: tabs. LT: head. RT: accessories. R3: photo menu. B: close.",
+    "D-pad: select. A: apply. LB/RB: tabs. LT: head. RT: accessories. R3: upper controls / photos. B: back to photos / close.": "D-pad: select. A: apply. LB/RB: tabs. LT: head. RT: accessories. R3: upper controls / photos. B: back to photos / close.",
     "Default camera (fixed)": "Default camera (fixed)",
     "Delete permanently": "Delete permanently",
     "Deletion target is not a regular file": "Deletion target is not a regular file",
@@ -821,7 +821,7 @@
     "Could not save assignment. Previous settings kept.": "Could not save assignment. Previous settings kept.",
     "No weapon sets registered.": "No weapon sets registered.",
     "No outfits match this filter.": "No outfits match this filter.",
-    "R3 on the Weapons tab opens assignment.": "R3 on the Weapons tab opens assignment.",
+    "Assign registered weapon sets to outfits.": "Assign registered weapon sets to outfits.",
     "Photos: %d columns": "Photos: %d columns",
     "Click to cycle 2-8 columns. More columns make photos smaller. LT/RT adjusts the focused pane.": "Click to cycle 2-8 columns. More columns make photos smaller. LT/RT adjusts the focused pane.",
     "Photo size changed. Could not save the display setting.": "Photo size changed. Could not save the display setting.",
@@ -960,6 +960,13 @@
     "Skipped unavailable magic: ": "Skipped unavailable magic: ",
     "Registered spell is unavailable or not learned: ": "Registered spell is unavailable or not learned: ",
     "Registered shout or power is unavailable or not learned: ": "Registered shout or power is unavailable or not learned: ",
-    "Registered spell cannot use this hand: ": "Registered spell cannot use this hand: "
+    "Registered spell cannot use this hand: ": "Registered spell cannot use this hand: ",
+    "Menu Framework settings for a clear preview": "Menu Framework settings for a clear preview",
+    "Turn OFF Freeze Time (recommended) to let animations and hair physics run. Use this tool's pause button or double-click the preview to pause or resume.": "Turn OFF Freeze Time (recommended) to let animations and hair physics run. Use this tool's pause button or double-click the preview to pause or resume.",
+    "These are Menu Framework settings shared with other menus. Outfit Gallery does not change them automatically.": "These are Menu Framework settings shared with other menus. Outfit Gallery does not change them automatically.",
+    "Right stick: left/right to orbit, up/down to adjust vertical position.": "Right stick: left/right to orbit, up/down to adjust vertical position.",
+    "When Blur Background is ON, it can blur the character preview. Turn it OFF in SKSE Menu Framework Settings (recommended).": "When Blur Background is ON, it can blur the character preview. Turn it OFF in SKSE Menu Framework Settings (recommended).",
+    "Invert gamepad Y axis": "Invert gamepad Y axis",
+    "Invert right-drag Y axis": "Invert right-drag Y axis"
   }
 }

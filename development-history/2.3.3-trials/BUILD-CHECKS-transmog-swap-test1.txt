@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-transmog-swap-test1 / metadata 2.3.7.0 / 2026-12-02
+MSVC Release build passed; 83 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover publish/refresh/reconcile ordering without restoring hidden real gear during visible swaps; explicit restore ordering remains covered.
+Previous editor-preview-test1 source matches its source ZIP byte for byte.
+Main browser, game Input hook, editor code, image loaders, appearance hooks, save/load and explicit clear paths retained.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 523 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 4C86568CFA164C74E25DA6993437697E76991B4CFBF5F1FEA1371FB06821CC5A

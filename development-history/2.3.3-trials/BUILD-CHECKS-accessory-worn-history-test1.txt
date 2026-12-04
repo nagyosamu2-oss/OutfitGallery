@@ -1,0 +1,5 @@
+MSVC Release build passed; 88 selected tests passed; TrashVirtualPathSafety excluded.
+Read-only game-thread accessory observation, history held-click and scrollbar checks, colour priority, existing UI regressions.
+Baseline source ZIP byte verified. Equipment mutations, appearance builders, hooks, input hook, serialization and earlier 575 ZIPs unchanged.
+No game runtime verification, deployment, upload or Git sync.
+DLL SHA256: AF166A619A327B4E4414EABBB3ECF5DC393C1058A440FFCC574B504E15FD7D6E

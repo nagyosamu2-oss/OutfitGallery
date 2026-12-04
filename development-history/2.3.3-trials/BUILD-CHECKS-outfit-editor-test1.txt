@@ -1,0 +1,13 @@
+OutfitGallery 2.3.3-outfit-editor-test1 / metadata 2.3.5.2 / 2026-12-01
+
+MSVC Release DLL build passed. 76 selected tests passed, including new partial
+replacement/history and actual editor UI controls/layout tests. The UI test
+checks candidate-only photo selection, toggle/undo/redo/reset/apply/cancel,
+pending input, plugin-popup Back handling and multiple display sizes.
+TrashVirtualPathSafety remains excluded (existing managed-workspace fixture).
+Game/renderer/MO2 input integration is unverified. World-model display deferred.
+
+Exports, packed version, object/header timestamps, immutable baseline comparison,
+licenses, archive CRC/bytes and previous ZIP hashes verified. No deployment,
+game launch, upload or Git sync. No user data, SMF config or icon artwork bundled.
+DLL SHA256: 42089573E12618D9D526B579C189D80B7A280628CEE1603E5E033848140FACD9

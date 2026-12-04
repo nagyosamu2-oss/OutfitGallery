@@ -1,0 +1,9 @@
+OutfitGallery 2.3.3-model-recovery-test1 / metadata 2.3.6.10 / 2026-12-02
+MSVC Release build passed; 82 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover long catalog scrollbar exposure, hover exclusion and scroll interaction,
+idle invalid-model recovery gates and normal cache reuse. Engine recovery unverified.
+Previous first-use-guide-test1 source matches its source ZIP byte for byte.
+Main input, camera, first-use guide and core transmog code retained byte for byte.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 511 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 5B852DEDB3FB445749A2F59602C0F7AD6E020D1270D8DC0FC9AAF926763E1398

@@ -1,0 +1,9 @@
+OutfitGallery 2.3.3-first-use-guide-test1 / metadata 2.3.6.9 / 2026-12-02
+MSVC Release build passed; 82 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover settings image aspect ratio/fit, smaller display bounds, first-use language
+selection and explicit reproduction choice. Gameplay image loading remains unverified.
+Previous preview-stick-test1 source matches its source ZIP byte for byte.
+Camera, main input and menu/editor navigation retained byte for byte.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 509 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: B5D26AE63079A20611C92FB6001D6B8C3B53FCA5B34065EED4956110F49D2A1A

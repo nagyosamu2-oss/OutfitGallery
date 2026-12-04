@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-worn-blue-test1 / metadata 2.3.8.8 / 2026-12-04
+MSVC Release build passed; 88 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Existing 88 tests passed. Picker source matches baseline except one worn-indicator colour constant. Yellow cursor and all selection conditions unchanged.
+Previous editor-width-only-test1 source matches its source ZIP byte for byte.
+Main browser, game Input hook, main toolbar navigation, editor transactions, organizer, weapon assignment, image loaders and appearance hooks retained. Only editor worn-indicator colour changed. Main gallery, editor width, engine code, input hooks and transaction state unchanged.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 571 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 181EFB9DE21FFAC1AAFF097928AC2AD03657B1C7979FAA33AC33144FBF589BED

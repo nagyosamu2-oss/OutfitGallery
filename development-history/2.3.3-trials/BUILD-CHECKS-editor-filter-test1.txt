@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-filter-test1 / metadata 2.3.7.3 / 2026-12-02
+MSVC Release build passed; 86 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover candidate filtering with selected-item retention, official-file detection and direct browsing exceptions, persisted defaults and native UI/pad regressions.
+Previous manual-clothing-test1 source matches its source ZIP byte for byte.
+Main browser, game Input hook, editor code, image loaders, appearance hooks, save/load and explicit clear paths retained.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 529 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: DE73101A1093BF3DF035163FC68FFE7EF96C89A51AFE50A84B692169D0806630

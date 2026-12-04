@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-pad-local-test1 / metadata 2.3.6.13 / 2026-12-02
+MSVC Release build passed; 82 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Native ImGui gamepad tests cover B hierarchy, pending cursor restore, repeat A, pane transfers and repeated photo opening.
+Previous preset-caption-test1 source matches its source ZIP byte for byte.
+Main browser, game Input hook, editor actions, preferences and model recovery retained; name default restored to 0.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 517 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: B9BCAB0A2EE0AF7C01789D81B76053C571CCA4DD42C802C2A23046FF5037EF83

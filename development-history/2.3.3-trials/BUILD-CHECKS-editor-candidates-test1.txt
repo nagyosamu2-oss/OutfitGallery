@@ -1,0 +1,10 @@
+OutfitGallery 2.3.3-editor-candidates-test1 / metadata 2.3.6.7 / 2026-12-02
+MSVC Release build passed; 82 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover original/winner source collection, case-insensitive identity deduplication,
+patch-owned records, unrelated part names, unchanged selection on candidate requests and UI fit.
+Gallery pad routing, B code and photo picker navigation are unchanged from fsmp-se-test1.
+Previous fsmp-se-test1 source matches its source ZIP byte for byte.
+FSMP/body pause/engine rendering source retained byte for byte.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 505 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 416BEC83B2D7C61850DBD71378B96CEA1B533F014B0807394C486453058AEFF5

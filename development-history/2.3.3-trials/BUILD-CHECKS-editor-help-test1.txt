@@ -1,0 +1,6 @@
+MSVC Release build passed; 88 selected tests passed; TrashVirtualPathSafety excluded.
+Title-bar help placement, centered bounded modal, removed following instructions, background input suppression, Close/B, photo chooser retention and existing UI regressions.
+All game/lock/appearance logic, input hooks, settings and previous features unchanged.
+Baseline editor-part-lock-test1 (2.3.9.0), runtime SHA256 BE361DDB02B97F7A9BE2626DE6B809C1DB032899C57C38A8A0A4BF699C8E47F4; baseline source ZIP byte verified.
+All 589 previous ZIPs unchanged. No game runtime verification, deployment, upload or Git sync.
+DLL SHA256: 18EA890F10C10810957709C6AC1438119BDA7529EA9898334C39BD79F076972F

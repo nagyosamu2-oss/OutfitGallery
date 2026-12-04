@@ -48,7 +48,7 @@ std::atomic<bool> hasOutfits{};
 std::atomic<ULONGLONG> nextPoll{};
 
 bool Eligible(RE::Actor* actor) {
-    return IsCurrentOutfitFollower(actor) && !FollowerUnsafeReason(actor) && !actor->IsInCombat() && !BathingBlocksEquipment(actor);
+    return IsCurrentOutfitFollower(actor) && !FollowerUnsafeReason(actor) && !actor->IsInCombat() && !BathingBlocksEquipment(actor) && !BodyEquipmentPauseRequested(actor);
 }
 Item ArmorItem(RE::TESObjectARMO* armor) {
     auto* file=armor?ItemOwner(armor):nullptr;

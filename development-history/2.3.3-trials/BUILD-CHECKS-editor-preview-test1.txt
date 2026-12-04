@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-preview-test1 / metadata 2.3.6.15 / 2026-12-02
+MSVC Release build passed; 82 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover 48 simultaneously visible thumbnails within a bounded cache, larger model layout and worn-item model selection on the left; prior pad regressions retained.
+Previous editor-pad-local-test2 source matches its source ZIP byte for byte.
+Main browser, game Input hook, main portrait loader, editor actions, preferences and engine model recovery retained.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 521 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: FEF8F5811E68E2856742476EF69344C6AEB0C70AD85E461194A1EAFFD57D14EF

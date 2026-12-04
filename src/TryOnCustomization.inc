@@ -1,101 +1,210 @@
-constexpr unsigned kOpenTryOnCustom = 38, kChangeTryOnCustom = 39, kPrepareTryOnItems = 40, kAcquireTryOnItems = 41;
-struct TryOnCustomState {
-    unsigned session{};
-    bool ready{}, reset{};
-    std::size_t action{};
-    bool enabled{};
-    std::string plugin, error;
-    std::vector<Item> rows;
-    std::vector<std::uint32_t> slots;
-    std::vector<bool> selected, original, seen;
-    Preset current;
-};
+constexpr unsigned kOpenTryOnCustom=38, kChangeTryOnCustom=39, kPrepareTryOnItems=40, kAcquireTryOnItems=41;
 struct TryOnInventoryState {
-    unsigned session{};
-    bool ready{}, obtaining{};
-    std::size_t offset{};
-    std::string plugin, error;
-    std::vector<Item> rows;
+    unsigned session{}; bool ready{}, obtaining{}; std::size_t offset{};
+    std::string plugin,error;std::vector<Item> rows;
 };
 TryOnCustomState tryOnCustom;
 TryOnInventoryState tryOnInventory;
-std::atomic<bool> tryOnCustomPending{}, tryOnInventoryPending{};
-bool tryOnCustomVisible{}; // UI-thread only; this tool window does not dim the scene.
-
-bool SameTryOnItems(const Preset& a, const Preset& b) {
-    if (a.items.size() != b.items.size()) return false;
-    for (std::size_t n = 0; n < a.items.size(); ++n)
-        if (ExchangeItemKey(a.items[n]) != ExchangeItemKey(b.items[n])) return false;
+std::atomic<bool> tryOnCustomPending{},tryOnInventoryPending{};
+bool tryOnCustomVisible{};
+float clothingEditorTop{};
+bool SameTryOnItems(const Preset& a,const Preset& b) {
+    if(a.items.size()!=b.items.size())return false;
+    for(std::size_t n=0;n<a.items.size();++n)if(ExchangeItemKey(a.items[n])!=ExchangeItemKey(b.items[n]))return false;
     return true;
 }
-
-void ProcessTryOnCustomization(unsigned request, RE::Actor* actor) {
-    if (request != kOpenTryOnCustom && request != kChangeTryOnCustom) return;
-    TryOnCustomState state;
-    { std::scoped_lock lock(randomTryOnMutex); state = tryOnCustom; }
+std::size_t AddClothingEditRow(TryOnCustomState& state,const Item& item,RE::Actor* actor,bool existing=false) {
+    for(std::size_t n=0;n<state.rows.size();++n)if(ExchangeItemKey(state.rows[n])==ExchangeItemKey(item))return n;
+    auto* f=ResolveItem(item);auto* armor=f?f->As<RE::TESObjectARMO>():nullptr;
+    const auto mask=armor?armor->GetSlotMask().underlying():0;
+    if(!armor || !mask || (mask&(1u<<9)) || (!existing && !TryOnSlots(armor,actor->GetRace(),actor->GetActorBase()->IsFemale(),true)))
+        return static_cast<std::size_t>(-1);
+    state.rows.push_back(item);state.compatibleRows.push_back(TryOnSlots(armor,actor->GetRace(),actor->GetActorBase()->IsFemale())!=0);state.history.slots.push_back(mask);state.history.Normalize(state.history.current);
+    return state.rows.size()-1;
+}
+std::vector<std::string> CurrentClothingSourcePlugins(const Preset& current,std::string_view origin={},bool includeWigs=true,std::uint32_t wigSlots=DefaultEditorWigSlots,bool excludeOfficial=false) {
+    std::vector<std::pair<std::string,std::string>> references;
+    if(!origin.empty())references.emplace_back(origin,origin);
+    for(const auto& item:current.items) {
+        if(!origin.empty() && ClothingSourceKey(item.plugin)!=ClothingSourceKey(std::string(origin)))continue;
+        auto* form=ResolveItem(item);auto* armor=form?form->As<RE::TESObjectARMO>():nullptr;
+        if(!armor || !ClothingEditOpeningVisualMask(armor->GetSlotMask().underlying()))continue;
+        if(!IncludeEditorSource(armor->GetSlotMask().underlying(),includeWigs,wigSlots) || (excludeOfficial && OfficialClothingPlugin(item.plugin)))continue;
+        const auto* winner=armor->GetFile();
+        references.emplace_back(item.plugin,winner?std::string(winner->GetFilename()):item.plugin);
+    }
+    return ClothingSourcePlugins(references);
+}
+void LoadClothingPluginCandidates(TryOnCustomState& state,RE::Actor* actor,const std::vector<std::string>& sources,bool filterWigs=false) {
+    auto candidates=ClothingCandidatesFromSources<Item>(sources,[&](const auto& plugin) {
+        const auto catalog=ScanTryOnParts(actor,plugin,true,nullptr,true);std::vector<Item> items;
+        for(const auto& [id,part]:catalog.parts)if((!filterWigs || IncludeEditorSource(part.slots,state.includeWigs,state.wigSlots)) && !(filterWigs && state.excludeOfficial && OfficialClothingPlugin(part.item.plugin)))items.push_back(part.item);
+        return items;
+    });
+    std::vector<std::size_t> visible;
+    for(const auto& item:candidates) {
+        const auto n=AddClothingEditRow(state,item,actor);
+        if(n!=static_cast<std::size_t>(-1))visible.push_back(n);
+    }
+    std::stable_sort(visible.begin(),visible.end(),[&](auto a,auto b){return RandomTryOn::LowerAscii(state.rows[a].name)<RandomTryOn::LowerAscii(state.rows[b].name);});
+    state.candidates=std::move(candidates);state.visibleRows=std::move(visible);state.sourcePlugins=sources;
+    state.candidatePreset.reset();
+    state.plugin=sources.empty()?std::string{}:sources.front();
+    for(const auto& source:sources)if(std::find(state.plugins.begin(),state.plugins.end(),source)==state.plugins.end())state.plugins.push_back(source);
+}
+void ProcessTryOnCustomization(unsigned request,RE::Actor* actor) {
+    if(request!=kOpenTryOnCustom && request!=kChangeTryOnCustom)return;
+    TryOnCustomState state;{std::scoped_lock lock(randomTryOnMutex);state=tryOnCustom;}
     try {
-        if (!actor || state.session != studioOpenSerial.load() || saveBusy || verificationTicks)
-            throw std::runtime_error("Try-on session changed. Reopen customization.");
-        auto current = GetTransmogTryOnPreset(actor);
-        if (!current) throw std::runtime_error("Draw an outfit first.");
-        if (request == kOpenTryOnCustom) {
-            { std::scoped_lock lock(randomTryOnMutex);
-              if (randomTryOnOriginSession == state.session) state.plugin = randomTryOnOrigin; }
-            if (state.plugin.empty() && !current->items.empty()) state.plugin = current->items.front().plugin;
-            if (state.plugin.empty()) throw std::runtime_error("Draw an outfit first.");
-            const auto catalog = ScanTryOnParts(actor, state.plugin, true);
-            std::vector<const TryOnPart*> ordered;
-            for (const auto& [id, part] : catalog.parts) ordered.push_back(&part);
-            std::stable_sort(ordered.begin(), ordered.end(), [](const auto* a, const auto* b) {
-                return RandomTryOn::LowerAscii(a->item.name) < RandomTryOn::LowerAscii(b->item.name);
-            });
-            for (const auto* part : ordered) {
-                state.rows.push_back(part->item);
-                state.slots.push_back(part->slots);
+        if(!actor || state.session!=studioOpenSerial.load() || saveBusy || verificationTicks)
+            throw std::runtime_error("Clothing edit session changed. Reopen the editor.");
+        state.error.clear();
+        if(request==kOpenTryOnCustom) {
+            state.appearanceOnly=TargetAppearanceMode(actor->GetFormID());
+            state.current=BeginClothingEdit(actor);
+            for(const auto& item:state.current.items) {
+                auto n=AddClothingEditRow(state,item,actor,true);
+                if(n!=static_cast<std::size_t>(-1)){state.history.current.selected[n]=true;state.visibleRows.push_back(n);}
             }
-            // Retain already-tried pieces even if a subsequent scan omits them.
-            for (const auto& item : current->items) {
-                if (std::none_of(state.rows.begin(), state.rows.end(), [&](const auto& row) {
-                    return ExchangeItemKey(row) == ExchangeItemKey(item);
-                })) {
-                    auto* form = ResolveItem(item);
-                    auto* armor = form ? form->As<RE::TESObjectARMO>() : nullptr;
-                    if (!armor) throw std::runtime_error("Equipment changed. Draw again.");
-                    state.rows.push_back(item); state.slots.push_back(armor->GetSlotMask().underlying());
+            state.history.opening=state.history.current;
+            if(!state.plugin.empty())LoadClothingPluginCandidates(state,actor,CurrentClothingSourcePlugins(state.current,state.plugin));
+        } else {
+            if(!state.ready || !ClothingEditActive())throw std::runtime_error("Clothing edit session changed.");
+            if(state.operation==4) {CancelClothingEdit(actor);state.hoverPreview.reset();state.hoverRow.reset();state.closeRequested=true;}
+            else {
+                const auto applied=GetTransmogTryOnPreset(actor);
+                const auto& expected=state.hoverPreview?*state.hoverPreview:state.current;
+                if(!applied || !SameTryOnItems(*applied,expected))throw std::runtime_error("Appearance changed. Cancel and reopen the editor.");
+                const auto present=[&](const Preset& target) {
+                    ApplyClothingPreview(target,state.current,state.hoverPreview,
+                        [&](const auto& p){ApplyClothingEdit(p,actor);},[&]{return GetTransmogTryOnPreset(actor);},SameTryOnItems);
+                    if(!state.hoverPreview)state.hoverRow.reset();
+                };
+                if(state.operation==10) {
+                    const auto selected=ClothingPreviewSelection(state.history.current.selected,state.history.slots,state.action,state.locked);
+                    Preset target;target.name=state.current.name;
+                    for(std::size_t n=0;n<state.rows.size();++n)if(selected[n])target.items.push_back(state.rows[n]);
+                    present(target);if(state.hoverPreview)state.hoverRow=state.action;
+                    UpdateWeaponPreviewModels(actor);
+                } else if(state.operation==11) {
+                    present(state.current);UpdateWeaponPreviewModels(actor);
+                } else if(state.operation==12) {
+                    // Lock the confirmed worn item, never a temporary hover look.
+                    present(state.current);
+                    if(ToggleClothingPartLock(state.locked,state.history.current.selected,state.action))
+                        SetStatus(ClothingPartLocked(state.locked,state.history.current.selected,state.action)?EquipmentText("装備をロックしました。","Equipment locked."):EquipmentText("装備のロックを解除しました。","Equipment unlocked."));
+                    UpdateWeaponPreviewModels(actor);
+                } else if(state.operation==5) {
+                    if(state.hoverPreview)present(state.current);
+                    if(state.appearanceOnly)CommitClothingEdit(actor);
+                    else {
+                        auto snapshot=[&] {
+                            auto p=SnapshotEquipment(actor,0,true,true,true);p.bathingNude=false;
+                            std::erase_if(p.items,[](const Item& item) {
+                                auto* form=ResolveItem(item);auto* armor=form?form->As<RE::TESObjectARMO>():nullptr;
+                                return !armor || !ClothingEditOpeningVisualMask(armor->GetSlotMask().underlying());
+                            });
+                            return p;
+                        };
+                        const auto original=snapshot();
+                        CommitClothingEquipment(
+                            [&]{ApplyEquipment(actor,state.current,state.addMissing,preferEnchanted.load(),{},false,true);},
+                            [&]{return SameEquipment(snapshot(),state.current);},
+                            [&]{if(!SameEquipment(snapshot(),original))ApplyEquipment(actor,original,false,true,{},false,true);if(!SameEquipment(snapshot(),original))throw std::runtime_error("Restore not confirmed");},
+                            [&]{CommitClothingEdit(actor,false);});
+                    }
+                    autoAppearanceOwned=false;AutoManualChange(actor);
+                    state.closeRequested=true;
+                    SetStatus(state.appearanceOnly?EquipmentText("見た目を適用しました。装備を登録すると保存できます。","Appearance applied. Use Save outfit to keep this combination."):EquipmentText("編集した組み合わせに着替えました。","Edited outfit equipped."));
+                } else if(state.operation==9) {
+                    if(state.hoverPreview)present(state.current);
+                    LoadClothingPluginCandidates(state,actor,CurrentClothingSourcePlugins(state.current,{},state.includeWigs,state.wigSlots,state.excludeOfficial),true);state.sameSourceCandidates=true;
+                } else if(state.operation==6) {
+                    if(state.hoverPreview)present(state.current);
+                    state.sourcePlugins.clear();state.sameSourceCandidates=false;
+                    state.visibleRows.clear();
+                    if(!state.plugin.empty()) {
+                        state.candidatePreset.reset();
+                        const auto catalog=ScanTryOnParts(actor,state.plugin,true,nullptr,true);
+                        state.candidates.clear();
+                        for(const auto& [id,part]:catalog.parts)state.candidates.push_back(part.item);
+                        if(state.candidates.empty())throw std::runtime_error("No clothing with a display model in this plugin.");
+                        if(std::find(state.plugins.begin(),state.plugins.end(),state.plugin)==state.plugins.end())state.plugins.push_back(state.plugin);
+                    }
+                    else if(state.candidatePreset) {
+                        auto preset=*state.candidatePreset;
+                        if(preset.outfitItems && !preset.slotMask && !preset.accessories)preset=FilterExchangeSlots(preset,{});
+                        else if(preset.exchangeSlots)preset=FilterExchangeSlots(preset,ResolvePresetSlots(preset));
+                        state.candidates=ClothingPreset(preset).items;
+                    }
+                    for(const auto& item:state.candidates) {
+                        auto n=AddClothingEditRow(state,item,actor);
+                        if(n!=static_cast<std::size_t>(-1) && std::find(state.visibleRows.begin(),state.visibleRows.end(),n)==state.visibleRows.end())state.visibleRows.push_back(n);
+                    }
+                    std::stable_sort(state.visibleRows.begin(),state.visibleRows.end(),[&](auto a,auto b){return RandomTryOn::LowerAscii(state.rows[a].name)<RandomTryOn::LowerAscii(state.rows[b].name);});
+                } else {
+                    std::vector<std::size_t> group;std::uint32_t scope{};
+                    if(state.operation==7) {
+                        if(!state.candidatePreset)throw std::runtime_error("Choose a headgear or accessory set.");
+                        auto candidate=*state.candidatePreset;
+                        if(!candidate.accessories && !candidate.slotMask)throw std::runtime_error("Choose a headgear or accessory set.");
+                        if(candidate.exchangeSlots)candidate=FilterExchangeSlots(candidate,ResolvePresetSlots(candidate));
+                        for(const auto& item:ClothingPreset(candidate).items) {
+                            const auto n=AddClothingEditRow(state,item,actor);
+                            if(n==static_cast<std::size_t>(-1))throw std::runtime_error("This set contains clothing that cannot be tried on.");
+                            if(std::find(group.begin(),group.end(),n)==group.end())group.push_back(n);
+                        }
+                        if(group.empty())throw std::runtime_error("No clothing selected in this set.");
+                        if(!candidate.accessories)scope=candidate.slotMask;
+                    }
+                    auto next=state.history;
+                    if(state.operation==8)next.SetEnabled(state.action,state.enabled);
+                    else if(state.operation==7)next.ToggleSet(group,scope);
+                    else if(state.operation==1)next.Undo();else if(state.operation==2)next.Redo();else if(state.operation==3)next.Reset();else next.Toggle(state.action);
+                    const bool explicitOff=state.operation==8 && !state.enabled;
+                    const bool protectedChange=GuardClothingEditLocks(state.history,next,state.locked,explicitOff,state.operation>=1 && state.operation<=3);
+                    Preset preset;preset.name=state.current.name;
+                    for(std::size_t n=0;n<state.rows.size();++n)if(next.current.selected[n])preset.items.push_back(state.rows[n]);
+                    present(preset);
+                    const auto result=GetTransmogTryOnPreset(actor);
+                    state.history=std::move(next);state.current=*result;state.hoverPreview.reset();state.hoverRow.reset();
+                    ReconcileClothingLocks(state.locked,state.history.current.selected);
+                    if(protectedChange)SetStatus(EquipmentText("ロック中の装備を維持しました。","Locked equipment kept."));
+                    if(state.operation==7)state.photoRows[state.candidatePreset->photo]=group;
+                    UpdateWeaponPreviewModels(actor);
                 }
             }
-            state.selected.resize(state.rows.size());
-            for (std::size_t n = 0; n < state.rows.size(); ++n)
-                state.selected[n] = std::any_of(current->items.begin(), current->items.end(), [&](const auto& item) {
-                    return ExchangeItemKey(item) == ExchangeItemKey(state.rows[n]);
-                });
-            state.original = state.seen = state.selected;
-            state.current = *current;
-        } else {
-            if (!state.ready || !state.error.empty() || !SameTryOnItems(*current, state.current))
-                throw std::runtime_error("Equipment changed. Reopen customization.");
-            auto chosen = state.reset ? state.original : RandomTryOn::CustomizeSelection(
-                state.slots, state.selected, state.action, state.enabled);
-            Preset preset; preset.name = state.current.name;
-            for (std::size_t n = 0; n < state.rows.size(); ++n)
-                if (chosen[n]) preset.items.push_back(state.rows[n]);
-            ApplyTransmog(preset, actor, true);
-            auto applied = GetTransmogTryOnPreset(actor);
-            if (!applied || !SameTryOnItems(preset, *applied)) {
-                if (applied) ApplyTransmog(state.current, actor, true);
-                throw std::runtime_error("Equipment could not be applied. Reopen customization.");
-            }
-            state.selected = std::move(chosen);
-            for (std::size_t n = 0; n < state.rows.size(); ++n)
-                state.seen[n] = state.seen[n] || state.selected[n];
-            state.current = *applied;
-            UpdateWeaponPreviewModels(actor);
-            SKSE::log::info("Random try-on customized plugin={} items={}", state.plugin, applied->items.size());
         }
-    } catch (const std::exception& e) { state.error = e.what(); }
-    state.ready = true;
-    { std::scoped_lock lock(randomTryOnMutex); tryOnCustom = std::move(state); }
-    tryOnCustomPending = false;
+        if(state.operation!=10 && state.operation!=11)++state.revision;
+    } catch(const std::exception& e){state.error=e.what();SetStatus(state.error);}
+    state.wearingSeen.resize(state.rows.size());
+    for(std::size_t n=0;n<state.history.current.selected.size();++n)
+        if(state.history.current.selected[n])state.wearingSeen[n]=true;
+    if(!state.closeRequested && (request==kOpenTryOnCustom || state.operation==6 || state.operation==9)) {
+        std::vector<Item> first;
+        for(auto n:state.visibleRows){if(first.size()==8)break;first.push_back(state.rows[n]);}
+        WorldModel::Prime(first,state.session);
+    }
+    state.ready=true;
+    {std::scoped_lock lock(randomTryOnMutex);tryOnCustom=std::move(state);}
+    tryOnCustomPending=false;
+}
+bool ClothingEditorCaptureReady() {
+    if(!clothingEditorInput)return true;
+    if(!tryOnCustomVisible || tryOnCustomPending)return false;
+    std::scoped_lock lock(randomTryOnMutex);
+    return tryOnCustom.ready && !tryOnCustom.hoverPreview && !tryOnCustom.closeRequested && tryOnCustom.session==studioOpenSerial.load();
+}
+void OpenClothingEditor(bool samePlugin=false) {
+    if(tryOnCustomPending || clothingEditorInput)return;
+    {std::scoped_lock lock(randomTryOnMutex);tryOnCustom={};tryOnCustom.session=studioOpenSerial.load();tryOnCustom.addMissing=addMissing;
+      if(samePlugin && randomTryOnOriginSession==studioOpenSerial.load())tryOnCustom.plugin=randomTryOnOrigin;}
+    clothingEditorInput=true;tryOnCustomVisible=true;tryOnCustomPending=true;command=kOpenTryOnCustom;
+}
+void ClothingEditRequest(int op,std::size_t row=0) {
+    if(tryOnCustomPending || command.load() || saveBusy)return;
+    {std::scoped_lock lock(randomTryOnMutex);tryOnCustom.operation=op;tryOnCustom.action=row;if(op==9){tryOnCustom.includeWigs=editorIncludeWigs;tryOnCustom.wigSlots=editorWigSlots;tryOnCustom.excludeOfficial=editorExcludeOfficial;}}
+    tryOnCustomPending=true;command=kChangeTryOnCustom;
 }
 
 void ProcessTryOnInventory(unsigned request, RE::Actor* actor) {
@@ -168,76 +277,20 @@ void ProcessTryOnInventory(unsigned request, RE::Actor* actor) {
     tryOnInventoryPending = pending;
 }
 
-std::string TryOnSlotLabel(std::uint32_t mask) {
-    std::string result;
-    for (unsigned bit = 0; bit < 32; ++bit) if (mask & (1u << bit)) {
-        if (!result.empty()) result += ',';
-        result += std::to_string(bit + 30);
-    }
-    return result;
-}
 
-void RenderTryOnDialogs() {
-    const auto display = UI::GetIO()->DisplaySize;
-    const auto framebuffer = UI::GetIO()->DisplayFramebufferScale;
-    const auto layout = ResolveLayoutSize({display.x,display.y},{framebuffer.x,framebuffer.y},ReadLayoutSurface());
-    if (tryOnCustomVisible) {
-      UI::SetNextWindowPos({layout.width*.01f,layout.height*.10f},UI::ImGuiCond_Always);
-      UI::SetNextWindowSize({layout.width*.515f,layout.height*.80f},UI::ImGuiCond_Always);
-      if (UI::Begin(EquipmentText("装備カスタマイズ###tryOnCustom", "Customize equipment###tryOnCustom"),
-                    &tryOnCustomVisible, UI::ImGuiWindowFlags_NoSavedSettings | UI::ImGuiWindowFlags_NoCollapse)) {
-        TryOnCustomState state; { std::scoped_lock lock(randomTryOnMutex); state = tryOnCustom; }
-        UI::TextWrapped("%s", EquipmentText("チェックを外すと解除、戻すと装着。同じスロットは交換します。", "Uncheck to remove; check to add. Conflicting slots are replaced."));
-        UI::TextWrapped("%s", EquipmentText("衣服を外すと肌が露出する場合があります。", "Removing clothing can expose the body."));
-        UI::TextWrapped("%s", state.plugin.c_str());
-        UI::TextWrapped("%s", EquipmentText("右一覧：[装着中]＝現在使用、[左一覧]＝追加済み・解除中", "Right list: [Worn] = active; [Listed] = added to left list, currently removed."));
-        if (!state.error.empty()) UI::TextWrapped("%s", state.error.c_str());
-        if (!state.ready) UI::TextUnformatted(EquipmentText("取得中…", "Loading..."));
-        static char search[128]{};
-        UI::InputText(EquipmentText("装備を検索###customSearch", "Search###customSearch"), search, sizeof(search));
-        UI::BeginDisabled(tryOnCustomPending || !state.ready || !state.error.empty() || saveBusy || verificationTicks);
-        if (UI::BeginTable("TryOnParts", 2)) {
-            UI::TableNextColumn(); UI::TextUnformatted(EquipmentText("現在の試着装備", "Current try-on"));
-            UI::BeginChild("TryOnCurrent", {0, -UI::GetFrameHeightWithSpacing()*2});
-            for (std::size_t n = 0; n < state.rows.size(); ++n) if (state.seen[n]) {
-                bool chosen = state.selected[n]; UI::PushID(static_cast<int>(n));
-                const auto label = "[" + TryOnSlotLabel(state.slots[n]) + "] " + state.rows[n].name;
-                if (UI::Checkbox(label.c_str(), &chosen)) {
-                    { std::scoped_lock lock(randomTryOnMutex); tryOnCustom.action=n; tryOnCustom.enabled=chosen; tryOnCustom.reset=false; }
-                    tryOnCustomPending=true; command=kChangeTryOnCustom;
-                }
-                UI::PopID();
-            }
-            UI::EndChild(); UI::TableNextColumn();
-            UI::TextUnformatted(EquipmentText("プラグイン内の試着可能な装備", "Compatible plugin equipment"));
-            UI::BeginChild("TryOnAvailable", {0, -UI::GetFrameHeightWithSpacing()*2});
-            const auto query = RandomTryOn::LowerAscii(search);
-            for (std::size_t n = 0; n < state.rows.size(); ++n) {
-                if (RandomTryOn::LowerAscii(state.rows[n].name).find(query) == std::string::npos) continue;
-                UI::PushID(static_cast<int>(n));
-                const auto mark = state.selected[n] ? (EquipmentText("[装着中] ", "[Worn] ")) :
-                    state.seen[n] ? (EquipmentText("[左一覧] ", "[Listed] ")) : "";
-                const auto label = std::string(mark) + "[" + TryOnSlotLabel(state.slots[n]) + "] " + state.rows[n].name;
-                if (UI::Selectable(label.c_str(), state.selected[n])) {
-                    { std::scoped_lock lock(randomTryOnMutex); tryOnCustom.action=n; tryOnCustom.enabled=true; tryOnCustom.reset=false; }
-                    tryOnCustomPending=true; command=kChangeTryOnCustom;
-                }
-                UI::PopID();
-            }
-            UI::EndChild(); UI::EndTable();
-        }
-        if (UI::Button(EquipmentText("開いた時の組み合わせに戻す", "Reset to opening outfit"))) {
-            { std::scoped_lock lock(randomTryOnMutex); tryOnCustom.reset=true; }
-            tryOnCustomPending=true; command=kChangeTryOnCustom;
-        }
-        UI::EndDisabled(); UI::SameLine();
-        UI::BeginDisabled(tryOnCustomPending);
-        if (UI::Button(EquipmentText("閉じる", "Close"))) tryOnCustomVisible=false;
-        UI::EndDisabled();
-      }
-      UI::End();
-    }
+void ClothingEditSetChecked(std::size_t row,bool enabled) {
+    if(tryOnCustomPending || command.load() || saveBusy)return;
+    {std::scoped_lock lock(randomTryOnMutex);tryOnCustom.enabled=enabled;}
+    ClothingEditRequest(8,row);
+}
+#include "ClothingEditorUI.inc"
+
+void RenderTryOnInventoryDialog() {
+    const auto display=UI::GetIO()->DisplaySize;
+    const auto framebuffer=UI::GetIO()->DisplayFramebufferScale;
+    const auto layout=ResolveLayoutSize({display.x,display.y},{framebuffer.x,framebuffer.y},ReadLayoutSurface());
     UI::SetNextWindowSize({layout.width*.48f,layout.height*.65f}, UI::ImGuiCond_Appearing);
+    UI::SetNextWindowBgAlpha(1.f);
     if (UI::BeginPopupModal("装備を一括取得 / Acquire###tryOnInventory", nullptr, UI::ImGuiWindowFlags_NoSavedSettings)) {
         TryOnInventoryState state; { std::scoped_lock lock(randomTryOnMutex); state=tryOnInventory; }
         UI::TextWrapped("%s",state.plugin.c_str());

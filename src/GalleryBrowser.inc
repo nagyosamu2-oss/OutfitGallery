@@ -113,7 +113,7 @@ void RenderBrowser(bool& addMissing) {
     static VariationView variation;
     struct VariationInputScope {
         VariationView& view;
-        ~VariationInputScope(){variationInputActive=!view.photo.empty() && !view.context && !organizer.active && !helpOpen && !bindingMode && !saveBusy && !UI::IsPopupOpen(nullptr,UI::ImGuiPopupFlags_AnyPopupId);}
+        ~VariationInputScope(){variationInputActive=!galleryToolbar.toolbar && !view.photo.empty() && !view.context && !organizer.active && !helpOpen && !bindingMode && !saveBusy && !UI::IsPopupOpen(nullptr,UI::ImGuiPopupFlags_AnyPopupId);}
     } variationInputScope{variation};
     static bool cancelVerticalUntilRelease{};
     const auto variationNow=GetTickCount64();
@@ -138,6 +138,7 @@ void RenderBrowser(bool& addMissing) {
         selected=reveal->photo; search[0]=0; oldFilter.clear(); tabsFocused=false; columnsFocused=false; layoutButtonFocused=false; missingCheckFocused=false;
         UI::ClearActiveID();
     }
+    GalleryToolbarControlsScope upperControls;
     if(TransmogActive(studioFollower?studioActorID.load():0x14)) {
         if(UI::Button(language==1?"実際の装備の外見に戻す":"Restore actual appearance")) command=31;
     }
@@ -226,6 +227,15 @@ void RenderBrowser(bool& addMissing) {
         }
         if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("Hide the name and search fields. New outfits use automatic names. Turn off to enter names or search."));
         bool changed=UI::Checkbox(Label("Show preset names"),&showNames);
+        UI::SameLine();UI::SetNextItemWidth(UiPx(100.f));
+        const auto lineLabel=presetNameLines?std::to_string(presetNameLines):EquipmentText("従来","Previous");
+        if(UI::BeginCombo(EquipmentText("表示行数###presetNameLines","Name lines###presetNameLines"),lineLabel.c_str())) {
+            for(int lines=0;lines<=8;++lines) {
+                const auto label=lines?std::to_string(lines):EquipmentText("従来の表示","Previous layout");
+                if(UI::Selectable(label.c_str(),presetNameLines==lines)){presetNameLines=lines;changed=true;}
+            }
+            UI::EndCombo();
+        }
         changed=UI::Checkbox(Label("Show item counts"),&showCounts)||changed;
         if(changed) settingsChangedAt=GetTickCount64();
         UI::SetNextItemWidth(std::max(UiPx(140.f),UI::GetContentRegionAvail().x*.35f));
@@ -249,6 +259,9 @@ void RenderBrowser(bool& addMissing) {
             if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("Default: 1.5 seconds. Wait before restoring transmog and automatic outfits after bathing. Shorter delays may overlap the bathing mod's dressing process and cause brief outfit flashes. Adjust for your setup; shorter delays may not work reliably in every setup. Zero resumes on the next check. Does not change the start of bathing."));
             if(UI::Button(Label("Reset bathing delay to 1.5 seconds"))) {bathingRecoverySeconds=1.5f;SaveSettingsIfDue(true);}
         }
+        bool emptyBodyPause=pauseWhenBodyUnequipped.load();
+        if(UI::Checkbox(Label("Pause transmog while body slot 32 is empty"),&emptyBodyPause)) {pauseWhenBodyUnequipped=emptyBodyPause;SaveSettingsIfDue(true);}
+        if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("OFF by default. While actual body slot 32 is empty, show actual equipment and pause automatic/fixed outfit maintenance for player and followers. Restores the latest transmog when body armor returns. Includes bathing appearances. Manual dressing and try-on previews remain available. Mods that only hide models without unequipping slot 32 are not detected."));
         bool keepLook=keepTransmogOnEquip.load();
         if(UI::Checkbox(Label("Keep transmog when changing equipment"),&keepLook)) {keepTransmogOnEquip=keepLook;SaveSettingsIfDue(true);}
         if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("OFF by default. Keep the current transmog during manual and automatic equipment changes, for player and followers. Actual equipment and its stats still change. Full-body transmog may hide the new outfit. Use Restore actual appearance to remove it. Turning this option OFF does not immediately remove the current look."));
@@ -354,16 +367,18 @@ void RenderBrowser(bool& addMissing) {
     if(compactGallery) search[0]=0;
     if(!photoRetakeActive && !compactGallery) {
     const auto* searchStyle=UI::GetStyle();
-    const float checkWidth=UI::GetFrameHeight()+searchStyle->ItemInnerSpacing.x+UI::CalcTextSize(Tr("Organize gallery")).x;
+    const float checkWidth=UI::GetFrameHeight()+UiPx(20.f)+searchStyle->ItemSpacing.x+searchStyle->FramePadding.x*2+UI::CalcTextSize(Tr("Organize gallery")).x;
     const float searchGap=std::max(searchStyle->ItemSpacing.x*2.f,UI::GetFontSize()*.65f);
     const float checkX=UI::GetCursorPosX()+UI::GetContentRegionAvail().x-checkWidth;
     UI::SetNextItemWidth(std::max(32.f,checkX-searchGap-UI::CalcTextSize(Tr("Search outfits")).x-searchStyle->ItemInnerSpacing.x-UI::GetCursorPosX()));
     UI::InputText(Label("Search outfits"),search,sizeof(search));
     UI::SameLine(); UI::SetCursorPosX(checkX);
+    RenderGalleryColumnButton();UI::SameLine();
     UI::BeginDisabled(saveBusy);
     if(UI::Button(Label("Organize gallery"))) {
         for(const auto& path:loaded) DisposePortraitView(path);
         loaded.clear(); StartOrganizer(category);
+        if(galleryToolbar.toolbar)framePadEdges=framePadRepeat=0;
     }
     if(missingCheckFocused) UI::ImDrawListManager::AddRect(UI::GetWindowDrawList(),UI::GetItemRectMin(),UI::GetItemRectMax(),0xFF30C8FF,0,0,UiPx(3.f));
     UI::EndDisabled();
@@ -383,12 +398,13 @@ void RenderBrowser(bool& addMissing) {
         }
     }
 
+    if(galleryToolbar.entered){if(!variation.photo.empty())selected=variation.photo;variation={};}
     const bool modal=UI::IsPopupOpen(nullptr,UI::ImGuiPopupFlags_AnyPopupId);
     const bool padIntent=framePadEdges!=0;
-    if(PadInputPolicy::MayReleaseFocus(framePadEdges,modal,bindingMode!=0,UI::IsMouseDown(0))) {
+    if(galleryToolbar.PhotosEnabled() && PadInputPolicy::MayReleaseFocus(framePadEdges,modal,bindingMode!=0,UI::IsMouseDown(0))) {
         UI::ClearActiveID();
     }
-    const bool navigating=!photoRetakeActive && !modal && !helpOpen && !bindingMode && (!UI::GetIO()->WantTextInput || padIntent) && !UI::IsAnyItemActive() && !saveBusy;
+    const bool navigating=galleryToolbar.PhotosEnabled() && !photoRetakeActive && !modal && !helpOpen && !bindingMode && (!UI::GetIO()->WantTextInput || padIntent) && !UI::IsAnyItemActive() && !saveBusy;
     const bool suppressVertical=cancelVerticalUntilRelease;
     if(!UI::IsKeyDown(UI::ImGuiKey_GamepadDpadUp) && !UI::IsKeyDown(UI::ImGuiKey_GamepadDpadDown) &&
        !UI::IsKeyDown(UI::ImGuiKey_GamepadLStickUp) && !UI::IsKeyDown(UI::ImGuiKey_GamepadLStickDown)) cancelVerticalUntilRelease=false;
@@ -439,6 +455,8 @@ void RenderBrowser(bool& addMissing) {
         for(const auto& path:loaded) DisposePortraitView(path);
         loaded.clear(); StartOrganizer(category); RenderOrganizer(); return;
     }
+    upperControls.End();
+    GalleryPhotoNavScope photoNavScope; // Options above remain navigable; categories/photos below do not.
     const auto* style=UI::GetStyle();
     const float tabHeight=UI::GetTextLineHeightWithSpacing();
     if(!photoRetakeActive) {
@@ -539,11 +557,7 @@ void RenderBrowser(bool& addMissing) {
         if(category==c.id && (tabChanged || reveal)) UI::SetScrollHereX(.5f);
     }
 
-    const bool viewAllowed=browse && !SinglePadShortcut(32,autoGamepad,gamepadSubkeys[1]) && capturePads[0]!=32 && capturePads[1]!=32 && capturePads[2]!=32 &&
-        (!SinglePadShortcut(32,gamepadHotkey,gamepadSubkeys[0]) || padHoldSeconds.load()>0);
-    const auto tapLimit=SinglePadShortcut(32,gamepadHotkey,gamepadSubkeys[0])?static_cast<std::uint64_t>(padHoldSeconds.load()*1000.f):500ull;
-    const bool cycleWithView=columnsTap.Update(RawPadPressed(32,false),(physicalPadHeld.load()&32)!=0,viewAllowed,GetTickCount64(),tapLimit);
-    if(cycleWithView) {GalleryColumns()=GalleryColumns()==6?2:GalleryColumns()+1;SaveSettingsIfDue(true);}
+    CycleGalleryColumnsWithView(columnsTap,browse);
     UI::EndChild();
     }
     std::vector<Preset> cards;
@@ -577,7 +591,7 @@ void RenderBrowser(bool& addMissing) {
     if(cards.empty()) {tabsFocused=true; selected.clear();}
     const int displayColumns=ThumbnailColumns(GalleryColumns(),GalleryPortrait());
     const bool modeChanged=thumbnailModeChanged; thumbnailModeChanged=false;
-    const auto filter=category+"|"+search+"|"+std::to_string(GalleryColumns())+std::to_string(showNames)+std::to_string(showCounts)+"|missing="+std::to_string(missingOrderSerial);
+    const auto filter=category+"|"+search+"|"+std::to_string(GalleryColumns())+std::to_string(showNames)+std::to_string(presetNameLines)+std::to_string(showCounts)+"|missing="+std::to_string(missingOrderSerial);
     const bool reset=filter!=oldFilter; oldFilter=filter;
     if(reset || reveal || modeChanged || openEdit || openDelete) variation={};
     int index=0;
@@ -644,10 +658,8 @@ void RenderBrowser(bool& addMissing) {
         UI::EndDisabled();
         UI::SameLine();
         UI::BeginDisabled(saveBusy || studioFollower || command.load() || !libraryWritable);
-        const bool assignmentShortcut=category=="#weapons" && browse && tabsFocused && !saveBusy && !studioFollower && !command.load() && libraryWritable && PadPressed(UI::ImGuiKey_GamepadR3,false) &&
-            !SinglePadShortcut(128,gamepadHotkey,gamepadSubkeys[0]) && !SinglePadShortcut(128,autoGamepad,gamepadSubkeys[1]) && capturePads[0]!=128 && capturePads[1]!=128 && capturePads[2]!=128;
-        if(UI::Button(Label("Assign to outfits")) || assignmentShortcut)WeaponAssignment::Begin();
-        if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("R3 on the Weapons tab opens assignment."));
+        if(UI::Button(Label("Assign to outfits")))WeaponAssignment::Begin();
+        if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("Assign registered weapon sets to outfits."));
         UI::EndDisabled();
         UI::SameLine();
         if(UI::Button(Label("Weapon launcher")))Launcher::BeginEditor();
@@ -670,11 +682,6 @@ void RenderBrowser(bool& addMissing) {
             if(variationGroups.contains(cards[index].photo)) {variation.photo=cards[index].photo;variation.pad=true;variation.click=false;variation.index=0;}
             else queueApply(cards[index]);
         }
-        if(!AutoRandom::IsRandom(cards[index].photo) && PadPressed(UI::ImGuiKey_GamepadR3,false)) {contextPhoto=cards[index].photo; strcpy_s(editName,cards[index].name.c_str()); openEdit=true;}
-    }
-    if(browse && tabsFocused && !columnsFocused && !layoutButtonFocused && !missingCheckFocused && PadPressed(UI::ImGuiKey_GamepadR3,false) && !category.empty() && !category.starts_with("#")) {
-        auto it=std::find_if(library.categories.begin(),library.categories.end(),[&](const auto& c){return c.id==category;});
-        if(it!=library.categories.end()) {newCategory=false; editCategory=category; strcpy_s(tabName,it->name.c_str()); openTab=true;}
     }
     if(browse && backAction==Variations::BackAction::CloseGallery) { GALLERY_DIAG("OG-OPEN-DIAG gallery B-close"); command=2; }
     if(browse && RawPadPressed(capturePads[1]) && !saveBusy.exchange(true)) {
@@ -702,7 +709,7 @@ void RenderBrowser(bool& addMissing) {
     const UI::ImVec2 uv0{layout.uvLeft,0.f}, uv1{layout.uvRight,1.f};
     thumbnailVisibleWidth=layout.uvRight-layout.uvLeft;
     const float textHeight=UI::GetTextLineHeightWithSpacing();
-    const float stepY=h+UiPx(16.f)+(showNames?textHeight:0)+(showCounts?textHeight:0);
+    const float stepY=h+UiPx(16.f)+(showNames?textHeight*std::max(1,presetNameLines):0)+(showCounts?textHeight:0);
     const int totalRows=(static_cast<int>(cards.size())+displayColumns-1)/displayColumns;
     float scroll=reset?0.f:UI::GetScrollY();
     const float viewport=std::max(1.f,UI::GetWindowHeight()-UiPx(16.f));
@@ -716,6 +723,11 @@ void RenderBrowser(bool& addMissing) {
     const int finish=std::min(totalRows,start+static_cast<int>(viewport/stepY)+4);
     std::vector<std::string> visible;
     const float origin=UI::GetCursorPosY();
+    const AccessoryPhotoFeedback::Key wornKey{studioOpenSerial.load(),studioActorID.load(),presetRevision.load(),libraryRevision};
+    std::map<std::string,bool> wornPhotos;std::vector<Preset> wornRequests;
+    {std::scoped_lock lock(accessoryPhotoMutex);if(accessoryPhotoKey==wornKey && GetTickCount64()-accessoryPhotoUpdated<1000)wornPhotos=accessoryPhotoWorn;}
+    struct PartPhotoFrame {std::string photo;UI::ImVec2 minimum,maximum;bool worn{};};
+    std::vector<PartPhotoFrame> partFrames;
     UI::BeginDisabled(saveBusy);
     for(int row=start;row<finish;++row) for(int col=0;col<displayColumns;++col) {
         const int n=row*displayColumns+col; if(n>=static_cast<int>(cards.size())) break;
@@ -741,7 +753,7 @@ void RenderBrowser(bool& addMissing) {
         const auto path=(photoRetakeActive && p.photo==photoUpdate.Photo() && !photoUpdate.Draft().empty() ? photoUpdate.Draft() : std::filesystem::path("Data/SKSE/Plugins/OutfitGallery/Captures")/p.photo).generic_string();
         visible.push_back(path);
         const auto texture=LoadPortraitView(path);
-        if(p.photo==selected && !tabsFocused) UI::PushStyleColor(UI::ImGuiCol_Button,{.55f,.43f,.19f,1.f});
+        if(p.photo==selected && !tabsFocused && !galleryToolbar.toolbar) UI::PushStyleColor(UI::ImGuiCol_Button,{.55f,.43f,.19f,1.f});
         // The overlaid trash X must be able to receive hover/clicks instead of
         // the full-size image button claiming that area first.
         const bool flagged=missingCheckMode && PresetHasMissingData(missingResults,p.photo);
@@ -750,10 +762,13 @@ void RenderBrowser(bool& addMissing) {
         // padding local and bounded so a theme's FramePadding cannot make the
         // next image cover the selection border. Match missing-photo bounds.
         const UI::ImVec2 photoPadding{UiPx(3.f),UiPx(3.f)};
+        const bool partialPhoto=!p.weapons && (p.accessories || p.slotMask) && category!="#trash" && !autoPanel;
+        if(partialPhoto)UI::PushStyleColor(UI::ImGuiCol_NavHighlight,UI::ImVec4{0,0,0,0});
         UI::PushStyleVar(UI::ImGuiStyleVar_FramePadding,photoPadding);
         const bool clicked=texture?UI::ImageButton(p.photo.c_str(),texture,{w,h},uv0,uv1):UI::Button((std::string(Tr("Missing photo"))+"##"+p.photo).c_str(),{w+UiPx(6.f),h+UiPx(6.f)});
         UI::PopStyleVar();
-        if(p.photo==selected && !tabsFocused) UI::PopStyleColor();
+        if(partialPhoto)UI::PopStyleColor();
+        if(p.photo==selected && !tabsFocused && !galleryToolbar.toolbar) UI::PopStyleColor();
         const bool hover=UI::IsItemHovered();
         const auto photoMin=UI::GetItemRectMin(), photoMax=UI::GetItemRectMax();
         for(const auto& iconPath:DrawRegisteredHandIcons(p,photoMin,photoMax,SpellIconUI::Hands(p)))visible.push_back(iconPath);
@@ -771,7 +786,12 @@ void RenderBrowser(bool& addMissing) {
                 }
             }
         }
-        if(p.photo==selected && !tabsFocused) {
+        if(partialPhoto) {
+            wornRequests.push_back(prepareApplyPreset(p));
+            const auto mark=wornPhotos.find(p.photo);
+            partFrames.push_back({p.photo,photoMin,photoMax,mark!=wornPhotos.end() && mark->second});
+        }
+        if(!partialPhoto && p.photo==selected && !tabsFocused && !galleryToolbar.toolbar) {
             auto* draw=UI::GetWindowDrawList();
             UI::ImDrawListManager::AddRect(draw,{photoMin.x+UiPx(3.f),photoMin.y+UiPx(3.f)},{photoMax.x-UiPx(3.f),photoMax.y-UiPx(3.f)},0xFF171717,0,0,UiPx(7.f));
             UI::ImDrawListManager::AddRect(draw,{photoMin.x+UiPx(3.f),photoMin.y+UiPx(3.f)},{photoMax.x-UiPx(3.f),photoMax.y-UiPx(3.f)},0xFF70C6E8,0,0,UiPx(4.f));
@@ -873,7 +893,8 @@ void RenderBrowser(bool& addMissing) {
             UI::EndDisabled();
             UI::SetCursorPos(cursor);
         }
-        if(showNames) {
+        if(showNames && presetNameLines>0)RenderPresetName(p.name,w,presetNameLines);
+        else if(showNames) {
             auto shortName=p.name;
             if(UI::CalcTextSize(shortName.c_str()).x>w) {
                 while(!shortName.empty() && UI::CalcTextSize((shortName+"...").c_str()).x>w) {
@@ -889,6 +910,18 @@ void RenderBrowser(bool& addMissing) {
         UI::EndGroup();
     }
     UI::EndDisabled();
+    for(const auto& frame:partFrames) {
+        const auto colour=AccessoryPhotoFeedback::Colour(frame.photo==selected && !tabsFocused && !galleryToolbar.toolbar,frame.worn);
+        if(!colour)continue;
+        const UI::ImVec2 a{frame.minimum.x+UiPx(3.f),frame.minimum.y+UiPx(3.f)},b{frame.maximum.x-UiPx(3.f),frame.maximum.y-UiPx(3.f)};
+        auto* draw=UI::GetWindowDrawList();
+        UI::ImDrawListManager::AddRect(draw,a,b,0xFF171717,0,0,UiPx(7.f));
+        UI::ImDrawListManager::AddRect(draw,a,b,colour,0,0,UiPx(4.f));
+    }
+    {std::scoped_lock lock(accessoryPhotoMutex);
+        if(!(accessoryPhotoKey==wornKey)){accessoryPhotoWorn.clear();accessoryPhotoUpdated=0;}
+        accessoryPhotoKey=wornKey;accessoryPhotoRequests=std::move(wornRequests);
+    }
     UI::SetCursorPos({8,origin+totalRows*stepY}); UI::Dummy({1,1});
     UI::EndChild();
     // Floating strip is confined to the gallery. No modal dimming or grid reflow.

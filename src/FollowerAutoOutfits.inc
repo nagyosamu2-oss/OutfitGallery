@@ -95,7 +95,7 @@ bool FollowerAutoVerificationDone(bool ok) {
 bool FollowerAutoSceneBlocked(RE::Actor* actor) {
     return ostimSupported && actor && actor->IsInFaction(ostimSceneFaction);
 }
-bool FollowerAutoVerificationBlocked(RE::Actor* actor) {return followerAutoVerifying && (FollowerAutoSceneBlocked(actor) || BathingBlocksEquipment(actor));}
+bool FollowerAutoVerificationBlocked(RE::Actor* actor) {return followerAutoVerifying && (FollowerAutoSceneBlocked(actor) || BathingBlocksEquipment(actor) || BodyEquipmentPauseRequested(actor));}
 void FollowerAutoManualChange(RE::Actor* actor) {
     if(!actor) return;
     const auto id=actor->GetFormID();auto e=GetFollowerAuto(id);
@@ -129,6 +129,7 @@ void MaintainFollowerAutoOutfits() {
             e.arrival.Observe(cell?cell->GetFormID():0,actor && actor->Get3D() && cell && !actor->IsDisabled() && !actor->IsDeleted(),ui && ui->IsMenuOpen("Loading Menu"));
             if(!actor || !actor->Get3D() || actor->IsDisabled() || actor->IsDeleted() || !actor->GetParentCell()) {block("Follower is not loaded or is disabled.");return;}
             if(!IsCurrentOutfitFollower(actor) || !actor->HasKeywordString("ActorTypeNPC")) {block("Follower is no longer accompanying you.");return;}
+            if(BodyEquipmentPauseRequested(actor)) {block("Body slot 32 empty: automatic outfits suspended");return;}
             if(BathingBlocksEquipment(actor)) {block("Bathing: automatic outfits suspended");return;}
             e.name=actor->GetName()?actor->GetName():"";
             SnapshotFollowerArrival(actor,e);

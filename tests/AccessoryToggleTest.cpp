@@ -1,4 +1,5 @@
 #include "AccessoryToggle.h"
+#include "AccessoryPhotoFeedback.h"
 #include "TransmogSave.h"
 #include <iostream>
 #include <stdexcept>
@@ -20,6 +21,16 @@ int main(){try{
     require(!Complete({0},{0}));
     require(!Complete({11},{21}));
     require(Remaining({11},{11}).empty());
+    using namespace AccessoryPhotoFeedback;
+    require(Colour(false,false)==0 && Colour(true,false)==0xFF70C6E8 && Colour(false,true)==0xFFFFB030 && Colour(true,true)==0xFF70C6E8);
+    const std::vector<Armor> real{{11,1},{12,4},{13,8}};
+    require(Visible(real,0,{})==std::vector<std::uint32_t>({11,12,13}));
+    require(Visible(real,1,{{21,1}})==std::vector<std::uint32_t>({12,13,21}));
+    require(Visible(real,1,{})==std::vector<std::uint32_t>({12,13})); // Empty controlled scope cannot reveal real headgear.
+    require(!Complete({11},Visible(real,1,{{21,1}})));
+    require(Complete({21,12},Visible(real,1,{{21,1}}))); // Visual replacement and unaffected actual part.
+    require(!Complete({21,13},Visible(real,9,{{21,1}}))); // A partly replaced set loses the mark.
+    require((Key{1,20,3,4}==Key{1,20,3,4}) && !(Key{1,20,3,4}==Key{2,20,3,4}) && !(Key{1,20,3,4}==Key{1,21,3,4}) && !(Key{1,20,3,4}==Key{1,20,4,4}) && !(Key{1,20,3,4}==Key{1,20,3,5}));
     // Last visual accessory removed: keep controlled scope over save/load.
     TransmogSave::State empty{0xFF001216,0x13746,0x1000,true,false,true,{}};
     require(TransmogSave::Decode(TransmogSave::Encode(empty))==empty);

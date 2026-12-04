@@ -1,3 +1,4 @@
+#include "CapturedPhotoFeedback.h"
 #include "Capture.h"
 #include "SvgIconRaster.h"
 #include <fstream>
@@ -58,6 +59,9 @@ std::string LogPath(const std::filesystem::path& path) {
 Microsoft::WRL::ComPtr<ID3D11Texture2D> liveTexture;
 Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> liveView;
 float liveAspect=1.f;
+Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> capturedPhotoView;
+CapturedPhotoFeedbackTimer capturedPhotoTimer;
+float capturedPhotoAspect=1.f;
 void Check(HRESULT result, const char* operation) {
     if (FAILED(result)) throw std::runtime_error(std::format("{} failed (0x{:08X})", operation, static_cast<unsigned>(result)));
 }
@@ -154,6 +158,49 @@ void* LoadPortraitView(const std::string& path) {
     auto* result=view.Get(); portraitViews.emplace(path,std::move(view)); return result;
 }
 void DisposePortraitView(const std::string& path) {portraitViews.erase(path);portraitRetries.erase(path);}
+
+namespace {
+std::map<std::string,Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>> clothingPhotoViews;
+}
+void* LoadClothingPhotoView(const std::string& path) {
+    if(auto found=clothingPhotoViews.find(path);found!=clothingPhotoViews.end())return found->second.Get();
+    auto device=AcquireGalleryDevice();if(!device)return nullptr;
+    const HRESULT com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+    if(FAILED(com) && com!=RPC_E_CHANGED_MODE)return nullptr;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view;
+    // Downscale during WIC decoding/upload: at most 1 MiB of RGBA pixels per photo.
+    const auto result=DirectX::CreateWICTextureFromFileEx(device.Get(),std::filesystem::path(path).c_str(),512,
+        D3D11_USAGE_IMMUTABLE,D3D11_BIND_SHADER_RESOURCE,0,0,DirectX::WIC_LOADER_IGNORE_SRGB,nullptr,view.GetAddressOf());
+    if(SUCCEEDED(com))CoUninitialize();
+    if(FAILED(result) || !view)return nullptr;
+    auto* pointer=view.Get();clothingPhotoViews.emplace(path,std::move(view));return pointer;
+}
+void DisposeClothingPhotoView(const std::string& path) {clothingPhotoViews.erase(path);}
+
+void ShowCapturedPhotoFeedback(const std::filesystem::path& file,unsigned session) {
+    try {
+        auto device=AcquireGalleryDevice();if(!device)return;
+        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> next;
+        CreatePortraitView(device.Get(),file,next.GetAddressOf());
+        Microsoft::WRL::ComPtr<ID3D11Resource> resource;next->GetResource(resource.GetAddressOf());
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> image;Check(resource.As(&image),"Read captured photo dimensions");
+        D3D11_TEXTURE2D_DESC desc{};image->GetDesc(&desc);
+        if(!desc.Width || !desc.Height)return;
+        capturedPhotoView=std::move(next);capturedPhotoAspect=float(desc.Width)/desc.Height;
+        capturedPhotoTimer.Show(session,GetTickCount64());
+    } catch(const std::exception& e) {
+        SKSE::log::warn("Saved photo feedback unavailable: {}; photo registration retained",e.what());
+    }
+}
+void UpdateCapturedPhotoFeedback(bool active,unsigned session,bool saving) {
+    if(!active || saving || !capturedPhotoTimer.Visible(session,GetTickCount64())) {
+        capturedPhotoTimer.Reset();capturedPhotoView.Reset();
+    }
+}
+void* CapturedPhotoFeedbackView(){return capturedPhotoView.Get();}
+float CapturedPhotoFeedbackAspect(){return capturedPhotoAspect;}
+float CapturedPhotoFeedbackAlpha(){return capturedPhotoTimer.Alpha(GetTickCount64());}
+
 void ResetLivePreview() { liveView.Reset(); liveTexture.Reset(); }
 void* LivePreviewView() { return liveView.Get(); }
 float LivePreviewAspect() { return liveAspect; }

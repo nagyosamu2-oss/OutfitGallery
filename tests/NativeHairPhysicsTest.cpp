@@ -46,6 +46,14 @@ void ExecuteContinuationTest() {
     probeOriginal=nullptr;assert(VirtualFree(code,0,MEM_RELEASE));
 }
 int main(){
+    assert(NativeHairRuntimeSupported(1,5,97,0));
+    assert(NativeHairRuntimeSupported(1,6,1170,0));
+    assert(!NativeHairRuntimeSupported(1,5,80,0));
+    assert(!NativeHairRuntimeSupported(1,6,640,0));
+    assert(!NativeHairRuntimeSupported(1,6,1179,0));
+    assert(!NativeHairRuntimeSupported(1,4,15,0));
+    assert(!NativeHairRuntimeSupported(1,5,97,1));
+
     constexpr auto body=1u<<2,hair=2u,head=1u,longhair=1u<<11;
     assert(NativeHairPhysicsVisible(~0u,body));
     assert(!NativeHairPhysicsVisible(~0u,body|hair));

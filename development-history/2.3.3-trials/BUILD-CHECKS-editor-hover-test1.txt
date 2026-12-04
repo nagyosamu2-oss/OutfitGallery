@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-hover-test1 / metadata 2.3.8.2 / 2026-12-03
+MSVC Release build passed; 88 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover default-OFF hover dwell, coalescing, confirmed/temporary separation, no duplicate rebuild on confirmation, restoration, apply rollback, external-change guard and native UI interaction.
+Previous editor-picker-return-test2 source matches its source ZIP byte for byte.
+Main browser, game Input hook, main toolbar navigation, editor transactions, organizer, weapon assignment, image loaders and appearance hooks retained. UI hover policy and existing customization dispatcher extended with temporary appearance operations. Game Input hook, Transmog.cpp, world-model renderer and CS settings unchanged.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 559 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: E8A5419FA9932CF3167BBAD4E80A1DF4DB6809E66D1211E42DC4BDE6559C80BD

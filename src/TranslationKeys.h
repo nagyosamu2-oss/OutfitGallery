@@ -2,6 +2,15 @@
 #include <set>
 #include <string>
 namespace Gallery::Translation { inline const std::set<std::string>& Keys() { static const std::set<std::string> keys{
+"Invert gamepad Y axis",
+"Invert right-drag Y axis",
+
+"Menu Framework settings for a clear preview",
+"When Blur Background is ON, it can blur the character preview. Turn it OFF in SKSE Menu Framework Settings (recommended).",
+"Turn OFF Freeze Time (recommended) to let animations and hair physics run. Use this tool's pause button or double-click the preview to pause or resume.",
+"These are Menu Framework settings shared with other menus. Outfit Gallery does not change them automatically.",
+"Right stick: left/right to orbit, up/down to adjust vertical position.",
+
 "Auto sort by selected weapon",
 "When enabled, changing the selected weapon raises outfits sharing its original plugin. Assignments stay manual. Turning this off or resetting search restores browsing order.",
 
@@ -46,7 +55,7 @@ namespace Gallery::Translation { inline const std::set<std::string>& Keys() { st
 "Click to cycle 2-8 columns. More columns make photos smaller. LT/RT adjusts the focused pane.",
 "Photo size changed. Could not save the display setting.",
 
-"R3 on the Weapons tab opens assignment.",
+"Assign registered weapon sets to outfits.",
 "Assign to outfits" ,
 "Assign weapons to outfits" ,
 "Weapon assignments" ,
@@ -613,7 +622,7 @@ namespace Gallery::Translation { inline const std::set<std::string>& Keys() { st
 "D-pad Left",
 "D-pad Right",
 "D-pad Up",
-"D-pad: select. A: apply. LB/RB: tabs. LT: head. RT: accessories. R3: photo menu. B: close.",
+"D-pad: select. A: apply. LB/RB: tabs. LT: head. RT: accessories. R3: upper controls / photos. B: back to photos / close.",
 "Default camera (fixed)",
 "Delete permanently",
 "Deletion target is not a regular file",

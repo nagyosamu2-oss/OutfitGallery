@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-hover-pad-test1 / metadata 2.3.8.5 / 2026-12-03
+MSVC Release build passed; 88 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover R3 ON/OFF, equipment cursor retention through restoration, reserved-binding priority, popup/photo suppression and existing regressions.
+Previous editor-hover-test3 source matches its source ZIP byte for byte.
+Main browser, game Input hook, main toolbar navigation, editor transactions, organizer, weapon assignment, image loaders and appearance hooks retained. Only editor R3 toggle, binding-read helper, naming and tests changed. Customization dispatcher, Input hook, Transmog.cpp, world-model renderer and CS settings unchanged.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 565 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: D5B00A8866A36ABB33AB6FBE1F3BA7F2210173EEC6445C8B13BF0AD62032A72A

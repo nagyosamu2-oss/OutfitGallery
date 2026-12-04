@@ -1,0 +1,6 @@
+MSVC Release build passed; 88 selected tests passed; TrashVirtualPathSafety excluded.
+Existing return-state removal checks: linked hands, manual instance/weapon/spell changes, inactive/disabled/unarmed/persisted state.
+Only repeat-click removal integration and status reporting changed; weapon restore implementation, equipment mutation functions, hooks, persistence and editor unchanged.
+Baseline editor-help-footer-test1 (2.3.9.2), runtime SHA256 B8398F20CE3FF94A26FD4C8EA3D7A21BD8ED17573D26992076FC8D331C98E19C; baseline source ZIP byte verified.
+All 593 previous ZIPs unchanged. No game runtime verification, deployment, upload or Git sync.
+DLL SHA256: D039B35E6AE4DD9969847AC921CFFDFFBFCC73D71414C072D457948467E64478

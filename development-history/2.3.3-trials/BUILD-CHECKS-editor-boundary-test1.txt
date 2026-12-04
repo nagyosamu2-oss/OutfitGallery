@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-boundary-test1 / metadata 2.3.7.7 / 2026-12-03
+MSVC Release build passed; 86 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover photo-region top/all-edge mouse exit, pointer arming and controller safety, repeated and held native pad Down at equipment boundary, interior movement and existing regressions.
+Previous editor-photo-toggle-test1 source matches its source ZIP byte for byte.
+Main browser, game Input hook, equipment apply, image loaders, appearance hooks, save/load and explicit clear paths retained.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 537 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 4504412023C2E4C7F34AD71757E9442301C93F89716D9A2B1E216C954083935D

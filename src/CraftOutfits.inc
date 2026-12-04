@@ -39,7 +39,7 @@ bool MaintainCraft(RE::PlayerCharacter* player,RE::UI* ui,ULONGLONG now) {
     }
     std::string photo;{std::scoped_lock lock(autoMutex);photo=autoSlots[slot];}
     const bool randomOutfit=AutoRandom::IsRandom(photo);
-    const bool scene=OStimBlocksAutomatic(player) || BathingBlocksEquipment(player);
+    const bool scene=OStimBlocksAutomatic(player) || BathingBlocksEquipment(player) || BodyEquipmentPauseRequested(player);
     const bool allowed=!autoAppearanceOnly && target && CraftFurnitureKind(target.get())==craft.kind && autoEnabled && !autoPaused && !photo.empty() &&
         !scene && !active && !editPending && !saveBusy && now>=equipmentLaneDue && !verificationTicks && !player->IsInCombat() &&
         !player->IsDead() && !player->IsDisabled() && !player->IsInKillMove() && !player->IsInRagdollState() &&
@@ -66,7 +66,7 @@ bool MaintainCraft(RE::PlayerCharacter* player,RE::UI* ui,ULONGLONG now) {
             (void)ResolvePresetSlots(AvailableEquipmentPreset(p));
             if(ClothingPreset(p).items.empty()) throw std::runtime_error("Assigned outfit has no armor");
             // Recheck after disk work. A menu that opened and closed also invalidates the attempt.
-            if(ui->IsMenuOpen(RE::CraftingMenu::MENU_NAME) || craftMenuSerial.load()!=craft.menuSerial || OStimBlocksAutomatic(player) || BathingBlocksEquipment(player))
+            if(ui->IsMenuOpen(RE::CraftingMenu::MENU_NAME) || craftMenuSerial.load()!=craft.menuSerial || OStimBlocksAutomatic(player) || BathingBlocksEquipment(player) || BodyEquipmentPauseRequested(player))
                 throw std::runtime_error("Menu or scene started before equipment change");
             LogCraftPhase("before-apply");
             // Generate base items as in ordinary auto outfits, but stop at the menu deadline.

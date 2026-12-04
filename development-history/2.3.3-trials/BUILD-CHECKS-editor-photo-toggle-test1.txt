@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-photo-toggle-test1 / metadata 2.3.7.6 / 2026-12-03
+MSVC Release build passed; 86 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover atomic photo set ON/OFF, overlap and partial selection, undo/redo, pointer-exit arming, persistent picker, native B/A and pending input suppression, plus existing regressions.
+Previous editor-pan-test1 source matches its source ZIP byte for byte.
+Main browser, game Input hook, equipment apply, image loaders, appearance hooks, save/load and explicit clear paths retained.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 535 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: D304E4D1F35250546014955C041CB1E9248AA1C75E16C21EB66A4CCB65A7DE90

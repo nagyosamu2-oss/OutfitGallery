@@ -18,6 +18,15 @@ void LoadExternalTranslation() {
     }
 }
 const std::map<std::string,std::string> japanese{
+{"Invert gamepad Y axis","パッドのY軸反転"},
+{"Invert right-drag Y axis","右ドラッグのY軸反転"},
+
+{"Menu Framework settings for a clear preview","プレビューを見やすくするMenu Framework設定"},
+{"When Blur Background is ON, it can blur the character preview. Turn it OFF in SKSE Menu Framework Settings (recommended).","「Blur Background」がONだと、キャラクターのプレビューにもぼかしが掛かる場合があります。SKSE Menu FrameworkのSettingsでOFFにすることを推奨します。"},
+{"Turn OFF Freeze Time (recommended) to let animations and hair physics run. Use this tool's pause button or double-click the preview to pause or resume.","「Freeze Time」もOFF推奨です。アニメーションや髪の物理が動く状態にし、停止・再開は本ツールの一時停止ボタン、またはプレビューのダブルクリックで切り替えられます。"},
+{"These are Menu Framework settings shared with other menus. Outfit Gallery does not change them automatically.","これらは他のメニューとも共通のMenu Framework側の設定です。Outfit Galleryが自動変更することはありません。"},
+{"Right stick: left/right to orbit, up/down to adjust vertical position.","右スティック：左右で回転、上下でカメラの上下位置を調整。"},
+
 {"Auto sort by selected weapon","選択武器で自動ソート"},
 {"When enabled, changing the selected weapon raises outfits sharing its original plugin. Assignments stay manual. Turning this off or resetting search restores browsing order.","ONでは右の武器を選び直すと、同じ元プラグインの装備を含む衣装を先頭へ表示します。割り当ては手動です。OFFまたは検索順を解除すると通常の表示順へ戻ります。"},
 
@@ -63,7 +72,7 @@ const std::map<std::string,std::string> japanese{
 {"Click to cycle 2-8 columns. More columns make photos smaller. LT/RT adjusts the focused pane.","クリックで2～8列を切り替えます。列数を増やすと写真が小さくなります。LT/RTで選択中の一覧を調整できます。"},
 {"Photo size changed. Could not save the display setting.","写真の大きさを変更しました。表示設定は保存できませんでした。"},
 
-{"R3 on the Weapons tab opens assignment.","「武器」タブにカーソルを置いてR3で、割り当て画面を開きます。"},
+{"Assign registered weapon sets to outfits.","登録した武器セットを衣装に割り当てます。"},
 {"Assign to outfits","衣装に割り当て"},
 {"Assign weapons to outfits","武器の割り当て"},
 {"Weapon assignments","武器の割り当て"},
@@ -361,6 +370,9 @@ const std::map<std::string,std::string> japanese{
  {"Default: 1.5 seconds. Wait before restoring transmog and automatic outfits after bathing. Shorter delays may overlap the bathing mod's dressing process and cause brief outfit flashes. Adjust for your setup; shorter delays may not work reliably in every setup. Zero resumes on the next check. Does not change the start of bathing.","初期値は1.5秒です。入浴後に重ね着と自動着替えを再開するまで待機します。短くすると入浴MODの着衣処理と重なり、服が一瞬切り替わる場合があります。短い待機時間での動作は環境によって異なるため、環境に合わせて調整してください。0秒では次の確認時に再開します。入浴開始時の表示は変わりません。"},
  {"Reset bathing delay to 1.5 seconds","復帰待ち時間を1.5秒に戻す"},
 
+ {"Pause transmog while body slot 32 is empty","ボディ装備（スロット32）がない間は重ね着を一時停止"},
+ {"OFF by default. While actual body slot 32 is empty, show actual equipment and pause automatic/fixed outfit maintenance for player and followers. Restores the latest transmog when body armor returns. Includes bathing appearances. Manual dressing and try-on previews remain available. Mods that only hide models without unequipping slot 32 are not detected.","初期値はOFFです。プレイヤーと対象フォロワーの実装備のスロット32が空の間、入浴用も含む重ね着を隠して実装備を表示し、自動着替え・固定装備維持を停止します。ボディ装備が戻ると最新の重ね着を再表示します。手動の着替えと試着は使えます。スロット32を外さずに見た目だけを隠すMODは判定しません。"},
+ {"Body slot 32 empty: automatic outfits suspended","ボディ装備なし：自動着替えを一時停止"},
  {"Pause transmog and automatic outfits while bathing","入浴中は重ね着と自動着替えを一時停止"},
  {"Enabled by default. Supports the verified Bathing in Skyrim - Renewed bathing effects. Temporarily shows actual equipment and pauses automatic/fixed outfit maintenance. Keeps the latest transmog selection, including manual changes or removal. Resumes after bathing and a short settling delay. Bathing scripts and equipment are not modified. Unsupported bathing mods are not detected.","初期値はONです。確認済みのBathing in Skyrim - Renewedの入浴効果に対応します。入浴中は実装備の外見を表示し、自動着替えとフォロワーの固定装備維持を停止します。重ね着の変更・解除は維持し、入浴終了後の短い待機を経て復帰します。入浴MODのスクリプトや装備は変更しません。未対応の入浴MODは判定しません。"},
  {"Bathing: automatic outfits suspended","入浴中：自動着替えを一時停止"},
@@ -776,7 +788,7 @@ const std::map<std::string,std::string> japanese{
  {"Register head equipment. Applying keeps clothes and weapons.","頭装備：頭装備だけを登録。着ている服や武器はそのまま、頭装備のみ変更します。"},
  {"Wear only the accessories to register. Applying adds or replaces their slots.","小物：追加したい装備だけを身につけて登録。選択すると対象の装備を追加し、同じスロットに装備があれば交換します。"},
  {"2. Select a photo below. Text tabs: full outfits. Person icon: head equipment. Ring icon: accessories.","② 下の写真から希望の装備を選びます。文字のタブは装備一式（分類可能）、人型は頭装備、指輪は小物です。"},
- {"D-pad: select. A: apply. LB/RB: tabs. LT: head. RT: accessories. R3: photo menu. B: close.","十字キー：選択／A：着替え／LB・RB：タブ／L2：頭装備／R2：小物／右スティック押し込み：写真メニュー／B：閉じる"},
+ {"D-pad: select. A: apply. LB/RB: tabs. LT: head. RT: accessories. R3: upper controls / photos. B: back to photos / close.","十字キー：選択／A：着替え／LB・RB：タブ／L2：頭装備／R2：小物／右スティック押し込み：上部操作と写真を切替／上部でB：写真へ／写真でB：閉じる"},
  {"Enable Add missing base items to restore unowned items. Conflicting worn armor is removed as a whole, including wigs or clothing using multiple slots.","未所持の装備は「不足している装備を追加」で復元できます。スロットが重なる装備は、複数スロットを使うウィッグや服も含め、装備ごと外して交換します。"},
  {"Save accessories","小物を登録"},{"Accessories","小物"},{"[Accessories]","［小物］"},
  {"Wear only the accessories to register. Save photo: L3.","登録したい小物だけを身につけて撮影：左スティック押し込み（L3）"},

@@ -76,3 +76,7 @@ Retained license: `LICENSES/Wheeler-BSD-3-Clause.txt`.
 The scoped wrapper uses the existing equipment manager, hand 0=left/1=right;
 no dummy item, direct game-field write, spell forgetting, cast or dispel.
 No dependency on Wheeler is introduced.
+
+## World-model prototype research
+
+See WORLD-MODEL-RESEARCH.md for primary API and implementation references. The preview modules are project-authored under the existing GPL-3.0 license; no additional source files, models or artwork from those projects are redistributed.

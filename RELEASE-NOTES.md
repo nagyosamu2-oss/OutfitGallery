@@ -1,45 +1,47 @@
-# Outfit Gallery 2.3.3 — 2026-11-30
+# Outfit Gallery 2.4.0 — 2026-12-04
 
-## 2.3.2からの更新内容
+## 2.3.3からの更新内容
 
-- 同じ片手剣・短剣などを左右に登録した二刀流セットの復元を改善しました。登録した2本を特定できない場合、不足装備の追加がONなら左右とも別個体の武器を生成し、左右それぞれの保存した強化値を再現します（保存強化の再現設定に従います）。通常入手した私物を生成品として扱わず、生成した個体を識別して回収します。
-- メインの「登録キー設定」と自動着替えのキー設定を、現在のキー・変更・サブキーを見分けやすいコンパクトな並びへ整理しました。詳細説明は［？］から確認できます。従来のShift／Ctrl／Altとの組み合わせも引き継ぎ、再登録は不要です。
-- ランチャー設定の機能説明を短くし、詳しい操作を［？］へまとめました。作成済みの武器タブを表示し、クリック／LB・RB（L・R）で左の写真一覧を絞り込めます。右のランチャーページ・配置は独立しています。
-- 召喚武器を装備中に、ランチャーから別の武器・魔法へ切り替えられない問題を修正しました。発動済み召喚武器そのものの新規登録は対象外で、元の魔法を唱える前に登録します。
-- 武器セットに左右の魔法を登録できるようになりました。通常の「武器セットを登録」はシャウト／パワーを含めず、隣の「武器＋シャウト登録」で明示的に登録します。
-- 未習得・利用不可の魔法やシャウト／パワーだけを飛ばし、利用できる部分を反映します。飛ばした名前は1回の通知へまとめ、全部使えない場合は現在の装備を維持します。
-- 「武器セットにない手の魔法を解除」を追加し、両手魔法から片手武器へ切り替えた際の解除処理を修正しました。ランチャー設定にあり、通常の武器セット選択にも共通で適用します。
-- ランチャーにページの追加・名前変更・削除と、最後に開いたページの記憶を追加しました。複数ページ時は見出しと左右ボタンを表示し、パッドLB/RBで切り替えます。1ページだけならゲーム中の見出しは隠れます。
-- メニュー起動・自動着替え切替・ランチャー起動に、キーボード／ゲームパッドのサブキーを追加しました。同じボタンを単独の長押しと組み合わせ操作に使えます。
-- アイコンは任意対応です。SVG and PNG Icon Injectorの標準素材が導入・有効化されている場合、左右の魔法とシャウト／パワーの目印を一覧・整理・ランチャーに表示します。素材は同梱せず、未導入でも他の機能は使えます。
-- 自動着替えで、通常タブからランダム抽選するカードを場所・条件へ割り当てられます。通常着替え・重ね着に対応し、ランダム指定では紐づけた武器セットを適用しません。
-- おまかせ試着の「頭装備をランダムに含める」を追加しました。「空きスロット」「色違い」「頭装備」「武器も選ぶ」の設定を再起動後も保存します。
-- ランチャーの登録弾薬・魔法・シャウト／パワーの名前表示、サブキー設定の並びと表記、不透明度の扱いを改善しました。召喚武器は唱える前に登録する案内を追加しました。
-- セット装備の展開中にBを押すと、メニュー全体ではなく展開だけ閉じるよう修正しました。長押し・サブキー・遅延入力による二重処理も防ぎます。Aの操作は維持しています。
+- 「着替え編集」を追加しました。現在の衣装から、装備プラグイン・登録済み全身セット・頭装備・小物を組み合わせて試着できます。通常着替えでは実装備、重ね着では見た目として確定し、キャンセルで編集前へ戻せます。
+- 装備一覧で候補に留まると、その装備のワールドモデルを小窓で確認できます。ライブプレビューの右スティック回転、パッド／右ドラッグそれぞれのY軸反転、プラグインのお気に入り、「同じ装備セット」のウィッグ候補設定も追加しました。
+- 編集中もキャラクター／ライブプレビューを操作し、現在の組み合わせを撮影・登録できます。撮影時は左側に写真カードの見え方を短時間表示します。
+- 装備候補を基本・部位・スロット・名前順で並べ替えられます。「同じ装備セット」は現在の組み合わせの定義元・上書きプラグインから候補を集めます。
+- 「オートプレビュー」を追加しました。初期OFFで、候補に約0.3秒留まると仮試着、クリック／Aで確定します。画面左側のメニュー枠外では元の確定状態へ戻り、右のキャラクター／ライブプレビューでは仮試着を保って操作できます。
+- 現在の装備ON/OFFと選択履歴を追加しました。パネルを開いている間は項目の並びを固定し、チェックだけを更新します。閉じて開き直すと最新の構成・履歴へ更新します。
+- 装備のロックを追加しました。装着中の部品を右クリック／装備一覧でパッド左でロックし、同スロットの装備への置き換えを防げます。右欄での明示的なOFFは可能です。
+- 左の候補を再選択して解除すると、途中で選んだ装備を順に戻すのではなく、編集開始時の組み合わせを基準に比較できます。右の「現在の装備」のOFFは、その装備だけを外します。
+- 頭装備・小物の画像選択は、左側の上下範囲外に約0.3秒留まると閉じます。右のプレビュー操作は維持し、右クリック／Bでも戻れます。サムネイルサイズはメイン画面と共通です。
+- 写真の装着中表示とカーソル枠を見やすくしました。頭装備・小物の装着中は青、カーソルが重なる場合は黄色を優先します。編集画面の枠位置と履歴欄のクリックも修正しました。
+- 編集用のゲームパッド操作と、下部の「？」から開く簡潔なヘルプを追加しました。初回案内にはプレビューのぼかし設定例を表示します。
+- 手動の衣装・見た目編集で一部の装備を過剰に除外していた事前判定、スロット無し装備を装着中に編集を開始できない問題、切り替え時の表示更新を改善しました。装備MODの対応モデルを追加する変更ではありません。
+- 任意設定「ボディ装備（スロット32）がない間は重ね着を一時停止」を追加しました。初期OFFで、ONでは実装備の胴が外れている間、重ね着・自動着替え・服装維持を一時停止します。試着中の一時表示は対象外です。
+- 自毛物理の追加連携について、確認済みFSMP 4.1.1 AVXバイナリとの照合付きで1.5.97経路を追加しました。1.5.97の実機動作、他のFSMPバイナリは未確認です。
+- リンク武器付きの通常全身セットを再クリックして解除した場合も、既存の元武器への復帰設定に従って戻します。途中の手動持ち替えを優先し、元から持っていた武器・弾薬は削除しません。
 
-## Changes since 2.3.2
+## Changes since 2.3.3
 
-- Improved recovery of same-base dual-wield sets, including swords and daggers. If the registered pair cannot be identified and missing-equipment generation is enabled, two distinct new instances are generated. Each hand uses its saved smithing value under the existing reproduction option. Existing possessions are not claimed as generated items; verified generated instances are reclaimed individually.
-- Streamlined Gallery Capture keys and automatic-outfit shortcut settings with current-key buttons, separate optional subkeys and [?] help. Existing Shift/Ctrl/Alt combinations are preserved without rebinding.
-- Launcher settings now show a concise overview and a [?] help popup. Existing weapon-category tabs filter the left catalog by click or LB/RB (L/R), independently of the right launcher page and placed photos.
-- Fixed switching away from a held bound weapon through weapon-set selection or the launcher. Registration of a temporary summoned weapon remains unsupported; register its original spell before casting.
-- Weapon sets now record left/right hand spells. Register weapon set excludes shouts/powers; the adjacent Register weapons + shout button includes the selected voice ability explicitly.
-- Unlearned or unavailable spells/shouts/powers are skipped while usable parts apply. One notification lists skipped names. If nothing is usable, current equipment is retained.
-- Added Unequip spells outside the weapon set and fixed hand-specific clearing when switching from two spells to a one-handed weapon. This shared manual-selection setting is in Launcher options.
-- Added launcher pages with create, rename, delete and last-page memory. Multiple pages show a heading and arrows; gamepad LB/RB cycles pages. One page keeps the simple in-game appearance.
-- Added keyboard/gamepad subkeys for Gallery activation, automatic-outfit toggling and Launcher activation. A button can serve as a standalone hold and as a combination prefix.
-- Optional spell/voice badges use standard user-installed SVG and PNG Icon Injector assets in the gallery, organizer and launcher. Artwork is not bundled. All other features remain usable without that optional mod.
-- Added automatic random outfits from normal gallery tabs, for both normal equipment and transmog. Assign a dice card to a condition; random assignments apply clothing only and exclude linked weapon sets.
-- Added random headgear inclusion to random try-on. Fill empty slots, Mix colors, Randomize head equipment and Include weapons preferences persist across restarts.
-- Improved registered-ammo, spell and voice names in popups, subkey layout/labels, and background-opacity handling. Bound-weapon guidance now explains registering before casting.
-- B closes an expanded outfit group before closing Gallery, including shared hold/subkey bindings and delayed duplicate input. A behavior is unchanged.
+- Added an outfit editor: combine parts from equipment plugins, saved full outfits, headgear and accessories. Confirm as actual equipment in normal mode or as appearance in transmog mode; cancel restores the opening state.
+- Pausing on an equipment candidate shows its world model in a small preview. Added right-stick rotation of the live character preview, separate gamepad/right-drag Y inversion, favorite plugins and wig-candidate filtering for Same outfit set.
+- Keep using the character/live-preview controls while editing, and capture/register the current combination without finishing the edit. A brief photo-card preview appears on the left after an editor capture.
+- Sort equipment by default, body part, slot or name. Same outfit set collects candidates from the defining and overriding plugins used by the current combination.
+- Added Hover preview, OFF by default: pause on a candidate for about 0.3 seconds to try it temporarily; click/A confirms. Moving outside the left menu restores the confirmed look, while moving to the character/live preview keeps the temporary look for camera adjustments.
+- Added current-equipment checkboxes and selection history. Rows stay in place while the panel is open; only checkmarks change. Reopening refreshes the sections and order.
+- Added equipment locks: right-click a worn part, or press Left within the equipment list, to prevent same-slot replacement. Explicitly unchecking it in the right panel is still allowed.
+- Repeating a selection in the left catalog compares against the opening combination instead of stepping back through intermediate choices. Unchecking current equipment on the right removes that part directly.
+- Headgear/accessory photo pickers close after about 0.3 seconds outside the upper/lower bounds of the left area, while allowing right-side preview controls. Right-click/B also goes back. Thumbnail sizing shares the main Gallery preference.
+- Improved photo feedback: worn headgear/accessories use blue, with yellow taking priority under the cursor. Fixed editor frame alignment and history-panel clicks.
+- Added editor gamepad controls and concise footer [?] help, plus an illustrated first-use blur-setting guide.
+- Improved overly restrictive manual equipment/appearance checks, starting edits while wearing slotless functional items, and model refreshes during changes. This does not add missing race/sex models to equipment mods.
+- Added optional Pause transmog while body equipment (slot 32) is absent. It defaults OFF; when enabled, it suspends transmog, automatic outfits and outfit maintenance while actual body equipment is missing. Temporary try-on looks are excluded.
+- Added a Skyrim 1.5.97 path for the native-hair physics bridge, guarded by exact checks against measured FSMP 4.1.1 AVX binaries. Gameplay on 1.5.97 and other FSMP binaries remains unverified.
+- Repeating a linked normal full-outfit selection to remove it now also uses the existing original-weapon return setting. Manual hand changes take priority. Pre-owned weapons and ammunition are not deleted.
 
 ## 更新について / Updating
 
-Skyrimを終了して更新し、既存の写真・プリセット・設定・対になる.ess/.skseを保持してください。
-SVG and PNG Icon Injectorはアイコン表示だけの任意対応です。素材・同MODのDLL・SMF設定ファイルは同梱しません。
-ページ設定の移行に備え、更新前のWeaponLauncher.jsonを保存してください。
+Skyrimを終了して更新してください。既存の写真・プリセット・Library.json・設定・対になる.ess/.skseは保持します。カスタマイズ済みINIも保持してください。新規ゲームや既存衣装の再登録は不要です。
+今回の色変更試作は含めず、「この組み合わせを着用」は従来の白文字です。「？」の色は維持しています。
+元から持っていた装備は削除しません。生成品の回収は既存の識別・保護条件に従います。弾薬補充は既存の任意設定（初期OFF）で不足分を20本まで追加し、追加弾薬は回収しません。
 
-Exit Skyrim before updating. Preserve existing captures, presets, settings and matching .ess/.skse saves.
-SVG and PNG Icon Injector is optional for badges only. No artwork, its DLL or SMF settings file is bundled.
-Back up WeaponLauncher.json before the pages-schema migration.
+Exit Skyrim before updating. Preserve captures, presets, Library.json, settings, your customized INI and paired .ess/.skse saves. No new game or re-registration is required.
+The experimental gold apply-button text is excluded; its normal white text is retained. Footer [?] coloring is retained.
+Existing possessions are not deleted. Generated-item cleanup retains its identification/protection rules. Optional ammo top-up remains OFF by default, adds only the deficit up to 20, and does not reclaim added ammunition.

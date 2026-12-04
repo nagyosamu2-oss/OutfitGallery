@@ -1,3 +1,4 @@
+#include "ClothingEditOpeningPolicy.h"
 #include "EquipmentRemoval.h"
 #include "AccessoryToggle.h"
 #include "ItemIdentity.h"
@@ -333,7 +334,7 @@ std::string VerifyPreferredEquipment(RE::Actor* actor,const Preset& p) {
     return missing.empty()?std::string{}:" Registered enchantment not restored: "+missing;
 }
 std::string ApplyEquipment(RE::Actor* actor, const Preset& source, bool addMissing, bool preferEnchanted,
-    const std::function<bool()>& mayMutate,bool removeUnspecifiedShield) {
+    const std::function<bool()>& mayMutate,bool removeUnspecifiedShield,bool editableClothingOnly) {
     if(actor && actor->GetFormID()!=0x14)
         GALLERY_DIAG("OG-ARRIVAL-DIAG og-apply-enter tick={} actor={:08X} photo={} preset={}",GetTickCount64(),actor->GetFormID(),source.photo,source.name);
     if(source.weapons)throw std::runtime_error("Use weapon-set equipment path");
@@ -349,9 +350,9 @@ std::string ApplyEquipment(RE::Actor* actor, const Preset& source, bool addMissi
     GALLERY_DIAG("OG-DIAG apply preset={} photo={} actor={:08X} compatibility={} addMissing={} preferEnchanted={}",source.name,source.photo,actor?actor->GetFormID():0,compatibility,addMissing,preferEnchanted);
     if(source.exchangeSlots && !*source.exchangeSlots && source.exchangeSlotless.empty()) return "No exchange slots selected. Equipment unchanged.";
     std::string skipped;
-    auto p=AvailableEquipmentPreset(source,&skipped);
+    auto p=editableClothingOnly && source.items.empty()?ClothingPreset(source):AvailableEquipmentPreset(source,&skipped);
     const bool reproduce=RestoreSavedUpgrades();
-    if(p.items.empty()) throw std::runtime_error("No equipped armor or clothing to save");
+    if(p.items.empty() && !(editableClothingOnly && source.items.empty())) throw std::runtime_error("No equipped armor or clothing to save");
     BeginManagedAddition(actor);
     auto* manager = RE::ActorEquipManager::GetSingleton();
     auto* handler = RE::TESDataHandler::GetSingleton();
@@ -373,6 +374,7 @@ std::string ApplyEquipment(RE::Actor* actor, const Preset& source, bool addMissi
         auto* form = ResolveItem(i);
         auto* obj = form ? form->As<RE::TESBoundObject>() : nullptr;
         if (!obj || Kind(obj) != i.kind) throw std::runtime_error("Missing or changed mod item: " + i.plugin + " / " + i.name);
+        if(editableClothingOnly && (!obj->As<RE::TESObjectARMO>() || !ClothingEditOpeningVisualMask(obj->As<RE::TESObjectARMO>()->GetSlotMask().underlying()))) throw std::runtime_error("Item is outside editable clothing scope");
         if(p.slotMask || p.accessories) {
             const auto* armor=obj->As<RE::TESObjectARMO>();
             if(!armor || (!(p.accessories && !armor->GetSlotMask().underlying()) && !SlotFits(armor->GetSlotMask().underlying(),p.slotMask))) throw std::runtime_error("Item uses unselected slots: "+i.name);
@@ -433,6 +435,7 @@ std::string ApplyEquipment(RE::Actor* actor, const Preset& source, bool addMissi
     for (const auto& [obj,data] : inventory) {
         const auto& entry = data.second;
         if (!obj || !entry || !entry->extraLists || !obj->As<RE::TESObjectARMO>()) continue;
+        if(editableClothingOnly && !ClothingEditOpeningVisualMask(obj->As<RE::TESObjectARMO>()->GetSlotMask().underlying()))continue;
         if(obj->As<RE::TESObjectARMO>()->IsShield() && !p.slotMask && !p.accessories) {
             // Only the explicit manual full-outfit caller opts in. No inventory
             // removal: the existing worn-instance unequip and model refresh suffice.

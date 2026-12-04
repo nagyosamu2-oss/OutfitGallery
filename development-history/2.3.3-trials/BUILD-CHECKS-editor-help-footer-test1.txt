@@ -1,0 +1,6 @@
+MSVC Release build passed; 88 selected tests passed; TrashVirtualPathSafety excluded.
+Footer question-mark alignment, enabled with empty Undo history, non-overlap at 1280/1920, preserved help contents and existing modal/native UI checks.
+All game/lock/appearance logic, settings and previous features unchanged.
+Baseline editor-help-test1 (2.3.9.1), runtime SHA256 1E6640CFCC6DD2F5CB24E22052CC00DC2CB0F638376AAB480504072634575FD0; baseline source ZIP byte verified.
+All 591 previous ZIPs unchanged. No game runtime verification, deployment, upload or Git sync.
+DLL SHA256: 4A8B574F5F3097F716BE293030EC65CE37F11C00100836AD51FA46E94983ADCE

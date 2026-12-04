@@ -1,0 +1,6 @@
+MSVC Release build passed; 88 selected tests passed; TrashVirtualPathSafety excluded.
+Editor-only lock command, protected selection/preview/history, explicit OFF bypass, overlap preservation, empty Undo suppression, native right-click/Left/return/pending cursor checks.
+Equipment/appearance mutation functions and hooks, serialization, main gallery, frozen rows, 0.3s exit and column shortcut unchanged.
+Baseline editor-direct-off-test1 (2.3.8.15), runtime SHA256 49D546042741D4F616213DC9F215091A814043CF344790EE124B101F04455E8C; baseline source ZIP byte verified.
+All 587 previous ZIPs unchanged. No game runtime verification, deployment, upload or Git sync.
+DLL SHA256: 6792F487899C9568FA09C33D15DFCC1609C509720FC2E0E3D655B4B3103C8374

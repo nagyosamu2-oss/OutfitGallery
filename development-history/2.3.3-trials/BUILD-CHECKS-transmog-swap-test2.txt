@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-transmog-swap-test2 / metadata 2.3.7.1 / 2026-12-02
+MSVC Release build passed; 84 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover continuous ownership across 100 maintenance passes, obsolete-node release and preservation of foreign hidden flags; swap sequencing tests retained.
+Previous transmog-swap-test1 source matches its source ZIP byte for byte.
+Main browser, game Input hook, editor code, image loaders, appearance hooks, save/load and explicit clear paths retained.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 525 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 8234424EE3D96DDB6ADB4456EC2DFAB8B3A7916171C1B22C824DA68D62F990E4

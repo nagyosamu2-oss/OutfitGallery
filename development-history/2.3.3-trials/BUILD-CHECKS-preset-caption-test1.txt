@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-preset-caption-test1 / metadata 2.3.6.12 / 2026-12-02
+MSVC Release build passed; 82 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+UI tests cover one-line truncation in legacy mode and retained explicit multiline names.
+Previous editor-preferences-test1 source matches its source ZIP byte for byte.
+Main browser, input, editor actions, preferences and model recovery retained.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 515 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 10B42D36CF47FBB3A7057449A695E1689C2BA68CA3F55F1A21D5A418B184D966

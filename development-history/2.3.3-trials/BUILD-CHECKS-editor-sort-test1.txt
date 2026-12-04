@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-sort-test1 / metadata 2.3.7.12 / 2026-12-03
+MSVC Release build passed; 87 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover stable body/slot ordering, multi-slot classification, ON/OFF-independent row order, native UI order switches, original-order restore, footer layout and existing regressions.
+Previous editor-controls-test2 source matches its source ZIP byte for byte.
+Main browser, game Input hook, main toolbar navigation, editor transactions, organizer, weapon assignment, image loaders and appearance hooks retained. Editor renderer and editor focus enum changed.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 547 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 54902706858BDA81B776D4F30D3D3E806815D8B490692D455CE8032DE5701527

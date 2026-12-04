@@ -204,6 +204,7 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
     if(autoAppearanceOnly && !TransmogAvailable()) {
         autoPolicy.Block();autoStyle.Block();AutoStatus(TransmogUnavailableReason(language==1),place,where.name);return;
     }
+    if(BodyEquipmentPauseRequested(player)) {autoPolicy.Block();autoStyle.Block();AutoStatus("Body slot 32 empty: automatic outfits suspended",place,where.name);return;}
     if(BathingBlocksEquipment(player)) {autoPolicy.Block();autoStyle.Block();AutoStatus("Bathing: automatic outfits suspended",place,where.name);return;}
     if(sceneBlocked) {autoPolicy.Block();autoStyle.Block();AutoStatus(OStimStateLabel(ostimSceneState.load()),place,where.name);return;}
     const bool sleeping=condition==AutoOutfit::Place::Sleeping;
@@ -307,7 +308,7 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
         if(!autoAppearanceOnly)PreserveAutomaticHeldItems(p);
         if(ClothingPreset(p).items.empty()) throw std::runtime_error("Assigned outfit has no armor");
         if(autoAppearanceOnly) {
-            if(OStimBlocksAutomatic(player) || BathingBlocksEquipment(player)) {autoPolicy.Block();autoStyle.Block();return;}
+            if(OStimBlocksAutomatic(player) || BathingBlocksEquipment(player) || BodyEquipmentPauseRequested(player)) {autoPolicy.Block();autoStyle.Block();return;}
             ApplyTransmog(p); // full outfit replaces prior partial looks; no inventory mutation
             autoAppearanceOwned=true;
             autoPolicy.Applied(photo);
@@ -323,7 +324,7 @@ void MaintainAutoOutfits(bool beforeFollowers=false) {
         bool already=false;
         try {already=SameEquipment(ClothingPreset(p),SnapshotEquipment(player));} catch(const std::exception&) {}
         if(already && !linked) {PrepareEquipmentAppearance(player);autoAppearanceOwned=false;autoPolicy.Applied(photo); autoOutcome="Already wearing assigned outfit"; AutoStatus(autoOutcome,place,where.name); return;}
-        if(OStimBlocksAutomatic(player) || BathingBlocksEquipment(player)) {
+        if(OStimBlocksAutomatic(player) || BathingBlocksEquipment(player) || BodyEquipmentPauseRequested(player)) {
             autoPolicy.Block();autoStyle.Block();AutoStatus(OStimStateLabel(ostimSceneState.load()),place,where.name);return;
         }
         const auto start=GetTickCount64();

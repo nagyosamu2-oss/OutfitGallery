@@ -111,6 +111,18 @@ int main() {
         const auto bow=hands(10,1),sword=hands(20,2),axe=hands(30,3),manual=hands(20,4);
         State chain;chain.Begin(bow,true,true);chain.Applied(sword);chain.Begin(sword,true,true);chain.Applied(axe);chain.Begin(axe,false,true);
         assert(chain.active && SameHands(chain.original,bow) && SameHands(chain.expected,axe));
+        // Repeat-click clothing removal checks, but never starts/rebases a return session.
+        State removal;removal.Begin(bow,true,true);removal.Applied(sword);removal.Begin(sword,false,true);
+        assert(removal.active && SameHands(removal.original,bow) && SameHands(removal.expected,sword));
+        State manualRemoval=removal;manualRemoval.Begin(manual,false,true);assert(!manualRemoval.active); // Same weapon form, different owned instance is a manual choice.
+        State externalRemoval=removal;externalRemoval.Begin(axe,false,true);assert(!externalRemoval.active);
+        State spellRemoval=removal;auto manualSpell=sword;manualSpell.spells[1]=77;spellRemoval.Begin(manualSpell,false,true);assert(!spellRemoval.active);
+        State inactive;inactive.Begin(sword,false,true);assert(!inactive.active); // Never manufacture an original from current linked hands.
+        State disabled=removal;disabled.Begin(sword,false,false);assert(!disabled.active);
+        State emptyOriginal;emptyOriginal.Begin(Hands{},true,true);emptyOriginal.Applied(sword);emptyOriginal.Begin(sword,false,true);
+        assert(emptyOriginal.active && emptyOriginal.original.weapons.items.empty()); // Originally unarmed returns to unarmed.
+        State persistedRemoval=Decode(Encode(removal),[](std::uint32_t id)->std::optional<std::uint32_t>{return id;});
+        persistedRemoval.Begin(sword,false,true);assert(persistedRemoval.active && SameHands(persistedRemoval.original,bow));
         auto consumed=axe;Item arrow;arrow.plugin="Arrows.esp";arrow.localID=50;arrow.kind="ammo";consumed.weapons.items.push_back(arrow);
         assert(SameHands(consumed,axe));
         auto smithing=axe;smithing.weapons.items[0].smithing.health=2.f;assert(SameHands(smithing,axe));

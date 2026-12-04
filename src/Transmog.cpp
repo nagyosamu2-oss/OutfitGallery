@@ -1,8 +1,14 @@
+#include "ManualClothingPolicy.h"
+#include "HiddenNodeReconcile.h"
+#include "AppearanceSwap.h"
 #include "Transmog.h"
 #include "Weapons.h"
 #include "EquipmentRemoval.h"
 #include "AccessoryToggle.h"
+#include "AccessoryPhotoFeedback.h"
 #include "ItemIdentity.h"
+#include "FormIdentityPolicy.h"
+#include "ClothingEditOpeningPolicy.h"
 // Skin-first staging investigated against Fitting Room (maartenharms),
 // GPL-3.0, commit 8717ae7a8fe6185a65721564bac7237ddd411f65.
 // See TRANSMOG-SKIN1.md for source references and prototype limitations.
@@ -37,6 +43,7 @@ struct Look {
     RE::TESRace* race{};
     bool female{};
     bool tryOn{};
+    bool editedClothing{};
     bool nativeHairVisible{};
     std::shared_ptr<const Look> beforeTryOn;
 };
@@ -63,6 +70,10 @@ struct ActorLook {
     unsigned headRepairRemaining{};
     std::uint64_t headRepairDue{};
 };
+std::shared_ptr<const Look> clothingEditOriginal;
+std::shared_ptr<const Look> clothingEditLast;
+std::uint32_t clothingEditActor{};
+std::atomic<bool> clothingEditActive{};
 using ActorLooks=std::vector<std::shared_ptr<ActorLook>>;
 std::atomic<std::shared_ptr<const ActorLooks>> actors{std::make_shared<const ActorLooks>()};
 std::shared_ptr<ActorLook> FindActorLook(std::uint32_t id) {
@@ -302,15 +313,15 @@ void TraceFollowerModels(const ActorLook& state,RE::TESObjectARMO* armor,RE::TES
     }
 }
 void MaintainFullLook(ActorLook& state) {
-    RestoreHiddenNodes(state);
     const auto current=VisibleBathingAppearance(state.look.load(),state.bathingLook.load(),state.pauseReasons.load());
     auto held=state.actor.get(); auto* player=held.get();
-    if(!current || !player || !player->Get3D()) return;
+    if(!current || !player || !player->Get3D()){RestoreHiddenNodes(state);return;}
     auto* base=player->GetActorBase();
     auto* race=player->GetRace();
-    if(!base || !race || race!=current->race || base->IsFemale()!=current->female) return;
+    if(!base || !race || race!=current->race || base->IsFemale()!=current->female){RestoreHiddenNodes(state);return;}
     auto* skin=base->skin?base->skin:race->skin;
-    if(!skin) return;
+    if(!skin){RestoreHiddenNodes(state);return;}
+    std::vector<RE::NiPointer<RE::NiAVObject>> wanted;
     for(bool firstPerson:{false,true}) {
         if(firstPerson && player!=RE::PlayerCharacter::GetSingleton()) continue;
         if(firstPerson && !state.firstPersonStyled.load()) continue;
@@ -326,13 +337,13 @@ void MaintainFullLook(ActorLook& state) {
             if(!ShouldHideRealArmor(b,armor!=nullptr,armor && ((armor->GetSlotMask().underlying()&(1u<<9))!=0),
                 armor==skin || HasAddon(skin,object.addon),style)) continue;
             auto node=object.partClone;
-            if(node && !node->GetFlags().any(RE::NiAVObject::Flag::kHidden)) {
-                node->GetFlags().set(RE::NiAVObject::Flag::kHidden);
-                state.hiddenRealNodes.push_back(node);
-                state.hiddenNodesPending=true;
-            }
+            if(node && std::find(wanted.begin(),wanted.end(),node)==wanted.end())wanted.push_back(node);
         }
     }
+    ReconcileHiddenNodes(state.hiddenRealNodes,wanted,
+        [](const auto& node){return node->GetFlags().any(RE::NiAVObject::Flag::kHidden);},
+        [](const auto& node,bool hide){if(hide)node->GetFlags().set(RE::NiAVObject::Flag::kHidden);else node->GetFlags().reset(RE::NiAVObject::Flag::kHidden);});
+    state.hiddenNodesPending=!state.hiddenRealNodes.empty();
     if(state.lastHidden!=state.hiddenRealNodes.size()) {
         state.lastHidden=state.hiddenRealNodes.size();
         SKSE::log::info("FULL-LOOK1 hidden real model nodes={}",state.lastHidden);
@@ -615,11 +626,10 @@ bool FollowerTransmogMode(std::uint32_t id){auto state=FindActorLook(id);return 
 void SetFollowerTransmogMode(RE::Actor* actor,bool enabled){if(actor) EnsureActorLook(actor)->mode=enabled;}
 void SetTransmogAutoOwned(RE::Actor* actor,bool owned){if(actor) EnsureActorLook(actor)->autoOwned=owned;}
 std::vector<std::uint32_t> TransmogAutoOwnedActors(){std::vector<std::uint32_t> ids;const auto snapshot=actors.load();for(auto& state:*snapshot) if(state->autoOwned) ids.push_back(state->id);return ids;}
-void SetActorAppearancePaused(RE::Actor* actor,AppearancePauseReason reason,bool paused) {
+static void SetActorAppearancePauseMask(RE::Actor* actor,std::uint32_t after) {
     if(!actor) return;
     const auto state=FindActorLook(actor->GetFormID());if(!state) return;
     const auto before=state->pauseReasons.load();
-    const auto after=SetAppearancePauseReason(before,static_cast<std::uint32_t>(reason),paused);
     if(before==after) return;
     const auto visibleBefore=RenderedLook(state);
     state->pauseReasons=after;
@@ -629,6 +639,14 @@ void SetActorAppearancePaused(RE::Actor* actor,AppearancePauseReason reason,bool
     logNextPass=true;logNextFirstPerson=true;logNextHairMask=true;
     SKSE::log::info("OG-BATH1 actor={:08X} appearancePaused={} reasons={:08X} logicalLook={}",state->id,after!=0,after,bool(state->look.load()));
     if(visibleBefore || RenderedLook(state)) Refresh(actor);
+}
+void SetActorAppearancePaused(RE::Actor* actor,AppearancePauseReason reason,bool paused) {
+    const auto state=actor?FindActorLook(actor->GetFormID()):nullptr;if(!state)return;
+    SetActorAppearancePauseMask(actor,SetAppearancePauseReason(state->pauseReasons.load(),static_cast<std::uint32_t>(reason),paused));
+}
+static std::uint32_t UpdatedAppearancePauseMask(RE::Actor* actor,bool preview,std::uint32_t reasons) {
+    reasons=SetAppearancePauseReason(reasons,static_cast<std::uint32_t>(AppearancePauseReason::Bathing),BathingBlocksEquipment(actor));
+    return SetAppearancePauseReason(reasons,static_cast<std::uint32_t>(AppearancePauseReason::EmptyBody),BodyEquipmentPauseRequested(actor,preview));
 }
 bool TransmogMaintenanceDue(){if(restoreArmed && restoreAttempts && GetTickCount64()>=restoreDue) return true;const auto snapshot=actors.load();for(auto& state:*snapshot) if(state->look.load() || state->bathingLook.load() || state->hiddenNodesPending) return true;return false;}
 void BeginTransmogDiagnostic(const Preset& preset,bool transmog) {
@@ -660,7 +678,10 @@ void TickTransmogDiagnostic() {
         for(const auto& state:*actors.load()) {
             if(!state->look.load() && !state->bathingLook.load()) continue;
             auto actor=state->actor.get();
-            if(actor) SetActorAppearancePaused(actor.get(),AppearancePauseReason::Bathing,BathingBlocksEquipment(actor.get()));
+            if(actor) {
+                const auto look=state->look.load();
+                SetActorAppearancePauseMask(actor.get(),UpdatedAppearancePauseMask(actor.get(),look && look->tryOn,state->pauseReasons.load()));
+            }
         }
     }
     const auto snapshot=actors.load();for(auto& state:*snapshot) {MaintainFullLook(*state);RepairHeadPartitions(*state);}
@@ -735,21 +756,21 @@ static void ApplyTransmogImpl(const Preset& preset,RE::Actor* player,bool tryOn,
                 candidate->race?candidate->race->GetFormID():0,candidate->IsValidRace(next->race),male?male:"",female?female:"");
         }
         for(auto* addon:armor->armorAddons) {
-            if(!addon || !addon->IsValidRace(next->race)) continue;
+            if(!addon) continue;
             const auto* maleModel=addon->bipedModels[0].GetModel();
             const auto* femaleModel=addon->bipedModels[1].GetModel();
-            if(HasAppearanceModel(next->female,maleModel && *maleModel,femaleModel && *femaleModel)) {
+            if(ClothingModelCandidate(true,false,next->female,maleModel && *maleModel,femaleModel && *femaleModel)) {
                 if(next->female && (!femaleModel || !*femaleModel))
-                    SKSE::log::info("MODEL-FALLBACK-DIAG3 request={} actor={:08X} armor={:08X} addon={:08X} male-field candidate={}; engine selects model, race check retained",
+                    SKSE::log::info("MODEL-FALLBACK-DIAG3 request={} actor={:08X} armor={:08X} addon={:08X} male-field candidate={}; engine selects model, no predictive race/sex rejection",
                         request,player->GetFormID(),armor->GetFormID(),addon->GetFormID(),maleModel);
                 if(addon->GetSlotMask().underlying()&(1u<<9)) throw std::runtime_error("Transmog model uses slot 39 (shield): "+item.name);
                 usable=true;
             }
         }
         if(!usable) {
-            SKSE::log::warn("PREFLIGHT-DIAG2 request={} actor={:08X} rejected armor={:08X}; no addon passed both race and sex-model checks",
+            SKSE::log::warn("PREFLIGHT-DIAG2 request={} actor={:08X} rejected armor={:08X}; no addon has a declared display model",
                 request,player->GetFormID(),armor->GetFormID());
-            SKSE::log::warn("TRANSMOG10 skipped item without race/sex-compatible model: {} ({}:{:06X})",item.name,item.plugin,item.localID);
+            SKSE::log::warn("TRANSMOG10 skipped item without a declared display model: {} ({}:{:06X})",item.name,item.plugin,item.localID);
             continue;
         }
         // Stage in preset order, as normal equipment does. The engine decides
@@ -760,7 +781,7 @@ static void ApplyTransmogImpl(const Preset& preset,RE::Actor* player,bool tryOn,
         visualItems.push_back(item);
     }
     if(next->armor.empty() && !(bathing && preset.bathingNude && preset.items.empty()) && (!tryOn || !preset.items.empty())) {
-        SKSE::log::warn("PREFLIGHT-DIAG2 request={} actor={:08X} all items rejected; previous appearance retained",request,player->GetFormID());
+        SKSE::log::warn("PREFLIGHT-DIAG2 request={} actor={:08X} all items lack display models; previous appearance retained",request,player->GetFormID());
         throw std::runtime_error("No visual armor in this preset; appearance unchanged.");
     }
     next->preset.items=std::move(visualItems);
@@ -786,7 +807,9 @@ static void ApplyTransmogImpl(const Preset& preset,RE::Actor* player,bool tryOn,
         SKSE::log::info("PARTIAL5 type={} replacement={:08X} cumulative={:08X} appearance={:08X}",
             preset.accessories?"accessories":"head",replacement,next->scope,next->slots);
     }
-    RestoreHiddenNodes(*state);
+    // Bathing keeps its existing transition. Ordinary appearance swaps below
+    // share the editor's keep-hidden / refresh / reconcile sequence.
+    if(bathing)RestoreHiddenNodes(*state);
     if(player==RE::PlayerCharacter::GetSingleton()) {state->firstPersonTraces=2;state->firstPersonStyled=false;}
     if(player!=RE::PlayerCharacter::GetSingleton()) {
         state->traceSequence=++followerTraceSequence;
@@ -803,14 +826,24 @@ static void ApplyTransmogImpl(const Preset& preset,RE::Actor* player,bool tryOn,
         // Publish the temporary look and reason before a single model refresh.
         // Never replace the logical look, mode, try-on snapshot or ownership.
         state->bathingLook.store(WithNativeHairDecision(next));
-        state->pauseReasons=SetAppearancePauseReason(state->pauseReasons.load(),static_cast<std::uint32_t>(AppearancePauseReason::Bathing),true);
+        auto reasons=SetAppearancePauseReason(state->pauseReasons.load(),static_cast<std::uint32_t>(AppearancePauseReason::Bathing),true);
+        state->pauseReasons=SetAppearancePauseReason(reasons,static_cast<std::uint32_t>(AppearancePauseReason::EmptyBody),BodyEquipmentPauseRequested(player));
         state->headRepairRemaining=0;state->headRepairLook.reset();
         renderCoverage=0;logNextPass=true;logNextFirstPerson=true;logNextHairMask=true;Refresh(player);
         SKSE::log::info("OG-BATH3 appearance applied actor={:08X} preset={} armor={}; actual equipment unchanged",state->id,preset.name,next->armor.size());
         return;
     }
-    SetActorAppearancePaused(player,AppearancePauseReason::Bathing,BathingBlocksEquipment(player));
-    state->look.store(WithNativeHairDecision(next)); renderCoverage=0; logNextPass=true; logNextFirstPerson=true; logNextHairMask=true; Refresh(player);
+    const auto previousVisible=RenderedLook(state);
+    const auto pauseReasons=UpdatedAppearancePauseMask(player,tryOn,state->pauseReasons.load());
+    const bool editorSwap=tryOn && ClothingEditActive() && clothingEditActor==player->GetFormID();
+    const bool visibleSwap=previousVisible && !pauseReasons && previousVisible->race==next->race && previousVisible->female==next->female;
+    SKSE::log::info("APPEARANCE-SWAP2 actor={:08X} visibleSwap={} editor={} paused={} ownedBefore={}",state->id,visibleSwap,editorSwap,pauseReasons,state->hiddenRealNodes.size());
+    ReplaceVisibleAppearance(editorSwap || visibleSwap,
+        [&]{RestoreHiddenNodes(*state);},
+        [&]{state->pauseReasons=pauseReasons;state->look.store(WithNativeHairDecision(next));
+            renderCoverage=0;logNextPass=true;logNextFirstPerson=true;logNextHairMask=true;},
+        [&]{Refresh(player);},
+        [&]{MaintainFullLook(*state);});
     SKSE::log::info("Transmog applied: {} armor items; inventory unchanged",next->armor.size());
 }
 void ApplyTransmog(const Preset& preset,RE::Actor* actor,bool tryOn) {ApplyTransmogImpl(preset,actor,tryOn,false);}
@@ -841,6 +874,7 @@ bool EndTransmogTryOn(RE::Actor* actor) {
     if (!state) {RestoreWeaponPreview(actor);return false;}
     const auto current = state->look.load();
     if (!current || !current->tryOn) {RestoreWeaponPreview(actor);return false;}
+    state->pauseReasons=UpdatedAppearancePauseMask(actor,current->beforeTryOn && current->beforeTryOn->tryOn,state->pauseReasons.load());
     RestoreHiddenNodes(*state);
     state->look.store(current->beforeTryOn);
     state->firstPersonTraces = 2;
@@ -851,6 +885,77 @@ bool EndTransmogTryOn(RE::Actor* actor) {
     // clothing refresh must not invalidate newly restored weapon attachments.
     RestoreWeaponPreview(actor);
     return true;
+}
+bool ClothingEditActive() { return clothingEditActive.load(); }
+Preset BeginClothingEdit(RE::Actor* actor) {
+    if (!actor || ClothingEditActive() || BathingBlocksEquipment(actor))
+        throw std::runtime_error("Clothing editor is not available right now.");
+    auto state=EnsureActorLook(actor);
+    auto previous=state->look.load();
+    auto result=ClothingPreset(SnapshotEquipment(actor,0,false,false,true));
+    result.bathingNude=false; result.slotMask=0; result.accessories=false;
+    result.name="Edited outfit";
+    std::erase_if(result.items,[&](const auto& item) {
+        auto* f=ResolveItem(item);auto* armor=f?f->As<RE::TESObjectARMO>():nullptr;
+        if(armor && !armor->GetSlotMask().underlying())
+            SKSE::log::info("OG-CLOTHING-EDIT ignored slotless equipped item: {} ({}:{:06X}); actual equipment unchanged",item.name,item.plugin,item.localID);
+        return !armor || !ClothingEditOpeningVisualMask(armor->GetSlotMask().underlying()) ||
+            (previous && (armor->GetSlotMask().underlying()&previous->scope));
+    });
+    if(previous) for(auto* armor:previous->armor) {
+        const auto* owner=ItemOwner(armor);
+        if(std::none_of(result.items.begin(),result.items.end(),[&](const auto& item){return ResolveItem(item)==armor;}))
+            result.items.push_back({std::string(owner->GetFilename()),LocalFormID(armor->GetFormID()),armor->GetName(),"armor"});
+    }
+    ApplyTransmog(result,actor,true);
+    const auto applied=GetTransmogTryOnPreset(actor);
+    if(!applied || applied->items.size()!=result.items.size()) {
+        state->pauseReasons=UpdatedAppearancePauseMask(actor,previous && previous->tryOn,state->pauseReasons.load());
+        RestoreHiddenNodes(*state);state->look.store(previous);Refresh(actor);
+        throw std::runtime_error("Some current clothing cannot be edited; original appearance restored.");
+    }
+    clothingEditOriginal=previous;clothingEditLast=state->look.load();clothingEditActor=actor->GetFormID();clothingEditActive=true;
+    return *applied;
+}
+void ApplyClothingEdit(const Preset& preset,RE::Actor* actor) {
+    const auto state=actor?FindActorLook(actor->GetFormID()):nullptr;
+    if(!ClothingEditActive() || !state || clothingEditActor!=actor->GetFormID() || state->look.load()!=clothingEditLast)
+        throw std::runtime_error("Appearance changed outside the editor. Cancel and reopen it.");
+    ApplyTransmog(preset,actor,true);
+    clothingEditLast=state->look.load();
+}
+void CancelClothingEdit(RE::Actor* actor) {
+    if(!ClothingEditActive() || !actor || clothingEditActor!=actor->GetFormID())return;
+    const auto state=FindActorLook(clothingEditActor);
+    if(state && state->look.load()==clothingEditLast) {
+        state->pauseReasons=UpdatedAppearancePauseMask(actor,clothingEditOriginal && clothingEditOriginal->tryOn,state->pauseReasons.load());
+        RestoreHiddenNodes(*state);state->look.store(clothingEditOriginal);
+        state->firstPersonTraces=2;state->firstPersonStyled=false;renderCoverage=0;Refresh(actor);
+    }
+    clothingEditOriginal.reset();clothingEditLast.reset();clothingEditActor=0;clothingEditActive=false;
+}
+void CommitClothingEdit(RE::Actor* actor,bool appearanceOnly) {
+    if(!ClothingEditActive() || !actor || clothingEditActor!=actor->GetFormID())
+        throw std::runtime_error("Clothing edit session changed.");
+    const auto state=FindActorLook(clothingEditActor);
+    const auto current=state?state->look.load():nullptr;
+    if(!current || !current->tryOn || current!=clothingEditLast)throw std::runtime_error("Clothing edit session changed.");
+    if(appearanceOnly) {
+        auto next=std::make_shared<Look>(*current);
+        next->tryOn=false;next->beforeTryOn.reset();next->editedClothing=true;
+        state->look.store(next);SetTransmogAutoOwned(actor,false);
+        SetActorAppearancePauseMask(actor,UpdatedAppearancePauseMask(actor,false,state->pauseReasons.load()));
+    } else {
+        // Caller has applied and verified actual clothes. Discard the trial,
+        // not restore its opening look over those newly equipped clothes.
+        ClearActorTransmog(actor);
+    }
+    clothingEditOriginal.reset();clothingEditLast.reset();clothingEditActor=0;clothingEditActive=false;
+}
+std::optional<Preset> GetEditedClothingPreset(RE::Actor* actor) {
+    const auto state=actor?FindActorLook(actor->GetFormID()):nullptr;
+    const auto look=state?state->look.load():nullptr;
+    return look && look->editedClothing?std::optional<Preset>(look->preset):std::nullopt;
 }
 std::optional<std::uint32_t> AppearanceBodyArmorID(RE::Actor* actor) {
     const auto state = actor ? FindActorLook(actor->GetFormID()) : nullptr;
@@ -868,6 +973,19 @@ std::vector<RemovalItem> SnapshotRemovalAppearance(RE::Actor* actor) {
     if(look) for(auto* armor:look->armor)
         rows.push_back({armor->GetFormID(),armor->GetSlotMask().underlying(),armor->GetName()?armor->GetName():""});
     return rows;
+}
+std::vector<std::uint32_t> VisibleAccessoryArmorIDs(RE::Actor* actor) {
+    if(!actor)return {};
+    std::vector<AccessoryPhotoFeedback::Armor> actual,appearance;
+    for(const auto& [object,data]:actor->GetInventory()) {
+        auto* armor=object?object->As<RE::TESObjectARMO>():nullptr;
+        if(armor && data.first>0 && data.second && data.second->IsWorn())
+            actual.push_back({armor->GetFormID(),armor->GetSlotMask().underlying()});
+    }
+    const auto look=RenderedLook(FindActorLook(actor->GetFormID()));
+    const bool valid=look && look->race==actor->GetRace() && actor->GetActorBase() && look->female==actor->GetActorBase()->IsFemale();
+    if(valid)for(auto* armor:look->armor)appearance.push_back({armor->GetFormID(),armor->GetSlotMask().underlying()});
+    return AccessoryPhotoFeedback::Visible(actual,valid?look->scope:0,appearance);
 }
 bool RemoveEquippedAccessoryAppearance(const Preset& preset,RE::Actor* actor) {
     std::vector<std::uint32_t> ids;
@@ -949,6 +1067,7 @@ void ClearAllTransmog() {
     actors.store(std::make_shared<const ActorLooks>());diagnosticSamples=0;
 }
 void ResetTransmogPersistence() {
+    clothingEditOriginal.reset();clothingEditLast.reset();clothingEditActor=0;clothingEditActive=false;
     restoreArmed=false;restoreAttempts=0;restoreDue=0;
     {std::scoped_lock lock(savedLookMutex);pendingSavedLooks.clear();}
     RestorePlayerTransmogMode(false,false);
@@ -1026,19 +1145,19 @@ static void RestorePendingTransmog() {
                 auto* armor=RE::TESForm::LookupByID<RE::TESObjectARMO>(form);
                 if(!armor || !armor->GetSlotMask().underlying() || (armor->GetSlotMask().underlying()&(1u<<9))) throw std::runtime_error("Saved armor missing or unsupported");
                 bool usable=false;
-                for(auto* addon:armor->armorAddons) if(addon && addon->IsValidRace(race)) {
+                for(auto* addon:armor->armorAddons) if(addon) {
                     const auto* male=addon->bipedModels[0].GetModel();const auto* female=addon->bipedModels[1].GetModel();
-                    if(HasAppearanceModel(saved.female,male && *male,female && *female)) {
+                    if(ClothingModelCandidate(true,false,saved.female,male && *male,female && *female)) {
                         if(addon->GetSlotMask().underlying()&(1u<<9)) throw std::runtime_error("Saved armor model uses shield slot");
                         usable=true;
                     }
                 }
-                if(!usable) throw std::runtime_error("Saved armor no longer has a compatible model");
+                if(!usable) throw std::runtime_error("Saved armor no longer has a display model");
                 next->armor.push_back(armor);next->slots|=armor->GetSlotMask().underlying();
             }
             // Publish the exact accumulated look, not a preset-file reference.
             // Unloaded 3D will consume this state on the actor's next worn pass.
-            SetActorAppearancePaused(actor,AppearancePauseReason::Bathing,BathingBlocksEquipment(actor));
+            state->pauseReasons=UpdatedAppearancePauseMask(actor,false,state->pauseReasons.load());
             state->look.store(WithNativeHairDecision(next));state->autoOwned=id!=0x14 && saved.autoOwned;
             if(id==0x14) {RestorePlayerTransmogMode(saved.mode,saved.autoOwned);state->firstPersonTraces=2;}
             SKSE::log::info("TRANSMOG-SAVE1 restored actor={:08X} mode={} armor={} scope={:08X} loaded3D={}",id,saved.mode,next->armor.size(),next->scope,actor->Get3D()!=nullptr);

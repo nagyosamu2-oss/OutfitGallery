@@ -1,0 +1,13 @@
+OutfitGallery 2.3.3-tryon-background-test1 / metadata 2.3.5.1 / 2026-11-30
+
+MSVC Release DLL build passed. Exact source comparison confirms only two
+SetNextWindowBgAlpha(1.f) calls, one per customization/acquisition dialog, plus
+trial metadata/labels. All other implementation and tests match public
+2.3.3-final3. That baseline passed 74 selected tests; unchanged tests were not
+rerun for this presentation-only change. Gameplay appearance is unverified.
+
+No deployment, launch, Git sync or upload. Export triad, packed metadata, object
+timestamps, source scope, licenses, ZIP bytes/CRC and old archives verified.
+No SMF configuration, PNGII DLL or SkyUI/PNGII artwork is bundled.
+
+DLL SHA256: ADFE27CEE470425DD1C2D33C21C9B19CB371C66A273A4D69AF26A70ED5C0CF18

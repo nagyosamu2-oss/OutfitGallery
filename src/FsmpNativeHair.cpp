@@ -6,7 +6,7 @@
 #include <windows.h>
 namespace Gallery {
 namespace {
-// EXPERIMENT: exactly the installed FSMP4.1.1 AE AVX build, measured from its
+// EXPERIMENT: exactly the installed FSMP4.1.1 shared AVX build, measured from its
 // matching PDB and DLL. These are FOREIGN-module RVAs, never game addresses.
 // updateAttachedState runs under ActorManager's recursive mutex. It consumes
 // head.isActive while preserving FSMP's own activity/distance/budget gates.
@@ -19,6 +19,7 @@ using UpdateFn=bool(*)(void*,const RE::NiNode*,bool);
 std::atomic<UpdateFn> original{};
 std::atomic<NativeHairDecision> provider{};
 std::atomic<bool> wasForced{};
+std::atomic<unsigned> lastPlayerState{~0u};
 void* bridgePage{}; // process-lifetime executable continuation; no unload support
 
 bool HashMatches(const void* bytes,std::size_t size) {
@@ -63,7 +64,13 @@ bool Update(void* skeleton,const RE::NiNode* playerCell,bool deactivate) {
     auto& flag=*reinterpret_cast<std::uint8_t*>(bytes+HeadFlag);
     const auto decide=provider.load();
     const bool player=owner && owner->GetFormID()==0x14;
-    const bool force=player && head && flag==0 && decide && decide(0x14);
+    const bool wantsNative=player && decide && decide(0x14);
+    const bool force=player && head && flag==0 && wantsNative;
+    if(player) {
+        const unsigned state=(head?1u:0u)|(wantsNative?2u:0u)|(deactivate?4u:0u)|(unsigned(flag)<<8);
+        if(lastPlayerState.exchange(state)!=state)
+            SKSE::log::info("FSMP-NATIVE2 player headTracked={} originalHeadActive={} nativeHairLook={} deactivate={}",head!=nullptr,unsigned(flag),wantsNative,deactivate);
+    }
     if(player && wasForced.exchange(force)!=force)
         SKSE::log::info("FSMP-NATIVE1 player native-hair override={}; original FSMP flag retained after update",force);
     // Leave every other actor on the exact original path, with no flag store.
@@ -74,9 +81,11 @@ bool Update(void* skeleton,const RE::NiNode* playerCell,bool deactivate) {
 }
 void InstallFsmpNativeHair(NativeHairDecision decision) {
     if(original.load()) return;
-    // The first prototype is measured on this game/runtime + this FSMP binary.
-    if(REL::Module::get().version()!=REL::Version(1,6,1170,0)) {
-        SKSE::log::info("FSMP-NATIVE1 inactive: this build supports game1.6.1170 only");return;
+    // FSMP4.1.1 uses the same measured DLL on these two game runtimes.
+    // Keep all PE/code/layout guards; unknown binaries are still declined.
+    const auto runtime=REL::Module::get().version();
+    if(!NativeHairRuntimeSupported(runtime[0],runtime[1],runtime[2],runtime[3])) {
+        SKSE::log::info("FSMP-NATIVE2 inactive: measured bridge supports game1.5.97 and1.6.1170 only");return;
     }
     const auto module=GetModuleHandleW(L"hdtsmp64.dll");
     if(!module) {SKSE::log::info("FSMP-NATIVE1 inactive: hdtsmp64.dll not loaded");return;}
@@ -114,6 +123,6 @@ void InstallFsmpNativeHair(NativeHairDecision decision) {
     }
     bridgePage=memory;
     FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(target),patch.size());
-    SKSE::log::info("FSMP-NATIVE1 installed: FSMP4.1.1 AE AVX; player only; scoped native-hair decision; config/inventory unchanged");
+    SKSE::log::info("FSMP-NATIVE2 installed: measured FSMP4.1.1 shared AVX; runtime={}; player only; scoped native-hair decision; config/inventory unchanged",runtime.string());
 }
 }

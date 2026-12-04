@@ -1,0 +1,6 @@
+MSVC Release build passed; 88 selected tests passed; TrashVirtualPathSafety excluded.
+0.2s upper/lower mouse exit, stationary pointer, re-entry cancellation, preview/side/drag/pad/reset guards and native UI exit checks.
+Gallery columns shortcut, opening restore, all game/appearance/input code unchanged.
+Baseline editor-photo-columns-test1 (2.3.8.12), runtime SHA256 5D3D80128C4B608A633286951988FE4F3D1CA423CDDBE91B20776BAAEBEC9BB4; baseline source ZIP byte verified.
+All 581 previous ZIPs unchanged. No game runtime verification, deployment, upload or Git sync.
+DLL SHA256: 5151BE09888C7F2ACDC2F39F80141A87FE2DA0043B8B662F10DE042DFCD4682B

@@ -1,3 +1,4 @@
+#include "EditorPreferences.h"
 #include "Presets.h"
 #include "AutoRandom.h"
 #include "HotkeyChord.h"
@@ -149,20 +150,26 @@ void WriteInputSettings(const InputSettings& s,const std::filesystem::path& path
     if(!MoveFileExW(tmp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)) throw std::runtime_error("Could not save hotkeys");
 }
 void ValidateSettings(const StudioSettings& s) {
+    if(s.presetNameLines<0 || s.presetNameLines>8)throw std::runtime_error("Invalid preset name line count");
     if(s.startupTab.size()>240) throw std::runtime_error("Invalid startup tab");
     if(s.headSlots & ~0x1803u) throw std::runtime_error("Invalid head slots");
     if(s.language<0 || s.language>2) throw std::runtime_error("Invalid language");
     auto valid=[](float v,float low,float high){return std::isfinite(v) && v>=low && v<=high;};
+    if(s.favoritePlugins.size()>FavoritePluginLimit)throw std::runtime_error("Too many favorite plugins");
+    std::vector<std::string> checkedFavorites;
+    for(const auto& plugin:s.favoritePlugins)if(!AddFavoritePlugin(checkedFavorites,plugin))throw std::runtime_error("Invalid or duplicate favorite plugin");
     for(auto v:s.previewRect) if(!valid(v,0.f,1.f)) throw std::runtime_error("Invalid preview rectangle");
     if(s.previewRect[2]<.1f || s.previewRect[3]<.1f) throw std::runtime_error("Preview rectangle too small");
     if (!valid(s.distance,10,500) || !valid(s.height,-20,180) || !valid(s.orbit,-180,180) || !valid(s.pitch,-25,25) || !valid(s.lateral,-150,150) || !valid(s.elevation,-60,60) || !valid(s.fov,35,90) || s.columns<2 || s.columns>6)
         throw std::runtime_error("Invalid studio settings");
 }
 StudioSettings ReadStudioSettings(const std::filesystem::path& path) {
-    if (std::filesystem::file_size(path)>8192) throw std::runtime_error("Settings file too large");
+    if (std::filesystem::file_size(path)>32768) throw std::runtime_error("Settings file too large");
     std::ifstream in(path); Json j; in>>j;
     if(j.at("schema").get<int>()!=1) throw std::runtime_error("Unsupported settings schema");
     StudioSettings s{j.at("distance"),j.at("height"),j.at("orbit"),j.at("pitch"),j.at("fov"),j.value("columns",3)};
+    s.presetNameLines=j.value("presetNameLines",0); // old files retain their existing layout
+    s.editorShowNames=j.value("editorShowNames",false);
     s.showNames=j.value("showNames",true); s.showCounts=j.value("showCounts",false); s.language=j.value("language",0); s.allowFreeCamera=j.value("allowFreeCamera",true); s.addMissing=j.value("addMissing",true); s.preferEnchanted=j.value("preferEnchanted",true); s.portraitThumbnails=j.value("portraitThumbnails",false); s.cleanupCompatibility=j.value("cleanupCompatibility",false); s.allowCombatGallery=j.value("allowCombatGallery",true); s.compactGallery=j.value("compactGallery",false); s.reclaimRenamedGeneratedItems=j.value("reclaimRenamedGeneratedItems",false);
     s.uiZoom=NormalizeUiZoom(j.value("uiZoom",1.f));
     s.uiBackgroundOpacity=NormalizeUiBackgroundOpacity(j.value("uiBackgroundOpacity",-1.f));
@@ -177,6 +184,11 @@ StudioSettings ReadStudioSettings(const std::filesystem::path& path) {
     s.tryOnWithWeapons=j.value("tryOnWithWeapons",false);
     s.tryOnRandomHead=j.value("tryOnRandomHead",false);
     s.pauseForBathing=j.value("pauseForBathing",true);
+    s.pauseWhenBodyUnequipped=j.value("pauseWhenBodyUnequipped",false);
+    s.invertPadY=j.value("invertPadY",false);s.invertMouseY=j.value("invertMouseY",true);
+    s.editorIncludeWigs=j.value("editorIncludeWigs",false);s.editorWigSlots=j.value("editorWigSlots",DefaultEditorWigSlots);
+    s.favoritePlugins=j.value("favoritePlugins",std::vector<std::string>{});
+    s.editorRaceOnly=j.value("editorRaceOnly",true);s.editorExcludeOfficial=j.value("editorExcludeOfficial",false);
     s.bathingRecoverySeconds=NormalizeBathingRecoverySeconds(j.value("bathingRecoverySeconds",1.5f));
     s.upscalerCompatibility=j.value("upscalerCompatibility",false);
     s.showEquipmentTools=j.value("showEquipmentTools",true);
@@ -192,7 +204,7 @@ StudioSettings ReadStudioSettings(const std::filesystem::path& path) {
 }
 void WriteStudioSettings(const StudioSettings& s,const std::filesystem::path& path) {
     ValidateSettings(s);
-    Json j={{"schema",1},{"uiZoom",NormalizeUiZoom(s.uiZoom)},{"uiBackgroundOpacity",NormalizeUiBackgroundOpacity(s.uiBackgroundOpacity)},{"distance",s.distance},{"height",s.height},{"orbit",s.orbit},{"pitch",s.pitch},{"fov",s.fov},{"columns",s.columns},{"showNames",s.showNames},{"showCounts",s.showCounts},{"language",s.language},{"allowFreeCamera",s.allowFreeCamera},{"addMissing",s.addMissing},{"reproduceUpgrades",s.reproduceUpgrades},{"skipUpgradePrompt",s.skipUpgradePrompt},{"preferEnchanted",s.preferEnchanted},{"portraitThumbnails",s.portraitThumbnails},{"cleanupCompatibility",s.cleanupCompatibility},{"allowCombatGallery",s.allowCombatGallery},{"compactGallery",s.compactGallery},{"reclaimRenamedGeneratedItems",s.reclaimRenamedGeneratedItems},{"lateral",s.lateral},{"elevation",s.elevation},{"headSlots",s.headSlots},{"startupTab",s.startupTab},{"detachedPreview",s.detachedPreview},{"previewRect",s.previewRect},{"followerTargeting",s.followerTargeting},{"followerTargetingDefaultVersion",1},{"fullOutfitToggle",s.fullOutfitToggle},{"keepTransmogOnEquip",s.keepTransmogOnEquip},{"removeUnspecifiedShield",s.removeUnspecifiedShield},{"clearUnlinkedWeapons",s.clearUnlinkedWeapons},{"replenishAmmo",s.replenishAmmo},{"tryOnFillSlots",s.tryOnFillSlots},{"tryOnMixColors",s.tryOnMixColors},{"tryOnWithWeapons",s.tryOnWithWeapons},{"tryOnRandomHead",s.tryOnRandomHead},{"clearUnspecifiedSpells",s.clearUnspecifiedSpells},{"pauseForBathing",s.pauseForBathing},{"bathingRecoverySeconds",NormalizeBathingRecoverySeconds(s.bathingRecoverySeconds)},{"upscalerCompatibility",s.upscalerCompatibility},{"showEquipmentTools",s.showEquipmentTools},{"hoverVariations",s.hoverVariations}};
+    Json j={{"schema",1},{"editorRaceOnly",s.editorRaceOnly},{"editorExcludeOfficial",s.editorExcludeOfficial},{"invertPadY",s.invertPadY},{"invertMouseY",s.invertMouseY},{"editorIncludeWigs",s.editorIncludeWigs},{"editorWigSlots",s.editorWigSlots},{"favoritePlugins",s.favoritePlugins},{"uiZoom",NormalizeUiZoom(s.uiZoom)},{"uiBackgroundOpacity",NormalizeUiBackgroundOpacity(s.uiBackgroundOpacity)},{"distance",s.distance},{"height",s.height},{"orbit",s.orbit},{"pitch",s.pitch},{"fov",s.fov},{"columns",s.columns},{"showNames",s.showNames},{"presetNameLines",s.presetNameLines},{"editorShowNames",s.editorShowNames},{"showCounts",s.showCounts},{"language",s.language},{"allowFreeCamera",s.allowFreeCamera},{"addMissing",s.addMissing},{"reproduceUpgrades",s.reproduceUpgrades},{"skipUpgradePrompt",s.skipUpgradePrompt},{"preferEnchanted",s.preferEnchanted},{"portraitThumbnails",s.portraitThumbnails},{"cleanupCompatibility",s.cleanupCompatibility},{"allowCombatGallery",s.allowCombatGallery},{"compactGallery",s.compactGallery},{"reclaimRenamedGeneratedItems",s.reclaimRenamedGeneratedItems},{"lateral",s.lateral},{"elevation",s.elevation},{"headSlots",s.headSlots},{"startupTab",s.startupTab},{"detachedPreview",s.detachedPreview},{"previewRect",s.previewRect},{"followerTargeting",s.followerTargeting},{"followerTargetingDefaultVersion",1},{"fullOutfitToggle",s.fullOutfitToggle},{"keepTransmogOnEquip",s.keepTransmogOnEquip},{"removeUnspecifiedShield",s.removeUnspecifiedShield},{"clearUnlinkedWeapons",s.clearUnlinkedWeapons},{"replenishAmmo",s.replenishAmmo},{"tryOnFillSlots",s.tryOnFillSlots},{"tryOnMixColors",s.tryOnMixColors},{"tryOnWithWeapons",s.tryOnWithWeapons},{"tryOnRandomHead",s.tryOnRandomHead},{"clearUnspecifiedSpells",s.clearUnspecifiedSpells},{"pauseForBathing",s.pauseForBathing},{"pauseWhenBodyUnequipped",s.pauseWhenBodyUnequipped},{"bathingRecoverySeconds",NormalizeBathingRecoverySeconds(s.bathingRecoverySeconds)},{"upscalerCompatibility",s.upscalerCompatibility},{"showEquipmentTools",s.showEquipmentTools},{"hoverVariations",s.hoverVariations}};
     std::filesystem::create_directories(path.parent_path());
     auto tmp=path; tmp+=".tmp";
     {std::ofstream out(tmp,std::ios::binary|std::ios::trunc); out.exceptions(std::ios::badbit|std::ios::failbit); out<<j.dump(2); out.close();}

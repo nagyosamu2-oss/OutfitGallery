@@ -1,0 +1,6 @@
+MSVC Release build passed; 88 selected tests passed; TrashVirtualPathSafety excluded.
+Direct checkbox OFF versus left/photo opening-restore regression, no hidden alternative restoration, independent parts, multi-slot removal, Undo/Redo and actual native checkbox dispatch.
+Frozen panel rows, 0.3s exit, photo columns and all game/appearance/input code unchanged.
+Baseline editor-panel-stable-test1 (2.3.8.14), runtime SHA256 01C5F6A201B48994F0AB5286F4B012BFE01B66C926C769AD520BC46E9320DC98; baseline source ZIP byte verified.
+All 585 previous ZIPs unchanged. No game runtime verification, deployment, upload or Git sync.
+DLL SHA256: F0F16AB17F8D7DF1F0CF0CC65AD9E1C0F7213324726E71508A1BAD42A79B8DA9

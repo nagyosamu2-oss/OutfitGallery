@@ -1,0 +1,6 @@
+MSVC Release build passed; 88 selected tests passed; TrashVirtualPathSafety excluded.
+Frozen current/history rows per opening, checked-state/coordinate stability, no duplicate/migrating rows, reopen MRU refresh, native mouse/controller same-row toggles and 0.3s vertical exit.
+MRU recording, gallery columns, opening restore and all game/appearance/input code unchanged.
+Baseline editor-picker-delay-test1 (2.3.8.13), runtime SHA256 42228CC5123549F89B58475D04BC0E67F16AB2F809324749CD1578999B7EB2BA; baseline source ZIP byte verified.
+All 583 previous ZIPs unchanged. No game runtime verification, deployment, upload or Git sync.
+DLL SHA256: ED4F24ACA8629B2736666D2954485AED285B3EB35F9FFBBF92772EF35959B078

@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-manual-clothing-test1 / metadata 2.3.7.2 / 2026-12-02
+MSVC Release build passed; 85 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover manual model selection without predictive race/sex exclusion, official and NPC-only entries, while random candidate filtering remains strict.
+Previous transmog-swap-test2 source matches its source ZIP byte for byte.
+Main browser, game Input hook, editor code, image loaders, appearance hooks, save/load and explicit clear paths retained.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 527 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 84B890AF055D479A665ECDB7C92AF9F61F328F434A08AC0E1D5B5462AB4FF495

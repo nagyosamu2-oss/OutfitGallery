@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-recent-test2 / metadata 2.3.7.15 / 2026-12-03
+MSVC Release build passed; 87 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover equipped-history filtering, retained MRU records, unequip reappearance, controller focus transfer, thinner scrollbar interaction and existing regressions.
+Previous editor-recent-test1 source matches its source ZIP byte for byte.
+Main browser, game Input hook, main toolbar navigation, editor transactions, organizer, weapon assignment, image loaders and appearance hooks retained. Only history projection, right panel focus fallback, editor scrollbar width and tests changed. No engine or world-model changes.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 553 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: CF3BADEEED1A955CB0F77CF6008B01160457085995F2A14704CC38C06B728993

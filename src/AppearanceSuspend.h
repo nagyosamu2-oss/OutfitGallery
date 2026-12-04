@@ -17,7 +17,11 @@ bool ActorHasBathingEffect(Actor* actor,Effect* playerEffect,Effect* followerEff
     auto* target=actor->AsMagicTarget();
     return target && (target->HasMagicEffect(playerEffect) || target->HasMagicEffect(followerEffect));
 }
-enum class AppearancePauseReason : std::uint32_t { Bathing=1u };
+enum class AppearancePauseReason : std::uint32_t { Bathing=1u, EmptyBody=2u };
+// Actual inventory body slot, not the styled biped or a scene/mod-name guess.
+constexpr bool ShouldPauseForEmptyBody(bool enabled,bool readable,bool bodyWorn,bool preview=false) {
+    return enabled && readable && !bodyWorn && !preview;
+}
 constexpr std::uint32_t SetAppearancePauseReason(std::uint32_t mask,std::uint32_t reason,bool pause) {
     return pause?(mask|reason):(mask&~reason);
 }

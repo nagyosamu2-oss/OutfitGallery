@@ -1,0 +1,6 @@
+MSVC Release build passed; 88 selected tests passed; TrashVirtualPathSafety excluded.
+A-B-C-OFF returns to A, empty base, multi-slot conflicts, independent parts, atomic set removal, Undo/Redo, catalog append and hover transaction tests.
+Confirmed rollback accessory-worn-history-test1 (2.3.8.10), runtime SHA256 9DCFBC7D1D7E042CBA00760D48024AC98FADA3C257456050F733F7BB4119A293; baseline source ZIP byte verified.
+Only editor history policy and its tests changed; all engine operations, main gallery, input and serialization unchanged.
+All 577 previous ZIPs unchanged. No game runtime verification, deployment, upload or Git sync.
+DLL SHA256: 7DD55D40369EF957A572D3C3BAB1240A1FA7BAF958ABA4157037BB546610CF89

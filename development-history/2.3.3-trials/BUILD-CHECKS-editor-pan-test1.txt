@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-pan-test1 / metadata 2.3.7.5 / 2026-12-03
+MSVC Release build passed; 86 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+Tests cover vertical camera translation direction, limits, frame-rate independence and neutral arming, equipment ON/OFF label and existing editor/model/pad regressions.
+Previous editor-row-stability-test1 source matches its source ZIP byte for byte.
+Main browser, game Input hook, equipment transactions, image loaders, appearance hooks, save/load and explicit clear paths retained.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 533 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: 9F4C91DFDACAD0FD847F888D4C63740220FAD15733D154DD65A0659B297C239C

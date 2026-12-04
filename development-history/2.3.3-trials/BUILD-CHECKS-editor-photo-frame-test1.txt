@@ -1,0 +1,8 @@
+OutfitGallery 2.3.3-editor-photo-frame-test1 / metadata 2.3.8.9 / 2026-12-04
+MSVC Release build passed; 88 selected tests passed. Existing TrashVirtualPathSafety fixture excluded.
+88 tests passed, including real ImageButton rendering under large theme padding, aligned frame bounds, single yellow priority, same-frame cursor movement and native-outline suppression.
+Previous editor-worn-blue-test1 source matches its source ZIP byte for byte.
+Main browser, game Input hook, main toolbar navigation, editor transactions, organizer, weapon assignment, image loaders and appearance hooks retained. Only editor photo rendering and its tests changed. Main gallery, editor width, engine code, input hooks and transaction state unchanged.
+Exports, packed metadata, changed include/object timestamps and archive contents verified.
+All 573 previous ZIP hashes preserved. No deployment, launch, upload or Git sync.
+DLL SHA256: C78B33ABCD3B97A99B0D20FEC254EF41F321522E3076733C6385DB402EAAF8A0

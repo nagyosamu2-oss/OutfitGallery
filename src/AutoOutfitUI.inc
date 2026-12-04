@@ -126,15 +126,16 @@ void RenderGalleryTitle(bool& opened) {
     const float right=UI::GetContentRegionAvail().x;
     const float gap=UI::GetStyle()->ItemSpacing.x;
     const bool effectiveMode=TargetAppearanceMode(studioFollower?studioActorID.load():0x14);
-    const char* title=effectiveMode?(language==1?"Outfit Gallery | 重ね着":"Outfit Gallery | Transmog"):"Outfit Gallery";
+    const char* title="Outfit Gallery";
     const char* normalLabel=language==1?"通常着替え":"Equip";
     const char* transmogLabel=language==1?"重ね着":"Transmog";
     const char* toolsLabel=EquipmentText("装備取得", "Equipment");
     const float toolsGap=std::max(gap*3.f,UI::GetFontSize()*1.2f);
-    const float toolsWidth=studioFollower?0.f:UI::CalcTextSize(toolsLabel).x+UI::GetStyle()->FramePadding.x*2.f+toolsGap;
+    const char* editLabel=EquipmentText("着替え編集","Edit outfit");
+    const float editWidth=UI::CalcTextSize(editLabel).x+UI::GetStyle()->FramePadding.x*2.f+gap;
+    const float toolsWidth=studioFollower?0.f:editWidth+UI::CalcTextSize(toolsLabel).x+UI::GetStyle()->FramePadding.x*2.f+toolsGap;
     const float modeWidth=UI::CalcTextSize(normalLabel).x+UI::CalcTextSize(transmogLabel).x+UI::GetStyle()->FramePadding.x*4.f+gap+toolsWidth;
-    const float columnsWidth=closeWidth+UiPx(20.f);
-    const float controlsWidth=columnsWidth+buttonWidth+followerWidth+closeWidth+gap*3.f;
+    const float controlsWidth=buttonWidth+followerWidth+closeWidth+gap*2.f;
     const float titleInset=effectiveMode?std::max(2.f,closeWidth*.065f)+UI::GetStyle()->ItemInnerSpacing.x:0.f;
     const float titleWidth=UI::CalcTextSize(title).x+titleInset;
     const bool controlsWrap=titleWidth+gap+controlsWidth>right;
@@ -150,8 +151,9 @@ void RenderGalleryTitle(bool& opened) {
     }
     UI::AlignTextToFramePadding();UI::TextUnformatted(title);
     auto renderModes=[&] {
-        UI::BeginDisabled(saveBusy || command.load()!=0 || verificationTicks.load()!=0 || craftActive);
+        UI::BeginDisabled(saveBusy || command.load()!=0 || verificationTicks.load()!=0 || craftActive || clothingEditorInput);
         if(!effectiveMode) PushSelectedOutfitModeColors();
+        if(studioFollower)FocusGalleryToolbarEntry(!saveBusy && !command.load() && !verificationTicks && !craftActive && !clothingEditorInput);
         if(UI::Button(normalLabel)) command=33;
         if(!effectiveMode) UI::PopStyleColor(3);
         if(UI::IsItemHovered()) UI::SetTooltip("%s",language==1?"手動・自動とも実際に着替えます。自動で適用した重ね着は解除します。手動の重ね着は次の着替えか解除操作まで維持します。":"Manual and automatic outfits equip real items. Clears automatic transmog; manual transmog stays until the next outfit or explicit restore.");
@@ -170,13 +172,18 @@ void RenderGalleryTitle(bool& opened) {
             UI::SameLine(0.f,toolsGap);
             const bool toolsShown=showEquipmentTools;
             if(toolsShown) PushSelectedOutfitModeColors();
+            FocusGalleryToolbarEntry(!saveBusy && !command.load() && !verificationTicks && !craftActive && !clothingEditorInput);
             if(UI::Button(toolsLabel)) {
                 showEquipmentTools=!showEquipmentTools;
-                if(!showEquipmentTools) tryOnCustomVisible=false;
+                
                 SaveSettingsIfDue(true);
             }
             if(toolsShown) UI::PopStyleColor(3);
             if(UI::IsItemHovered()) UI::SetTooltip("%s",EquipmentText("装備取得・おまかせ試着の表示を切り替えます。試着中の装備は維持します。", "Show or hide equipment acquisition and random try-on. Keeps the current try-on outfit."));
+            UI::SameLine();
+            UI::BeginDisabled(!TransmogAvailable() || photoRetakeActive || tryOnInventoryPending);
+            if(UI::Button(editLabel))OpenClothingEditor();
+            UI::EndDisabled();
         }
         UI::EndDisabled();
     };
@@ -184,10 +191,6 @@ void RenderGalleryTitle(bool& opened) {
     const float controlsY=controlsWrap?start.y+closeWidth+gap:start.y;
     const float x=std::max(start.x,start.x+right-controlsWidth);
     UI::SetCursorPos({x,controlsY});
-    if(UI::Button("##titleCycleColumns",{columnsWidth,closeWidth})) {GalleryColumns()=GalleryColumns()==6?2:GalleryColumns()+1;SaveSettingsIfDue(true);}
-    DrawColumnCountIcon(closeWidth);
-    if(UI::IsItemHovered()) {UI::BeginTooltip();UI::Text(Tr("Columns: %d (click to cycle)"),ThumbnailColumns(GalleryColumns(),GalleryPortrait()));UI::TextUnformatted("Back / View");UI::EndTooltip();}
-    UI::SameLine();
     const bool selecting=followerTargeting.load();
     if(selecting) {
         UI::PushStyleColor(UI::ImGuiCol_Button,UI::ImVec4{.55f,.43f,.19f,1.f});

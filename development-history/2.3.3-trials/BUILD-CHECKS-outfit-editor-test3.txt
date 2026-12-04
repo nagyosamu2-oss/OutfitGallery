@@ -1,0 +1,14 @@
+OutfitGallery 2.3.3-outfit-editor-test3 / metadata 2.3.5.4 / 2026-12-01
+
+MSVC Release DLL build passed. 76 selected tests passed. Extended tests check
+equipment-manager metadata applied to accessory/full-set selection, clothing
+category filtering, custom accessory tabs, current gallery column/portrait
+settings, the single-row action bar, LB/RB and LT/RT tab routing. Previous
+history, bounded photo cache, cancellation and window-order tests also pass.
+TrashVirtualPathSafety remains excluded (existing managed-workspace fixture).
+Game/renderer/MO2 input integration is unverified. World-model display deferred.
+
+Exports, packed version, object/header timestamps, immutable baseline comparison,
+licenses, archive CRC/bytes and previous ZIP hashes verified. No deployment,
+game launch, upload or Git sync. No user data, SMF config or icon artwork bundled.
+DLL SHA256: 4503883BF6681EB84498DE72F1AAFC37FADFD9FF3BD5B3A2EA2539FDBC5591C3
