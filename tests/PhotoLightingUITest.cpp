@@ -1,0 +1,137 @@
+#define NOMINMAX
+#include "imgui.h"
+#include "imgui_internal.h"
+#include "PhotoLightingSession.h"
+#include <atomic>
+#include <cassert>
+#include <numbers>
+#include <string>
+#include <vector>
+ImRect lightPresetRect,lightRightRect,finePadRect,fineSliderRect,faceIconRect,masterCheck,mainCheck,faceCheck,facePanelRect;bool fineExpanded{};std::vector<ImRect> faceSwatches;
+float lightingDividerY{};
+namespace UI {
+using namespace ImGui;
+using ::ImGuiCond_FirstUseEver;using ::ImGuiWindowFlags_AlwaysAutoResize;using ::ImGuiWindowFlags_NoCollapse;using ::ImGuiWindowFlags_NoFocusOnAppearing;using ::ImGuiWindowFlags_NoNavInputs;using ::ImGuiColorEditFlags_NoTooltip;using ::ImGuiColorEditFlags_NoInputs;using ::ImGuiColorEditFlags_NoOptions;using ::ImGuiColorEditFlags_NoAlpha;using ::ImDrawList;using ::ImU32;using ::ImVec2;using ::ImGuiCol_ButtonHovered;using ::ImGuiCol_ButtonActive;using ::ImGuiTreeNodeFlags_DefaultOpen;using ::ImGuiCol_Button;using ::ImGuiCol_Text;using ::ImGuiKey_MouseWheelY;
+inline ImGuiIO* GetIO(){return &ImGui::GetIO();}
+inline ImGuiStyle* GetStyle(){return &ImGui::GetStyle();}
+inline void Separator() {
+ ImGui::Separator();lightingDividerY=ImGui::GetItemRectMin().y;
+}
+inline bool Checkbox(const char* label,bool* value) {
+ const bool result=ImGui::Checkbox(label,value);const ImRect rect{ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+ if(std::string(label)=="Lighting enabled")masterCheck=rect;
+ if(std::string(label)=="Main light")mainCheck=rect;
+ if(std::string(label)=="Face light")faceCheck=rect;
+ return result;
+}
+inline bool Button(const char* label,ImVec2 size={}) {
+ const bool result=ImGui::Button(label,size);
+ if(std::string(label)=="Studio white")lightPresetRect={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+ return result;
+}
+inline bool InvisibleButton(const char* label,ImVec2 size,ImGuiButtonFlags flags=0) {
+ const bool result=ImGui::InvisibleButton(label,size,flags);
+ if(std::string(label)=="##photoLightDirection" && ImGui::GetItemRectMin().x>lightRightRect.Min.x)lightRightRect={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+ if(std::string(label)=="##faceSettings")faceIconRect={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+ if(std::string(label)=="##lightPositionPad")finePadRect={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+ return result;
+}
+inline bool CollapsingHeader(const char* label,ImGuiTreeNodeFlags flags=0) {
+ const bool result=ImGui::CollapsingHeader(label,flags);
+ if(std::string(label)=="Fine position")fineExpanded=result;
+ return result;
+}
+inline bool SliderFloat(const char* label,float* value,float lo,float hi,const char* format="%.3f",ImGuiSliderFlags flags=0) {
+ const bool result=ImGui::SliderFloat(label,value,lo,hi,format,flags);
+ if(std::string(label)=="Horizontal (m)")fineSliderRect={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+ return result;
+}
+inline bool ColorButton(const char* label,ImVec4 colour,ImGuiColorEditFlags flags=0,ImVec2 size={}) {
+ const bool result=ImGui::ColorButton(label,colour,flags,size);
+ if(std::string(label)=="##swatch")faceSwatches.emplace_back(ImGui::GetItemRectMin(),ImGui::GetItemRectMax());
+ return result;
+}
+namespace ImDrawListManager {
+ inline void AddRectFilled(ImDrawList* d,ImVec2 a,ImVec2 b,ImU32 c,float r,int f){d->AddRectFilled(a,b,c,r,f);}
+ inline void AddCircle(ImDrawList* d,ImVec2 p,float r,ImU32 c,int n,float t){d->AddCircle(p,r,c,n,t);}
+ inline void AddLine(ImDrawList* d,ImVec2 a,ImVec2 b,ImU32 c,float t){d->AddLine(a,b,c,t);}
+ inline void AddRect(ImDrawList* d,ImVec2 a,ImVec2 b,ImU32 c,float r,int f,float t){d->AddRect(a,b,c,r,f,t);}
+ inline void AddCircleFilled(ImDrawList* d,ImVec2 p,float r,ImU32 c,int n){d->AddCircleFilled(p,r,c,n);}
+ inline void AddText(ImDrawList* d,ImFont* f,float s,ImVec2 p,ImU32 c,const char* t){d->AddText(f,s,p,c,t);}
+}
+}
+namespace ImGuiMCP=UI;
+#define GALLERY_LIGHTING_HEADLESS
+#include "PhotoLightingLayout.h"
+namespace Gallery {
+PhotoLighting::Session photoLighting;std::atomic<bool> showPhotoLighting{},saveBusy{};
+const char* Tr(const char* text){return text;}const char* Label(const char* text){return text;}
+#include "PhotoLightingUI.inc"
+}
+ImVec2 buttonCenter;
+void Frame(float width=600) {
+ lightRightRect={};finePadRect={};fineExpanded=false;faceSwatches.clear();
+ ImGui::NewFrame();ImGui::SetNextWindowPos({0,0});ImGui::SetNextWindowSize({width,950});
+ ImGui::Begin("Lighting",nullptr,ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBringToFrontOnFocus);
+ Gallery::RenderPhotoLightingButton(ImGui::GetFrameHeight());
+ auto a=ImGui::GetItemRectMin(),b=ImGui::GetItemRectMax();buttonCenter={(a.x+b.x)*.5f,(a.y+b.y)*.5f};
+ assert(GImGui->ColorStack.Size==0);
+ if(Gallery::showPhotoLighting) {
+  Gallery::RenderPhotoLightingPanel();assert(fineExpanded && finePadRect.GetWidth()>0);
+  if(width>=600) {assert(mainCheck.Min.x-masterCheck.Max.x>=ImGui::GetStyle().ItemSpacing.x*2.9f);assert(faceCheck.Min.x-mainCheck.Max.x>=ImGui::GetStyle().ItemSpacing.x*2.9f);}
+  if(!faceSwatches.empty())assert(faceSwatches.back().Max.y<fineSliderRect.Min.y);
+  if(width>=400) {assert(lightPresetRect.Min.x>lightRightRect.Max.x);assert(fineSliderRect.Min.x>finePadRect.Max.x);}
+ }
+ ImGui::End();ImGui::Render();assert(GImGui->ColorStack.Size==0);
+}
+void ClickAt(ImVec2 position){auto& io=ImGui::GetIO();io.AddMousePosEvent(position.x,position.y);Frame();io.AddMouseButtonEvent(0,true);Frame();io.AddMouseButtonEvent(0,false);Frame();}
+void Click(){ClickAt(buttonCenter);}
+ImGuiWindow* FaceWindow(){return ImGui::FindWindowByName("Face light (no shadows)###OutfitGalleryPhotoFace");}
+void DragFaceWindow() {
+ auto* window=FaceWindow();assert(window && window->Active);const auto old=window->Pos;
+ const ImVec2 title{old.x+window->Size.x*.5f,old.y+ImGui::GetFontSize()*.5f};
+ auto& io=ImGui::GetIO();io.AddMousePosEvent(title.x,title.y);Frame();io.AddMouseButtonEvent(0,true);Frame();
+ io.AddMousePosEvent(title.x+45,title.y+25);Frame();Frame();io.AddMouseButtonEvent(0,false);Frame();
+ const auto moved=window->Pos;assert(moved.x>old.x+30 && moved.y>old.y+15);
+ Frame(900);Frame();assert(window->Pos.x==moved.x && window->Pos.y==moved.y);
+}
+void CheckFaceReopen() {
+ auto* face=FaceWindow();assert(face && face->Active);
+ auto* gallery=ImGui::FindWindowByName("Lighting");assert(gallery);
+ const auto moved=face->Pos;
+ Gallery::showPhotoLighting=false;Frame();Frame();assert(!face->Active);
+ ImGui::BringWindowToDisplayFront(gallery);
+ assert(ImGui::IsWindowAbove(gallery,face));
+ Gallery::showPhotoLighting=true;Frame();
+ assert(face->Active && ImGui::IsWindowAbove(face,gallery));
+ assert(face->Pos.x==moved.x && face->Pos.y==moved.y);
+ ImGui::FocusWindow(gallery);Frame();
+ assert(GImGui->NavWindow==gallery && ImGui::IsWindowAbove(face,gallery));
+}
+int main() {
+ ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.DisplaySize={1280,1080};io.DeltaTime=1.f/60;
+ unsigned char* pixels;int w,h;io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
+ Gallery::photoLighting.Begin();Frame();Frame();Click();assert(Gallery::showPhotoLighting);assert(Gallery::photoLighting.Read().settings.MainOn());
+ Frame(300);Frame(400);Frame(900);Frame();Click();assert(!Gallery::showPhotoLighting);assert(Gallery::photoLighting.Read().settings.MainOn());
+ Gallery::showPhotoLighting=true;Frame();Frame();
+ auto snapshot=Gallery::photoLighting.Read();auto selected=snapshot.settings;
+ selected.mainEnabled=false;selected.faceEnabled=true;assert(Gallery::photoLighting.Publish(snapshot.revision,selected));
+ Frame();Frame();const auto before=Gallery::photoLighting.Read().settings;
+ assert(faceSwatches.size()==4 && before.FaceOn() && !before.MainOn());
+ const auto* face=FaceWindow();assert(face && face->Pos.y<lightingDividerY);
+ assert(lightingDividerY-face->Pos.y<ImGui::GetFrameHeight()*0.5f);
+ Frame();assert(faceSwatches.size()==4);
+ assert(Gallery::photoLighting.Read().settings.faceEnabled==before.faceEnabled);
+ const auto warm=faceSwatches[1].GetCenter();ClickAt(warm);
+ const auto after=Gallery::photoLighting.Read().settings;assert(after.faceTint==Gallery::PhotoLighting::kWarm);assert(after.tint==before.tint && after.faceEnabled==before.faceEnabled);
+ ClickAt({1100,1000});Frame();assert(faceSwatches.size()==4);Gallery::saveBusy=true;Frame();
+ Gallery::saveBusy=false;ClickAt(masterCheck.GetCenter());
+ assert(!Gallery::photoLighting.Read().settings.FaceOn() && Gallery::photoLighting.Read().settings.faceEnabled);
+ ClickAt(masterCheck.GetCenter());assert(Gallery::photoLighting.Read().settings.FaceOn() && !Gallery::photoLighting.Read().settings.MainOn());
+ ClickAt(faceCheck.GetCenter());Frame();assert(faceSwatches.empty());
+ ClickAt(faceCheck.GetCenter());Frame();assert(faceSwatches.size()==4);
+ DragFaceWindow();
+ CheckFaceReopen();
+ Gallery::photoLighting.Reset();Frame();assert(!Gallery::photoLighting.Read().settings.MainOn());
+ ImGui::DestroyContext();
+}

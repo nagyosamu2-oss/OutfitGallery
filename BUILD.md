@@ -1,4 +1,4 @@
-# Building Outfit Gallery 2.4.0
+# Building Outfit Gallery 2.5.0
 
 Use Windows x64, Visual Studio 2022 Build Tools, CMake/Ninja, and the compatible
 CommonLibSSE-NG 10.1.0 source or static bundle used by this project. Do not switch
@@ -30,7 +30,7 @@ TrashVirtualPathSafety is excluded because its junction fixture is unavailable:
 ctest --test-dir build --output-on-failure -E "^TrashVirtualPathSafety$"
 ```
 
-This selected run contains 88 tests. Run the junction test separately in a suitable
+This selected run contains 90 tests. Run the junction test separately in a suitable
 environment; exclusion is not a success. No software test simulates every actual
 Skyrim equip event, physics combination or runtime. See VALIDATION.md.
 

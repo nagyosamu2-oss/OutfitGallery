@@ -80,3 +80,9 @@ No dependency on Wheeler is introduced.
 ## World-model prototype research
 
 See WORLD-MODEL-RESEARCH.md for primary API and implementation references. The preview modules are project-authored under the existing GPL-3.0 license; no additional source files, models or artwork from those projects are redistributed.
+
+## Integrated photo lighting
+
+`src/PhotoLighting.cpp`, `src/PhotoLighting.h` and `src/PhotoLightingLayout.h` are adapted from Screenshot Lighting Assistant, copyright (c) 2026 kota (@kotaSkyrim), GPL-3.0-or-later. The circular diagram and face-light controls originate from that project's UI.cpp and LightVisual.h. Original notices are retained; the full licence is `LICENSES/ScreenshotLightingAssistant-GPL-3.0.txt`.
+
+Source: <https://github.com/Kota-NoS/ScreenshotLightingAssistant>. Gallery adds master power and independent light selections, a game-thread settings bridge, capture synchronization and a movable face-light settings window. No standalone Screenshot Lighting Assistant DLL is bundled or required.

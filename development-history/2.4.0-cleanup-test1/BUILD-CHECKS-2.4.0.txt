@@ -1,0 +1,15 @@
+Outfit Gallery 2.4.0 / 2026-12-04
+MSVC Release configure/build succeeded; 88 selected tests passed, 0 failed.
+TrashVirtualPathSafety excluded due to the managed-workspace junction fixture limitation; not counted passing.
+SKSE exports Load/Query/Version verified; packed metadata 0x02040000 verified.
+Implementation and tests match user-confirmed outfit-unselect-weapons-test1 (2.3.9.3).
+Only main.cpp release labels/metadata and CMake project version changed in code/build inputs.
+Gold apply-text experiment excluded; original editor UI byte-identical to baseline.
+INI, assets, translations, dependencies and all tests byte-identical to baseline.
+Baseline source archive byte verified; fresh native and test objects verified.
+Baseline runtime SHA256: 1EC6C7C8BC6191740763A7CBA8BA1A4C8316AF4CF00A84DDB573DD0094AE79E1
+All 597 previous ZIPs preserved unchanged.
+Runtime excludes historical trials, user data, logs/saves, test executables and SMF settings.
+Gameplay confirmations apply to the baseline; release-labelled DLL has not had a separate game run.
+No deployment, game launch, public upload, publication or Git synchronization.
+DLL SHA256: C66952C1000B928107F2C2650BB11CDF46A4C086E5D08C4079682C233EEC9324

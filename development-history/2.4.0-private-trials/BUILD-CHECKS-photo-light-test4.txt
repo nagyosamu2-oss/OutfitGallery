@@ -1,0 +1,3 @@
+MSVC Release build succeeded; 94 selected tests passed. Excluded: TrashVirtualPathSafety.
+DLL metadata 2.4.0.7; in-game lighting confirmation pending.
+DLL SHA256: 6361EE72ECD8ED5CEDB20F461C3BA6A31225AC90F5371F9977D4417B546B24BB

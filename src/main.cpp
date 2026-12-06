@@ -1,3 +1,5 @@
+#include "SmoothCamHandshake.h"
+#include "GallerySearch.h"
 #include "ClothingCandidateFilter.h"
 #include "ClothingSort.h"
 #include "ClothingHoverPreview.h"
@@ -75,6 +77,8 @@
 #include "ActivePluginLookup.h"
 #include "StudioSafety.h"
 #include "PhotoPause.h"
+#include "PhotoLightingSession.h"
+#include "PhotoLightingLayout.h"
 #include "PreviewPauseGesture.h"
 #include "StudioMovement.h"
 #include "HoldButton.h"
@@ -96,7 +100,7 @@
 
 using namespace REL::literals;
 SKSEPluginInfo(
-    .Version = "2.4.0"_v,
+    .Version = "2.5.0.0"_v,
     .Name = "OutfitGallery",
     .Author = "Outfit Gallery contributors",
     // SKSE's final component is the store identifier: GOG is 1, not 0.
@@ -123,6 +127,9 @@ std::atomic<bool> upscalerCompatibility{}; // persisted option, applied on the n
 // Requests cross from render UI to the existing game-thread tick.
 std::atomic<bool> photoPauseRequested{}, photoTimeFrozen{}, photoPauseOwned{};
 PhotoPause photoPause; // game-thread only; never persisted
+PhotoLighting::Session photoLighting;
+PhotoLighting::CaptureGate photoLightingCapture;
+std::atomic<bool> showPhotoLighting{};
 unsigned captureDelay{}; // render-thread only, lets the last camera edit reach the game
 const StudioSettings initialCamera{};
 std::string startupTab=initialCamera.startupTab;
@@ -396,6 +403,9 @@ void Release() {
 // Game-thread only. Also called before a save is loaded so no previous-session
 // camera snapshot is ever applied to the newly loaded game.
 void Close() {
+    photoLighting.Reset();
+    PhotoLighting::Stop();
+    showPhotoLighting=false;
     WorldModel::ClearRequest();
     UpdateEditorMenuVisibility(false);
     if(active)LogWeaponModels(RE::PlayerCharacter::GetSingleton(),"close-before-camera");
@@ -468,10 +478,32 @@ bool AcquireStudioHeadtracking() {
     return true;
 }
 
+SmoothCamHandshake smoothHandshake;
+bool RegisterSmoothCamListener() {
+    return smoothHandshake.RegisterOnce([] {
+        const bool registered=SmoothCamAPI::RegisterInterfaceLoaderCallback(SKSE::GetMessagingInterface(), [](void* api, SmoothCamAPI::InterfaceVersion v) {
+            const bool accepted=api && v==SmoothCamAPI::InterfaceVersion::V3;
+            if (accepted) smooth=static_cast<SmoothCamAPI::IVSmoothCam3*>(api);
+            SKSE::log::info("OG-SMOOTHCAM-RETRY1 callback version={} nonnull={} accepted={}",static_cast<unsigned>(v),api!=nullptr,accepted);
+        });
+        SKSE::log::info("OG-SMOOTHCAM-RETRY1 listener registered={}",registered);
+        return registered;
+    });
+}
+bool EnsureSmoothCamAPI(const char* phase) {
+    return smoothHandshake.Ensure(GetModuleHandleW(L"SmoothCam.dll")!=nullptr,GetTickCount64(),
+        [] { return RegisterSmoothCamListener(); },
+        [] { return SmoothCamAPI::RequestInterface(SKSE::GetMessagingInterface()); },
+        [] { return smooth!=nullptr; },
+        [phase](unsigned attempt,bool listening,bool dispatched,bool acquired) {
+            SKSE::log::info("OG-SMOOTHCAM-RETRY1 phase={} attempt={} listening={} dispatched={} acquired={}",phase,attempt,listening,dispatched,acquired);
+        });
+}
+
 bool Acquire() {
     const auto handle = SKSE::GetPluginHandle();
     if (GetModuleHandleW(L"SmoothCam.dll")) {
-        if (!smooth) { SetStatus("SmoothCam is installed but its API is unavailable."); return false; }
+        if (!EnsureSmoothCamAPI("open")) { SetStatus("SmoothCam is installed but its API is unavailable."); return false; }
         auto result = smooth->RequestCameraControl(handle);
         if (result != SmoothCamAPI::APIResult::OK && result != SmoothCamAPI::APIResult::AlreadyGiven) {
             SetStatus(std::format("SmoothCam did not grant control ({})", static_cast<int>(result))); return false;
@@ -585,6 +617,7 @@ void Open() {
         saved.hidAllMenus = true;
         SKSE::log::info("HUD1 mode=all-menus");
     }
+    photoLighting.Begin();
     active = true;
     ResetGalleryPadInput("open");
     ++studioOpenSerial;
@@ -604,6 +637,7 @@ std::vector<std::uint32_t> verificationRemovalIDs;
 bool verificationRemoving{}; // manual accessory removal
 bool autoVerifying{}; // game thread only
 void AutoVerificationDone(bool ok);
+#include "EquipmentRemovalVerification.inc"
 void VerifyEquipment(bool immediate=false) {
     if(!verificationTicks) return;
     if((autoVerifying && (OStimBlocksAutomatic(RE::PlayerCharacter::GetSingleton()) || BodyEquipmentPauseRequested(RE::PlayerCharacter::GetSingleton()))) || FollowerAutoVerificationBlocked(verificationActor.get().get()) || BathingBlocksEquipment(verificationActor.get().get())) {
@@ -616,19 +650,7 @@ void VerifyEquipment(bool immediate=false) {
     try {
         auto actor=verificationActor.get();
         if(!actor || !actor->Get3D() || actor->IsDisabled() || actor->IsDead()) {verificationTicks=0; AutoVerificationDone(false); return;}
-        if(verificationRemoving) {
-            if(verificationRemovalIDs.empty()?AccessoriesRemoved(actor.get(),verificationTarget):EquipmentIDsRemoved(actor.get(),verificationRemovalIDs)) {
-                verificationTicks=0;verificationRemoving=false;
-                RefreshFollowerAfterAccessoryRemoval(actor.get());
-                SetStatus(std::string("Equipment set removed.")+(!autoVerifying?weaponReturnNotice:std::string{}));
-                AutoVerificationDone(true);
-            } else if(due) {
-                verificationTicks=0;verificationRemoving=false;
-                SetStatus(std::string("Some equipment could not be removed.")+(!autoVerifying?weaponReturnNotice:std::string{}));
-                AutoVerificationDone(false);
-            }
-            return;
-        }
+        if(VerifyEquipmentRemoval(actor.get(),due)) return;
         std::string skipped;
         std::string omitted;
         const auto available=AvailableEnchantmentPreset(actor.get(),AvailableEquipmentPreset(verificationTarget,&skipped),verificationPrefer,&omitted);
@@ -1043,6 +1065,15 @@ void Tick() {
     camera->translationInput = {};
     camera->zoomInput = 0;
     cameraCentered=centered;
+    photoLighting.Apply([](const PhotoLighting::Settings& settings) {
+        const auto target=studioActor.get();
+        const auto result=PhotoLighting::Update(target.get(),settings);
+        if(result.status!=PhotoLighting::Status::Updated && result.status!=PhotoLighting::Status::Off) {
+            PhotoLighting::Stop();
+            SKSE::log::warn("OG-PHOTO-LIGHT stopped status={}",static_cast<int>(result.status));
+        }
+        return result;
+    });
 }
 
 void QueueTick() {
@@ -1085,7 +1116,9 @@ void __stdcall OnFrame(SKSEMenuFramework::Model::EventType event) {
             SetStatus(std::string("Preview disabled: ")+e.what());
         }
     } else if(!detachedPreview) ResetLivePreview();
-    if (captureDelay && previewSettled>=3 && --captureDelay == 0 && active) {
+    const auto lightSnapshot=photoLighting.Read();
+    const bool lightSettled=photoLightingCapture.Observe(lightSnapshot.revision,lightSnapshot.applied);
+    if (captureDelay && previewSettled>=3 && lightSettled && --captureDelay == 0 && active) {
         try {
             const auto file = CapturePortrait(detachedPreview.load(),photoRetakeActive.load());
             if(photoRetakeActive) {
@@ -1207,6 +1240,7 @@ void RenderPhotoPauseButton(const char* id,float side) {
     UI::EndDisabled();
     if(UI::IsItemHovered(UI::ImGuiHoveredFlags_AllowWhenDisabled)) UI::SetTooltip("%s",Tr(frozen && !owned?"Time is already paused by another feature.":"Pause or resume the game. You can also double-click the right-hand viewing area."));
 }
+#include "PhotoLightingUI.inc"
 void RenderCameraSlots(bool retakeColumns=false) {
     UI::BeginDisabled(saveBusy);
     // A font-independent settings toggle keeps the toolbar compact in both languages.
@@ -1244,8 +1278,13 @@ void RenderCameraSlots(bool retakeColumns=false) {
             } else SetStatus("Empty camera slot: "+std::to_string(n+1));
         }
     }
-    // Font-independent play/pause glyph, next to camera preset 7.
-    if(UI::GetWindowPos().x+UI::GetWindowWidth()-UI::GetStyle()->WindowPadding.x-UI::GetItemRectMax().x>side+UI::GetStyle()->ItemSpacing.x) UI::SameLine();
+    // Separate camera, lighting and pause controls, wrapping instead of clipping.
+    const auto nextGroup=[side] {
+        const float gap=UI::GetStyle()->ItemSpacing.x*2.f;
+        if(UI::GetWindowPos().x+UI::GetWindowWidth()-UI::GetStyle()->WindowPadding.x-UI::GetItemRectMax().x>side+gap) UI::SameLine(0,gap);
+    };
+    nextGroup(); RenderPhotoLightingButton(side);
+    nextGroup();
     RenderPhotoPauseButton("##photoPause",side);
     if(retakeColumns) {
         const float width=side+20.f;
@@ -1420,7 +1459,7 @@ void __stdcall RenderStudio() {
     static char name[160]{};
     UpdatePadFrame();
     const bool toolbarPopup=UI::IsPopupOpen(nullptr,UI::ImGuiPopupFlags_AnyPopupId);
-    const bool toolbarOwner=!clothingEditorInput && !photoRetakeActive && !organizer.active && !WeaponAssignment::open && !autoPanel && !NeedsUpgradePrompt();
+    const bool toolbarOwner=!showPhotoLighting && !clothingEditorInput && !photoRetakeActive && !organizer.active && !WeaponAssignment::open && !autoPanel && !NeedsUpgradePrompt();
     const bool toolbarCanSwitch=toolbarOwner && !toolbarPopup && !galleryToolbar.popupOpen && !saveBusy && !command.load() && !verificationTicks && !craftActive && !bindingMode && !helpOpen && (!UI::GetIO()->WantTextInput || galleryToolbar.toolbar);
     const bool r3Available=!SinglePadShortcut(128,gamepadHotkey,gamepadSubkeys[0]) && !SinglePadShortcut(128,autoGamepad,gamepadSubkeys[1]) && gamepadSubkeys[0]!=128 && gamepadSubkeys[1]!=128 && capturePads[0]!=128 && capturePads[1]!=128 && capturePads[2]!=128;
     const bool toolbarShoulder=(framePadEdges&GalleryToolbarNavigation::Shoulders)!=0;
@@ -1463,7 +1502,7 @@ void __stdcall RenderStudio() {
     bool opened = true;
     const bool assignmentFrame=WeaponAssignment::open;
     if(uiBackgroundOpacity>=0.f) UI::SetNextWindowBgAlpha(NormalizeUiBackgroundOpacity(uiBackgroundOpacity));
-    if (UI::Begin("Outfit Gallery", &opened, GalleryToolbarWindowFlags(UI::ImGuiWindowFlags_NoResize | UI::ImGuiWindowFlags_NoMove | UI::ImGuiWindowFlags_NoCollapse | UI::ImGuiWindowFlags_NoNavInputs | UI::ImGuiWindowFlags_NoTitleBar | UI::ImGuiWindowFlags_NoScrollbar | UI::ImGuiWindowFlags_NoScrollWithMouse | ClothingEditorBackgroundFlags(clothingEditorInput)))) {
+    if (UI::Begin("Outfit Gallery", &opened, GalleryToolbarWindowFlags(UI::ImGuiWindowFlags_NoResize | UI::ImGuiWindowFlags_NoMove | UI::ImGuiWindowFlags_NoCollapse | UI::ImGuiWindowFlags_NoNavInputs | UI::ImGuiWindowFlags_NoTitleBar | UI::ImGuiWindowFlags_NoScrollbar | UI::ImGuiWindowFlags_NoScrollWithMouse | ClothingEditorBackgroundFlags(clothingEditorInput || showPhotoLighting)))) {
         if(assignmentFrame) {
             UI::TextUnformatted("Outfit Gallery"); UI::SameLine();
             if(UI::Button(Tr("Close")))opened=false;
@@ -1595,7 +1634,7 @@ void __stdcall RenderStudio() {
         UI::BeginDisabled(clothingEditorInput);RenderEquipmentRemoval(compactRemoval);UI::EndDisabled();
         }
         if(clothingEditorInput)clothingEditorTop=UI::GetCursorScreenPos().y;
-        if (showEquipmentTools && !autoPanel && !photoRetakeActive && !studioFollower && !clothingEditorInput) RenderRandomTryOn();
+        if (showEquipmentTools && !showPhotoLighting && !autoPanel && !photoRetakeActive && !studioFollower && !clothingEditorInput) RenderRandomTryOn();
         EndGalleryToolbarControls();
         std::string text, image;
         { std::scoped_lock lock(statusMutex); text = status; image = lastImage; }
@@ -1603,10 +1642,11 @@ void __stdcall RenderStudio() {
         UI::Separator();
         if(autoPanel) UI::TextWrapped("%s",Tr("Select or drag a photo to assign it. Clicking photos here does not equip them."));
         UI::PushStyleVar(UI::ImGuiStyleVar_DisabledAlpha,1.f);
-        UI::BeginDisabled(photoRetakeActive);
+        UI::BeginDisabled(photoRetakeActive && !showPhotoLighting);
         // A that opened another controller must not become its first action.
         if(galleryToolbar.toolbar && (compactOrganizeRequested || clothingEditorInput || autoPanel))framePadEdges=framePadRepeat=0;
-        if(!clothingEditorInput) RenderBrowser(addMissing);
+        if(showPhotoLighting) {framePadEdges=framePadRepeat=0;RenderPhotoLightingPanel();}
+        else if(!clothingEditorInput) RenderBrowser(addMissing);
         else captureAllowed=false;
         UI::EndDisabled();
         UI::PopStyleVar();
@@ -1620,7 +1660,8 @@ void __stdcall RenderStudio() {
         return;
     }
     if(organizerFrame) return; // Modal owns Escape/pad and hides the preview/auto panel.
-    RenderTryOnDialogs();
+    // Lighting temporarily occupies the editor's left area without ending its session.
+    if(!showPhotoLighting)RenderTryOnDialogs();
     if(helpOpen) {
         UI::SetNextWindowSize({screen.x*.40f,screen.y*.60f},UI::ImGuiCond_FirstUseEver);
         if(UI::Begin(Label("Help"),&helpOpen,UI::ImGuiWindowFlags_NoCollapse)) {
@@ -1767,7 +1808,7 @@ void __stdcall RenderStudio() {
 void __stdcall RenderSettings() {
     ProcessCapturedHotkey();
     RenderHotkeys();
-    UI::TextUnformatted("Outfit Gallery 2.4.0");
+    UI::TextUnformatted("Outfit Gallery 2.5.0");
     UI::TextWrapped(Tr("Close this menu and press the configured hotkey (default F8) while standing in a safe open area."));
     UI::TextUnformatted(Tr("F9 in the studio saves a photo and equipment. Click a preset photo to apply."));
     UI::Text(Tr("SmoothCam API: %s / TDM API: %s"), smooth ? "ready" : "not available", tdm ? "ready" : "not available");
@@ -1920,15 +1961,14 @@ void Message(SKSE::MessagingInterface::Message* message) {
     if (!message) return;
     switch (message->type) {
     case SKSE::MessagingInterface::kPostLoad:
-        (void)SmoothCamAPI::RegisterInterfaceLoaderCallback(SKSE::GetMessagingInterface(), [](void* api, SmoothCamAPI::InterfaceVersion v) {
-            if (v == SmoothCamAPI::InterfaceVersion::V3) smooth = static_cast<SmoothCamAPI::IVSmoothCam3*>(api);
-        });
+        if (GetModuleHandleW(L"SmoothCam.dll")) (void)RegisterSmoothCamListener();
         if (GetModuleHandleW(L"TrueDirectionalMovement.dll")) tdm = static_cast<TDM_API::IVTDM2*>(TDM_API::RequestPluginAPI(TDM_API::InterfaceVersion::V2));
         break;
     case SKSE::MessagingInterface::kPostPostLoad:
-        (void)SmoothCamAPI::RequestInterface(SKSE::GetMessagingInterface());
+        (void)EnsureSmoothCamAPI("post-post-load");
         break;
     case SKSE::MessagingInterface::kDataLoaded: {
+        (void)EnsureSmoothCamAPI("data-loaded");
         InstallTransmog();
         LoadExternalTranslation();
         RegisterManagedItemEvents();
@@ -2024,9 +2064,9 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     spdlog::set_default_logger(logger);
     spdlog::set_level(spdlog::level::info);
     spdlog::flush_on(spdlog::level::info);
-    SKSE::log::info("OutfitGallery release=2.4.0; equipment acquisition, random try-on, customization and reroll; 2.0.1 compatibility fixes retained");
+    SKSE::log::info("OutfitGallery release=2.5.0; equipment acquisition, random try-on, customization and reroll; 2.0.1 compatibility fixes retained");
     const auto dllVersion=SKSEPlugin_Version.GetVersion();
-    SKSE::log::info("OutfitGallery DLL metadata={}.{}.{}.{} (release 2.4.0)",dllVersion[0],dllVersion[1],dllVersion[2],dllVersion[3]);
+    SKSE::log::info("OutfitGallery DLL metadata={}.{}.{}.{} (release 2.5.0)",dllVersion[0],dllVersion[1],dllVersion[2],dllVersion[3]);
     const auto runtime=skse->RuntimeVersion();
     const auto supported=SKSEPlugin_Version.GetRuntimeCompatibility().GetCompatibleRuntimeVersions();
     if(std::none_of(supported.begin(),supported.end(),[&](const auto& version){return static_cast<REL::Version>(version)==runtime;})) {
@@ -2041,8 +2081,8 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     Gallery::saveHotkey = GetPrivateProfileIntW(L"Input", L"SaveHotkey", 67, ini.c_str());
     Gallery::captureKeys[0]=Gallery::saveHotkey;
     Gallery::gamepadHotkey = GetPrivateProfileIntW(L"Input", L"GamepadHotkey", 32, ini.c_str());
-    SKSE::log::info("OutfitGallery 2.4.0");
-    SKSE::log::info("OutfitGallery 2.4.0 (CommonLib 10.1.0); runtime {}; key={}", runtime.string(), Gallery::hotkey.load());
+    SKSE::log::info("OutfitGallery 2.5.0");
+    SKSE::log::info("OutfitGallery 2.5.0 (CommonLib 10.1.0); runtime {}; key={}", runtime.string(), Gallery::hotkey.load());
     return SKSE::GetMessagingInterface()->RegisterListener(Gallery::Message);
 }
 

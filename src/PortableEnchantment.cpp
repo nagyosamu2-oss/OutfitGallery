@@ -33,9 +33,24 @@ Json Encode(RE::EnchantmentItem* enchant,std::uint16_t charge,bool temporary,flo
  return Json::array({1,effects,d.costOverride,d.flags.underlying(),static_cast<int>(d.castingType),d.chargeOverride,static_cast<int>(d.delivery),static_cast<int>(d.spellType),std::bit_cast<std::uint32_t>(d.chargeTime),FormKey(d.baseEnchantment),FormKey(d.wornRestrictions),charge,temporary,std::bit_cast<std::uint32_t>(health)});
 }
 }
-std::string CapturePortableEnchantment(RE::ExtraDataList* extra) {
+std::string CapturePortableEnchantment(RE::ExtraDataList* extra,RE::TESBoundObject* source) {
  if(!extra || !extra->HasType<RE::ExtraEnchantment>())return {};
- auto text=EnchantmentSignature(extra);auto j=EnchantProbe::ParseSignature(text);return j.dump();
+ Json diagnostic;
+ const auto text=EnchantmentSignature(extra,&diagnostic);
+ try {
+  diagnostic["captureStage"]="recipe-validation";
+  auto j=EnchantProbe::ParseSignature(text);return j.dump();
+ } catch(const std::exception& error) {
+  auto* file=source?source->GetFile(0):nullptr;
+  diagnostic["itemForm"]=source?source->GetFormID():0;
+  diagnostic["itemName"]=source && source->GetName()?source->GetName():"";
+  diagnostic["itemPlugin"]=file?file->GetFilename():"";
+  diagnostic["recipeBytes"]=text.size();
+  diagnostic["error"]=error.what();
+  if(!text.empty())diagnostic["recipe"]=Json::parse(text,nullptr,false);
+  SKSE::log::error("OG-ENCHANT-DIAG1 {}",diagnostic.dump());
+  throw; // Diagnostic only: retain the original rejection and save behavior.
+ }
 }
 void ValidatePortableEnchantmentReferences(const std::string& text) {
  const auto signature=EnchantProbe::ParseSignature(text);

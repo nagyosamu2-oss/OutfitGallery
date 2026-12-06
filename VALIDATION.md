@@ -1,31 +1,11 @@
-# Validation — Outfit Gallery 2.4.0
+# Outfit Gallery 2.5.0 validation
 
-Baseline: OutfitGallery-2.3.3-outfit-unselect-weapons-test1, DLL metadata 2.3.9.3.
-The user confirmed editor controls, history, locks, opening-state comparisons,
-direct OFF, footer help and linked-weapon return in game. The gold apply-text
-trial was rejected and is not included. All implementation and tests match the
-confirmed baseline; only main.cpp release labels/metadata and the CMake project
-version change. Documentation and packaging are updated for release.
+Release baseline: user-confirmed 2.4.0-photo-light-test6 (DLL 2.4.0.9). Release changes are version identifiers and documentation/packaging only. Game logic is unchanged. Equipment.cpp, ManagedItems.cpp, PortableEnchantment.cpp, EnchantmentSignature.h, SmoothCamHandshake.h, EquipmentRemovalVerification.inc, GallerySearch.h and all lighting modules must remain byte-identical to that baseline.
 
-A fresh MSVC Release build and 88 selected tests are required before packaging.
-TrashVirtualPathSafety is excluded because its junction fixture is unavailable
-in this managed workspace; exclusion is not a pass. Tests cover actual ImGui
-editor controls and popup/input ownership, fixed history rows, photo frames,
-preview and restore timing, sort/thumbnail shortcuts, lock/slot policies,
-original-weapon return state, prior weapon/spell/launcher behavior and rendering.
+MSVC Release build and 94 selected tests must pass before packaging. TrashVirtualPathSafety is excluded because of the existing environment/fixture limitation, not counted passing. PE exports and DLL version 2.5.0.0 are checked, along with runtime paths, licence files, archive integrity and matching source.
 
-Gameplay confirmations apply to the baseline trial, not to a separate run of
-the release-labelled DLL. The primary gameplay environment is Steam 1.6.1170.
-Other accepted runtimes and modlists were not equally tested. GOG and the added
-1.5.97 native-hair bridge path remain gameplay-unverified. FSMP bridge checks
-target exact measured 4.1.1 AVX binaries, not every FSMP build.
+Gameplay evidence: the user reported all seven initial lighting checks passed (individual controls, paused changes/saved photo, panel closing/retakes, player/followers, close/load cleanup and other-mod light preservation), then confirmed test6 was fully functional. Cleanup was externally confirmed on Skyrim 1.5.97; SmoothCam recovery on 1.6.1170 with SmoothCam 1.8.1. These reports do not establish coverage for every accepted runtime or modlist. GOG remains untested.
 
-Packaging checks baseline source-archive bytes, unchanged implementation/tests,
-default INI/assets/translations, fresh objects, SKSE exports, packed metadata,
-ZIP contents/CRC and hashes of all previous archives. The runtime ZIP excludes
-trial history, test binaries, user photos/presets/settings, logs, saves, SMF
-configuration and third-party mod artwork. Historical notes are source-only.
+Outfit-name ASCII case-insensitive search is covered by automated tests; a separate explicit in-game report for search has not been recorded. Runtime documentation placement is archive-verified. The release-labelled rebuild itself is not separately launched in Skyrim here; it preserves the tested code.
 
-This preparation does not deploy, launch Skyrim, upload, publish or sync Git.
-See BUILD-CHECKS-2.4.0.txt and the external SHA256 file for the completed build
-and archive checks.
+The enchantment save issue is unresolved and awaiting diagnostic evidence. Diagnostic logging is retained without relaxing validation or claiming a fix. Conditional effects and other unsupported data may still prevent saving. Existing generated-item ownership/protection and serialized data formats are unchanged.

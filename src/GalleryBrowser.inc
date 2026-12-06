@@ -578,7 +578,7 @@ void RenderBrowser(bool& addMissing) {
         if(deleted!=(category=="#trash")) return true;
         if(!CollectionFits(p.slotMask,category,p.accessories,library,p.weapons)) return true;
         if(!category.empty() && !category.starts_with("#") && (it==library.labels.end() || std::find(it->second.categories.begin(),it->second.categories.end(),category)==it->second.categories.end())) return true;
-        return search[0] && p.name.find(search)==std::string::npos;
+        return search[0] && !ContainsAsciiCaseInsensitive(p.name,search);
     });
     if(missingCheckMode && !missingCheckPending && missingCheckError.empty()) MissingPresetsFirst(cards,missingResults);
     if(autoPanel && AutoRandom::NormalTab(library,category)) {

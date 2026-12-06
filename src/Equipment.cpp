@@ -137,7 +137,7 @@ Preset SnapshotEquipment(RE::Actor* actor, std::uint32_t slotMask, bool remember
         if(rememberEnchanted && entry->extraLists) {
             RE::ExtraDataList* worn=nullptr; unsigned countWorn=0;
             for(auto* e:*entry->extraLists) if(e && (e->HasType<RE::ExtraWorn>() || e->HasType<RE::ExtraWornLeft>())) {worn=e; ++countWorn;}
-            if(countWorn==1) {p.items.back().preferred=RememberEnchanted(actor,worn);p.items.back().smithing=RememberSmithing(actor,worn);p.items.back().enchantment=CapturePortableEnchantment(worn);}
+            if(countWorn==1) {p.items.back().preferred=RememberEnchanted(actor,worn);p.items.back().smithing=RememberSmithing(actor,worn);p.items.back().enchantment=CapturePortableEnchantment(worn,obj);}
         }
     }
     if(p.items.empty()) {
@@ -159,7 +159,7 @@ Preset SnapshotAccessories(RE::Actor* actor, bool rememberEnchanted, bool rememb
         if(rememberEnchanted && data.second->extraLists) {
             RE::ExtraDataList* worn=nullptr; unsigned countWorn=0;
             for(auto* e:*data.second->extraLists) if(e && (e->HasType<RE::ExtraWorn>() || e->HasType<RE::ExtraWornLeft>())) {worn=e; ++countWorn;}
-            if(countWorn==1) {p.items.back().preferred=RememberEnchanted(actor,worn);p.items.back().smithing=RememberSmithing(actor,worn);p.items.back().enchantment=CapturePortableEnchantment(worn);}
+            if(countWorn==1) {p.items.back().preferred=RememberEnchanted(actor,worn);p.items.back().smithing=RememberSmithing(actor,worn);p.items.back().enchantment=CapturePortableEnchantment(worn,obj);}
         }
     }
     if(p.items.empty()) throw std::runtime_error("No equipped accessories to save.");
@@ -532,7 +532,7 @@ void RememberSelectedEnchanted(RE::Actor* actor,Preset& selected,bool remember) 
             RE::ExtraDataList* worn=nullptr;unsigned count=0;
             for(auto* extra:*entry->extraLists) if(extra && (extra->HasType<RE::ExtraWorn>() || extra->HasType<RE::ExtraWornLeft>())) {worn=extra;++count;}
             if(count!=1) throw std::runtime_error("Worn equipment identity is ambiguous.");
-            if(remember) {item.preferred=RememberEnchanted(actor,worn);item.smithing=RememberSmithing(actor,worn);item.enchantment=CapturePortableEnchantment(worn);}
+            if(remember) {item.preferred=RememberEnchanted(actor,worn);item.smithing=RememberSmithing(actor,worn);item.enchantment=CapturePortableEnchantment(worn,object);}
             else if(worn->HasType<RE::ExtraEnchantment>()) {item.preferred.custom=true;item.preferred.signature=EnchantmentSignature(worn);}
         }
     }

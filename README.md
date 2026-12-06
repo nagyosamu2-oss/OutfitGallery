@@ -1,22 +1,14 @@
-# Outfit Gallery 2.4.0
+# Outfit Gallery 2.5.0
 
-## Changes since 2.3.3
+## Changes since 2.4.0
 
-- Added an outfit editor: combine parts from equipment plugins, saved full outfits, headgear and accessories. Confirm as actual equipment in normal mode or as appearance in transmog mode; cancel restores the opening state.
-- Pausing on an equipment candidate shows its world model in a small preview. Added right-stick rotation of the live character preview, separate gamepad/right-drag Y inversion, favorite plugins and wig-candidate filtering for Same outfit set.
-- Keep using the character/live-preview controls while editing, and capture/register the current combination without finishing the edit. A brief photo-card preview appears on the left after an editor capture.
-- Sort equipment by default, body part, slot or name. Same outfit set collects candidates from the defining and overriding plugins used by the current combination.
-- Added Hover preview, OFF by default: pause on a candidate for about 0.3 seconds to try it temporarily; click/A confirms. Moving outside the left menu restores the confirmed look, while moving to the character/live preview keeps the temporary look for camera adjustments.
-- Added current-equipment checkboxes and selection history. Rows stay in place while the panel is open; only checkmarks change. Reopening refreshes the sections and order.
-- Added equipment locks: right-click a worn part, or press Left within the equipment list, to prevent same-slot replacement. Explicitly unchecking it in the right panel is still allowed.
-- Repeating a selection in the left catalog compares against the opening combination instead of stepping back through intermediate choices. Unchecking current equipment on the right removes that part directly.
-- Headgear/accessory photo pickers close after about 0.3 seconds outside the upper/lower bounds of the left area, while allowing right-side preview controls. Right-click/B also goes back. Thumbnail sizing shares the main Gallery preference.
-- Improved photo feedback: worn headgear/accessories use blue, with yellow taking priority under the cursor. Fixed editor frame alignment and history-panel clicks.
-- Added editor gamepad controls and concise footer [?] help, plus an illustrated first-use blur-setting guide.
-- Improved overly restrictive manual equipment/appearance checks, starting edits while wearing slotless functional items, and model refreshes during changes. This does not add missing race/sex models to equipment mods.
-- Added optional Pause transmog while body equipment (slot 32) is absent. It defaults OFF; when enabled, it suspends transmog, automatic outfits and outfit maintenance while actual body equipment is missing. Temporary try-on looks are excluded.
-- Added a Skyrim 1.5.97 path for the native-hair physics bridge, guarded by exact checks against measured FSMP 4.1.1 AVX binaries. Gameplay on 1.5.97 and other FSMP binaries remains unverified.
-- Repeating a linked normal full-outfit selection to remove it now also uses the existing original-weapon return setting. Manual hand changes take priority. Pre-owned weapons and ammunition are not deleted.
+- Added photo lighting, opened with the bulb button beside the camera presets. Lighting enabled, Main light and Face light have independent controls. Adjust the main light's eight directions, colour, strength and position, and the face light's colour, strength, range and height.
+- Face-light settings use a movable window. Closing the lighting panel keeps the lights on; closing Gallery or loading a save turns them off. Supports the player, followers and adjustments while paused. No separate Screenshot Lighting Assistant installation is required.
+- Fixed a case where generated-item cleanup did not run after clicking a normal outfit again to remove it. Pre-owned equipment remains protected.
+- Improved recovery when the SmoothCam integration API was unavailable and Gallery could not open in some setups.
+- Main Gallery outfit-name search now ignores English ASCII letter case.
+- Moved runtime documentation, changelogs and licence notices to Docs/OutfitGallery/.
+- Added item and failure-reason diagnostics when saving an enchantment fails. This does not change enchantment support or its validation limits.
 
 ## Requirements
 
@@ -26,7 +18,7 @@ Accepted targets: Steam 1.5.97 / 1.6.353 / 1.6.640 / 1.6.1130 / 1.6.1170 / 1.7.1
 
 ## Install or update
 
-Existing 2.3.x photos, outfits and weapon sets are retained. When updating from 2.3.2 or earlier, back up WeaponLauncher.json: launcher pages migrate it to a newer schema that older versions do not read. Restore pre-update settings when downgrading. Existing bindings without subkeys remain readable.
+Existing photos, outfits and weapon sets are retained. When updating from 2.3.2 or earlier, back up WeaponLauncher.json: launcher pages migrate it to a newer schema that older versions do not read. Restore pre-update settings when downgrading. Existing bindings without subkeys remain readable.
 
 
 Exit Skyrim and install the runtime ZIP with your mod manager. It includes `SKSE/Plugins/OutfitGallery.dll` and a default INI. No ESP or Papyrus scripts are required. Give this DLL priority over older/trial copies and the standalone 1.7.104 Transmog Fix. Preserve your customized INI.
@@ -40,6 +32,16 @@ Back up paired `.ess` and `.skse` saves together. To downgrade, restore matching
 F8 opens/closes Gallery. The default controller alternative is holding Back/View for about 0.8 seconds. Inside Gallery, F9 registers an outfit, F10 headgear and F11 accessories. Change bindings in Options; Hotkeys.json overrides INI bindings.
 
 Click a photo to apply it; right-click for equipment management, names and categories. Controller A applies, R3 opens a photo menu and B goes back. While an outfit group is expanded, the first B collapses it; release and press again to close Gallery. Drag in the character view to adjust position/angle, use the wheel for distance, and left-double-click to pause/resume for photography.
+
+## Photo lighting
+
+Click the bulb button after camera presets 1–7 to open the lighting panel. The master switch is Lighting enabled; Main light and Face light retain independent selections. To use only a face light, turn Main light OFF and Face light ON. Turning the master OFF preserves those choices. Opening the panel turns the master ON.
+
+The main light has eight directions, strength 0–3, four colour presets and a custom colour. Its direction is anchored to the camera when first lit. Use the fine-position pad for horizontal/vertical motion and the wheel for depth, or the sliders (each axis ±1 m).
+
+Face-light settings remain visible while selected. Drag their window by its title bar. Colour, strength, range (0.50–2.00 m) and height (−0.50 to +0.50 m) are separate from the main light. Defaults: white, 0.35 strength, 1.20 m range, +0.15 m height. The lighting controls use the mouse.
+
+Closing the panel returns to the outfit list and keeps lighting for changing outfits and taking photos. Closing Gallery or loading a save switches lighting off. Lighting settings are not stored in outfit presets. Screenshot Lighting Assistant is optional; if both tools are lit, their light is additive.
 
 ## Outfit editor
 
@@ -197,7 +199,7 @@ Bathing in Skyrim - Renewed integration pauses ordinary automatic outfits/transm
 
 Includes fixes for duplicated tails on combined skirt/tail pieces and transmog hair visibility. Other appearance mods may compete for the same actor; unrecognized unsafe hook combinations disable transmog with a reason rather than forcing the hook.
 
-The additional native-hair physics bridge is extended in this release to player characters on Skyrim 1.5.97 and 1.6.1170 with the exact measured FSMP 4.1.1 AVX binary (1.5.97 gameplay unverified). Other CPU variants/versions are not covered. It activates only after binary/code checks and does not rewrite global FSMP configuration.
+The additional native-hair physics bridge is extended for player characters on Skyrim 1.5.97 and 1.6.1170 with the exact measured FSMP 4.1.1 AVX binary (1.5.97 gameplay unverified). Other CPU variants/versions are not covered. It activates only after binary/code checks and does not rewrite global FSMP configuration.
 
 Optional recommendation: [Hair Colour Sync NG](https://www.nexusmods.com/skyrimspecialedition/mods/156414). If wigs do not match native hair color, it can help with compatible hair-tint materials. Check its page for the appropriate game-version file and requirements; do not combine it with the original Hair Colour Sync. This release does not add built-in hair-color synchronization.
 

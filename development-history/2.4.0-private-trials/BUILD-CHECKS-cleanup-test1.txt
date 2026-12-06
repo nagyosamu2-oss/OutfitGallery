@@ -1,0 +1,10 @@
+Outfit Gallery 2.4.0-cleanup-test1, DLL metadata 2.4.0.1 / 2026-12-05
+MSVC Release build succeeded; 90 selected tests passed; TrashVirtualPathSafety excluded.
+Actual removal-verification branch tested for successful/pending/failed removal, single cleanup, explicit targets, order and weapon-return status.
+Gallery search tests include mixed English case, renamed outfits, UTF-8 and empty/missing queries.
+ManagedItems.cpp and serialization/identity/protection rules byte-identical to 2.4.0; INI/assets/translations/dependencies unchanged.
+Baseline source ZIP bytes verified; only the listed cleanup/search/test code changed.
+Fresh objects, SKSE exports and packed metadata verified. Runtime docs under Docs/OutfitGallery.
+All 601 previous ZIPs preserved unchanged. No deployment, gameplay verification, upload or Git sync.
+This is not a confirmed fix for tracking loss across save/load; that remains unproven by the supplied logs.
+DLL SHA256: CB761C9F44634E0C2FCCDE13A7EBD3453838884E533AE79DA1230E3D460BC3D6

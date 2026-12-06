@@ -2,7 +2,7 @@
 #include <string>
 #include <stdexcept>
 #include <utility>
-namespace RE {class ExtraDataList;}
+namespace RE {class ExtraDataList;class TESBoundObject;}
 namespace Gallery {
 struct MissingEnchantmentReference : std::runtime_error {
  std::string reference;
@@ -10,6 +10,6 @@ struct MissingEnchantmentReference : std::runtime_error {
 };
 void ValidatePortableEnchantmentReferences(const std::string&);
 
-std::string CapturePortableEnchantment(RE::ExtraDataList*);
+std::string CapturePortableEnchantment(RE::ExtraDataList*,RE::TESBoundObject* source=nullptr);
 void AttachPortableEnchantment(RE::ExtraDataList*,const std::string&);
 }
