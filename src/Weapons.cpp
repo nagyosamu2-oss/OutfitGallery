@@ -1,4 +1,5 @@
 #include "Weapons.h"
+#include "WornShieldPolicy.h"
 #include "MagicSelectionPolicy.h"
 #include "VoiceAvailabilityPolicy.h"
 #include "SpellHandPolicy.h"
@@ -43,6 +44,60 @@ const RE::BGSEquipSlot* Hand(const std::string& hand) {
     return defaults?defaults->GetObject<RE::BGSEquipSlot>(hand=="left"?RE::DEFAULT_OBJECT::kLeftHandEquip:RE::DEFAULT_OBJECT::kRightHandEquip):nullptr;
 }
 bool TwoHand(RE::TESObjectWEAP* w) {return w && (w->IsTwoHandedSword() || w->IsTwoHandedAxe() || w->IsBow() || w->IsCrossbow());}
+// Game-thread reads only. Check record identity without changing the source ARMO.
+bool StableShield(RE::TESObjectARMO* armor) {
+    if(!armor || !armor->GetFormID() || armor->IsDeleted() || armor->IsIgnored() || armor->GetFormID()>>24==0xFF)return false;
+    auto* data=RE::TESDataHandler::GetSingleton();const auto* owner=data?FormOwner(data,armor->GetFormID()):nullptr;
+    return owner && data->LookupForm(LocalFormID(armor->GetFormID()),owner->GetFilename())==armor;
+}
+bool SupplementShield(RE::TESObjectARMO* armor) {
+    return armor && armor->IsShield() && WornShieldPolicy::Eligible({armor->GetEquipSlot()==nullptr,
+        armor->GetSlotMask().underlying()==(1u<<9),armor->HasKeywordString("ArmorShield"),StableShield(armor),false});
+}
+RE::TESForm* HeldObject(RE::Actor* actor,bool left) {
+    auto* native=actor->GetEquippedObject(left);
+    if(!left || native)return native;
+    auto* right=actor->GetEquippedObject(false);
+    const bool blocked=right && (TwoHand(right->As<RE::TESObjectWEAP>()) ||
+        (right->As<RE::SpellItem>() && right->As<RE::SpellItem>()->IsTwoHanded()) || right->As<RE::TESObjectARMO>());
+    if(blocked)return nullptr;
+    std::vector<WornShieldPolicy::Candidate> candidates;
+    RE::TESObjectARMO* candidate=nullptr;
+    for(const auto& [object,data]:actor->GetInventory()) {
+        auto* armor=object?object->As<RE::TESObjectARMO>():nullptr;
+        if(!armor || !armor->IsShield() || data.first<=0 || !data.second || !data.second->IsWorn())continue;
+        unsigned worn{};bool exact=false;
+        if(data.second->extraLists)for(auto* extra:*data.second->extraLists)
+            if(extra && (extra->HasType<RE::ExtraWorn>() || extra->HasType<RE::ExtraWornLeft>())){++worn;exact=extra->GetCount()==1;}
+        candidates.push_back({armor->GetEquipSlot()==nullptr,armor->GetSlotMask().underlying()==(1u<<9),armor->HasKeywordString("ArmorShield"),StableShield(armor),worn==1 && exact});
+        candidate=armor;
+    }
+    return WornShieldPolicy::CanSupplement(false,blocked,candidates)?candidate:nullptr;
+}
+void LogShieldSnapshot(RE::Actor* actor,RE::TESForm* effectiveLeft) {
+    bool refused=false;
+    auto* right=actor->GetEquippedObject(false);auto* left=actor->GetEquippedObject(true);
+    SKSE::log::info("OG-SHIELD-COMMON2 snapshot rawRight={:08X} rawLeft={:08X} effectiveLeft={:08X} supplement={}",
+        right?right->GetFormID():0,left?left->GetFormID():0,effectiveLeft?effectiveLeft->GetFormID():0,!left && effectiveLeft);
+    for(const auto& [object,data]:actor->GetInventory()) {
+        auto* armor=object?object->As<RE::TESObjectARMO>():nullptr;
+        if(!armor || data.first<=0 || !data.second || !data.second->IsWorn())continue;
+        if(!armor->IsShield() && !(armor->GetSlotMask().underlying()&(1u<<9)))continue;
+        unsigned worn{},wornLeft{};bool exact=true;
+        if(data.second->extraLists)for(auto* extra:*data.second->extraLists)if(extra) {
+            const bool a=extra->HasType<RE::ExtraWorn>(),b=extra->HasType<RE::ExtraWornLeft>();
+            worn+=a;wornLeft+=b;if(a || b)exact&=extra->GetCount()==1;
+        }
+        refused|=SupplementShield(armor) && effectiveLeft!=armor;
+        const auto* slot=armor->GetEquipSlot();
+        SKSE::log::info("OG-SHIELD-COMMON2 worn form={:08X} name={} nativeShield={} mask={:08X} equipType={:08X} eligible={} worn={} wornLeft={} exactCount={}",
+            armor->GetFormID(),armor->GetName()?armor->GetName():"",armor->IsShield(),armor->GetSlotMask().underlying(),slot?slot->GetFormID():0,SupplementShield(armor),worn,wornLeft,exact);
+    }
+    if(refused) {
+        SKSE::log::warn("OG-SHIELD-COMMON2 snapshot refused: eligible worn shield cannot be represented without ambiguity or hand conflict");
+        throw std::runtime_error("Weapon instance cannot be identified safely");
+    }
+}
 void Target(RE::Actor* actor,bool automaticCombat=false) {
     if(!actor || actor->GetFormID()!=0x14 || actor->IsDead() || actor->IsDisabled() || (actor->IsInCombat() && !automaticCombat))
         throw std::runtime_error("Weapon trial requires the living player outside combat.");
@@ -65,7 +120,7 @@ RE::ExtraDataList* WornExtra(RE::Actor* actor,RE::TESBoundObject* object,bool le
     const auto it=inventory.find(object);if(it==inventory.end() || !it->second.second || !it->second.second->extraLists)return nullptr;
     RE::ExtraDataList* found=nullptr;
     for(auto* extra:*it->second.second->extraLists)if(extra && (object->As<RE::TESObjectWEAP>()?
-        (left?extra->HasType<RE::ExtraWornLeft>():extra->HasType<RE::ExtraWorn>()):extra->HasType<RE::ExtraWorn>())) {
+        (left?extra->HasType<RE::ExtraWornLeft>():extra->HasType<RE::ExtraWorn>()):(extra->HasType<RE::ExtraWorn>() || (SupplementShield(object->As<RE::TESObjectARMO>()) && extra->HasType<RE::ExtraWornLeft>())))) {
         if(found)throw std::runtime_error("Ambiguous worn weapon instance");found=extra;
     }
     return found;
@@ -143,7 +198,7 @@ WeaponPolicy::HeldState HeldEquipmentState(RE::Actor* actor,bool includeSpells=f
         return (includeSpells && form->As<RE::SpellItem>()) || form->As<RE::TESObjectWEAP>() || (shield && shield->IsShield())?form->GetFormID():0;
     };
     const auto* ammo=actor->GetCurrentAmmo();
-    return {held(actor->GetEquippedObject(false)),held(actor->GetEquippedObject(true)),ammo?ammo->GetFormID():0};
+    return {held(HeldObject(actor,false)),held(HeldObject(actor,true)),ammo?ammo->GetFormID():0};
 }
 bool WornShield(RE::Actor* actor) {
     for(const auto& [object,data]:actor->GetInventory())
@@ -164,7 +219,7 @@ void ObserveWeapons() {
     }
     for(const auto& p:verification.plan) {
         const bool ammo=p.item.kind=="ammo";
-        auto* actual=ammo?static_cast<RE::TESForm*>(actor->GetCurrentAmmo()):actor->GetEquippedObject(p.item.hand=="left");
+        auto* actual=ammo?static_cast<RE::TESForm*>(actor->GetCurrentAmmo()):HeldObject(actor,p.item.hand=="left");
         auto* extra=ammo || p.item.kind=="spell"?nullptr:WornExtra(actor,p.object,p.item.hand=="left");
         const auto* id=extra?extra->GetByType<RE::ExtraUniqueID>():nullptr;
         const bool same=actual==p.object && (!p.item.preferred.custom || (id && id->uniqueID==p.item.preferred.id && id->baseID==0x14));
@@ -368,7 +423,7 @@ RE::ExtraDataList* ResolveExtra(RE::Actor* actor,const Planned& plan) {
 }
 bool AlreadyHeld(RE::Actor* actor,const Planned& p) {
     if(p.item.kind=="ammo")return actor->GetCurrentAmmo()==p.object;
-    if(actor->GetEquippedObject(p.item.hand=="left")!=p.object)return false;
+    if(HeldObject(actor,p.item.hand=="left")!=p.object)return false;
     if(p.item.kind=="spell" || !p.item.preferred.custom)return true;
     auto* extra=WornExtra(actor,p.object,p.item.hand=="left");
     const auto* id=extra?extra->GetByType<RE::ExtraUniqueID>():nullptr;
@@ -429,7 +484,7 @@ void ApplyPlan(RE::Actor* actor,const std::vector<Planned>& plan,bool clearSpell
     LogWeaponModels(actor,"before-delta");
     unsigned removed{},equipped{},kept{};bool shieldChanged=false;
     const auto shieldInHand=[&]() -> RE::TESObjectARMO* {
-        auto* form=actor->GetEquippedObject(true);auto* armor=form?form->As<RE::TESObjectARMO>():nullptr;
+        auto* form=HeldObject(actor,true);auto* armor=form?form->As<RE::TESObjectARMO>():nullptr;
         return armor && armor->IsShield()?armor:nullptr;
     };
     auto* oldShield=shieldInHand();
@@ -460,7 +515,7 @@ void ApplyPlan(RE::Actor* actor,const std::vector<Planned>& plan,bool clearSpell
     // replacement of a different base weapon; do not first create an empty hand.
     for(bool left:{true,false}) {
         if(desired(left?"left":"right"))continue;
-        auto* f=actor->GetEquippedObject(left);auto* object=f?f->As<RE::TESBoundObject>():nullptr;
+        auto* f=HeldObject(actor,left);auto* object=f?f->As<RE::TESBoundObject>():nullptr;
         if(object && removedShields.contains(object->GetFormID()))continue;
         const bool covered=left && right && right->item.kind=="spell" && right->object->As<RE::SpellItem>()->IsTwoHanded();
         if(object && object->As<RE::SpellItem>() && SpellHandPolicy::Clear(clearSpells,false,covered)) {
@@ -482,7 +537,7 @@ void ApplyPlan(RE::Actor* actor,const std::vector<Planned>& plan,bool clearSpell
             manager->EquipSpell(actor,p.object->As<RE::SpellItem>(),Hand(p.item.hand));++equipped;continue;
         }
         const bool ammo=p.item.kind=="ammo";
-        auto* current=ammo?static_cast<RE::TESForm*>(actor->GetCurrentAmmo()):actor->GetEquippedObject(p.item.hand=="left");
+        auto* current=ammo?static_cast<RE::TESForm*>(actor->GetCurrentAmmo()):HeldObject(actor,p.item.hand=="left");
         const auto change=WeaponPolicy::HeldTransition(current?current->GetFormID():0,p.object->GetFormID(),AlreadyHeld(actor,p));
         if(change==WeaponPolicy::HeldChange::Keep){++kept;continue;}
         shieldChanged|=p.item.kind=="armor";
@@ -539,7 +594,7 @@ void Restore(RE::Actor* actor,const Preset& before,const std::array<RE::FormID,2
         else if(p.item.hand=="left")wanted.left=p.object->GetFormID();
         else {wanted.right=p.object->GetFormID();two=TwoHand(p.object->As<RE::TESObjectWEAP>());}
     }
-    const auto* right=actor->GetEquippedObject(false);const auto* left=actor->GetEquippedObject(true);const auto* ammo=actor->GetCurrentAmmo();
+    const auto* right=HeldObject(actor,false);const auto* left=HeldObject(actor,true);const auto* ammo=actor->GetCurrentAmmo();
     if(!WeaponPolicy::RestorationMatches(wanted,{right?right->GetFormID():0,left?left->GetFormID():0,ammo?ammo->GetFormID():0},two))
         throw std::runtime_error("Original hands/ammunition restoration has not been confirmed");
 }
@@ -568,7 +623,8 @@ Preset SnapshotWeapons(RE::Actor* actor,bool allowEmpty,bool automaticCombat,boo
     Target(actor,automaticCombat);Preset p;p.name="Weapons";p.weapons=true;
     WeaponSnapshotPolicy::Filter snapshot{purpose};
     auto* right=actor->GetEquippedObject(false);
-    for(bool left:{false,true})if(auto* f=actor->GetEquippedObject(left))if(auto* object=f->As<RE::TESBoundObject>()) {
+    auto* effectiveLeft=HeldObject(actor,true);LogShieldSnapshot(actor,effectiveLeft);
+    for(bool left:{false,true})if(auto* f=left?effectiveLeft:right)if(auto* object=f->As<RE::TESBoundObject>()) {
         if(includeMagic)if(auto* spell=object->As<RE::SpellItem>()) {
             if(left && object==right && spell->IsTwoHanded())continue;
             p.items.push_back(EncodeMagic(spell,"spell",left?"left":"right"));continue;

@@ -1,0 +1,3 @@
+MSVC Release build succeeded; 97 selected tests passed. Excluded: TrashVirtualPathSafety.
+DLL metadata 2.5.0.5; in-game model image queue timing confirmation pending.
+DLL SHA256: AB955A8A24AC84B827177D77F95EBB513799E9A6D609D4E3CBF202E12AAD8772

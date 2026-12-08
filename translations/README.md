@@ -40,3 +40,8 @@ You are welcome to distribute your Translation.json as a separate translation pa
 Translation packages should require the main Outfit Gallery mod. Distribute the translation file and any separately permitted font configuration; rebuilding or bundling the plugin DLL is unnecessary. Compare the latest template for new keys after updates.
 
 Version 2.1.0 adds equipment acquisition, random try-on, reroll and customization labels/messages to the template. Keep its visible keys only; stable ImGui IDs are appended by the plugin.
+
+
+Outfit editor translation correction (private verification build): the DLL key registry and full template now include 1130 entries. Older DLLs may reject the newly added equipment/editor keys even when they are present in a translation file. Use the matching corrected DLL and merge translated values from Equipment-editor-added-keys.json into your translation; do not replace a completed Translation.json with the English template. Visible keys never include hidden ## / ### widget suffixes.
+
+Model grid test11 uses a one-second A hold. The previous two-second help keys remain accepted for compatibility; translate the new one-second keys for current help text.

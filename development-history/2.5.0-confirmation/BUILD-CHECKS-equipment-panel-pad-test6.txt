@@ -1,0 +1,3 @@
+MSVC Release succeeded; 102 selected tests passed. Excluded: TrashVirtualPathSafety (existing fixture limitation).
+DLL metadata2.5.1.14. Gamepad equipment-panel in-game validation pending.
+DLL SHA256: 8339BC79058E7D69C80A0D2B1A602C24CA9F7874313AD3E467BF858F2CD575AA

@@ -120,8 +120,9 @@ void RenderGalleryTitle(bool& opened) {
     autoUITarget=studioFollower.load()?studioActorID.load():0;
     const auto start=UI::GetCursorPos();
     const float buttonWidth=UI::CalcTextSize(Tr("Automatic outfits")).x+UI::GetStyle()->FramePadding.x*2.f;
-    const std::string followerLabel=std::format("{} ({}){}",Tr("Target followers"),MaintainedFollowerCount(),followerTargeting.load()?"":" OFF");
-    const float followerWidth=UI::CalcTextSize(followerLabel.c_str()).x+UI::GetStyle()->FramePadding.x*2.f;
+    const std::string followerOn=std::string(Tr("Followers ON")),followerOff=std::string(Tr("Followers OFF"));
+    const std::string& followerLabel=followerTargeting.load()?followerOn:followerOff;
+    const float followerWidth=std::max(UI::CalcTextSize(followerOn.c_str()).x,UI::CalcTextSize(followerOff.c_str()).x)+UI::GetStyle()->FramePadding.x*2.f;
     const float closeWidth=UI::GetFrameHeight();
     const float right=UI::GetContentRegionAvail().x;
     const float gap=UI::GetStyle()->ItemSpacing.x;
@@ -133,7 +134,7 @@ void RenderGalleryTitle(bool& opened) {
     const float toolsGap=std::max(gap*3.f,UI::GetFontSize()*1.2f);
     const char* editLabel=EquipmentText("着替え編集","Edit outfit");
     const float editWidth=UI::CalcTextSize(editLabel).x+UI::GetStyle()->FramePadding.x*2.f+gap;
-    const float toolsWidth=studioFollower?0.f:editWidth+UI::CalcTextSize(toolsLabel).x+UI::GetStyle()->FramePadding.x*2.f+toolsGap;
+    const float toolsWidth=editWidth+(studioFollower?0.f:UI::CalcTextSize(toolsLabel).x+UI::GetStyle()->FramePadding.x*2.f+toolsGap);
     const float modeWidth=UI::CalcTextSize(normalLabel).x+UI::CalcTextSize(transmogLabel).x+UI::GetStyle()->FramePadding.x*4.f+gap+toolsWidth;
     const float controlsWidth=buttonWidth+followerWidth+closeWidth+gap*2.f;
     const float titleInset=effectiveMode?std::max(2.f,closeWidth*.065f)+UI::GetStyle()->ItemInnerSpacing.x:0.f;
@@ -180,11 +181,11 @@ void RenderGalleryTitle(bool& opened) {
             }
             if(toolsShown) UI::PopStyleColor(3);
             if(UI::IsItemHovered()) UI::SetTooltip("%s",EquipmentText("装備取得・おまかせ試着の表示を切り替えます。試着中の装備は維持します。", "Show or hide equipment acquisition and random try-on. Keeps the current try-on outfit."));
-            UI::SameLine();
-            UI::BeginDisabled(!TransmogAvailable() || photoRetakeActive || tryOnInventoryPending);
-            if(UI::Button(editLabel))OpenClothingEditor();
-            UI::EndDisabled();
         }
+        UI::SameLine();
+        UI::BeginDisabled(!TransmogAvailable() || photoRetakeActive || (!studioFollower && tryOnInventoryPending));
+        if(UI::Button(editLabel))OpenClothingEditor();
+        UI::EndDisabled();
         UI::EndDisabled();
     };
     if(modesInline) {UI::SameLine();renderModes();}
@@ -199,7 +200,7 @@ void RenderGalleryTitle(bool& opened) {
     if(UI::Button((followerLabel+"###followerSelection").c_str(),{followerWidth,closeWidth})) {followerTargeting=!selecting;settingsChangedAt=GetTickCount64();}
     if(selecting) UI::PopStyleColor(2);
     if(UI::IsItemHovered()) {
-        UI::SetTooltip("%s\n%s\n%s",Tr("Aim at a following companion and open the gallery. Look away to target yourself."),Tr("Click to enable or disable follower targeting for the next gallery opening."),Tr("The number counts followers with maintained outfits. Zero does not prevent targeting a new follower; OFF does not stop outfit maintenance."));
+        UI::SetTooltip("%s\n%s\n%s\n%s: %u",Tr("Aim at a following companion and open the gallery. Look away to target yourself."),Tr("Click to enable or disable follower targeting for the next gallery opening."),Tr("OFF does not stop automatic outfits or maintained outfits."),Tr("Maintained followers"),MaintainedFollowerCount());
     }
     UI::SameLine();
     const auto targetSettings=PanelAutoSettings();
@@ -270,7 +271,7 @@ void RenderAutoOutfitPanel(UI::ImVec2 screen) {
         UI::BeginDisabled(!panelWritable || !libraryWritable || !panelEnabled);
         if(UI::Button(Label(pauseText))) SaveAutoOutfitToggles(panelEnabled,!panelPaused,panelCombat);
         UI::EndDisabled();
-        if(followerID) UI::TextWrapped("%s",Tr("Settings are saved when you save the game (up to two followers).\nEnabling automatic outfits disables fixed outfit maintenance."));
+        if(followerID) UI::TextWrapped("%s",Tr("Assignments carry over to new saves for the same follower.\nEnabling automatic outfits disables fixed outfit maintenance."));
         bool enabled=panelEnabled, combat=panelCombat;
         UI::BeginDisabled(!panelWritable || !libraryWritable);
         if(UI::Checkbox(Label("Enable automatic outfits"),&enabled)) SaveAutoOutfitToggles(enabled,panelPaused,combat);
@@ -308,7 +309,7 @@ void RenderAutoOutfitPanel(UI::ImVec2 screen) {
         if(UI::BeginPopup("Auto outfit help")) {
             UI::TextWrapped("%s",Tr("Combat testing: armor and effects change during combat. Not verified across mod setups; use a test save."));
             UI::Separator();
-            UI::TextWrapped("%s",Tr(followerID?"Follower settings belong to this game save. Closing the panel keeps automatic outfits running.":"Automatic outfit preferences are shared across saves. Closing this panel does not disable automatic outfits."));
+            UI::TextWrapped("%s",Tr(followerID?"Follower assignments carry over to new saves for the same follower. Existing settings in this save take priority. Spawned followers are saved in this game save only.":"Automatic outfit preferences are shared across saves. Closing this panel does not disable automatic outfits."));
             RenderAutoOutfitHelp(followerID!=0);
             UI::EndPopup();
         }
@@ -322,15 +323,25 @@ void RenderAutoOutfitPanel(UI::ImVec2 screen) {
             SaveAutoOutfitPreferences(slots,seconds,panelColumns,false);
         if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("0 seconds: change on the next check (about once per second). The minimum attempt interval is 5 seconds outside combat; combat uses its configured interval."));
         UI::EndDisabled();
-        if(UI::CollapsingHeader(Label("Registered automatic followers"))) {
-            std::vector<std::pair<std::uint32_t,std::string>> registered;
-            {std::scoped_lock lock(followerAutoMutex);for(const auto& [id,e]:followerAutos) registered.emplace_back(id,e.name);}
-            for(const auto& [id,name]:registered) {
+        std::size_t savedCount{},enabledCount{};
+        {std::scoped_lock lock(followerAutoMutex);savedCount=followerAutos.size();enabledCount=FollowerAuto::EnabledCount(followerAutos);}
+        const auto registeredLabel=std::format("{} ({}/{}) / ON ({}/{})###registeredAutomaticFollowers",Tr("Registered followers"),savedCount,FollowerAuto::StorageLimit,enabledCount,FollowerAuto::Limit);
+        if(UI::CollapsingHeader(registeredLabel.c_str())) {
+            struct SavedFollowerRow {std::uint32_t id;std::string name;bool enabled;};
+            std::vector<SavedFollowerRow> registered;
+            {std::scoped_lock lock(followerAutoMutex);for(const auto& [id,e]:followerAutos)registered.push_back({id,e.name,e.settings.enabled});}
+            UI::TextWrapped("%s",Tr("OFF keeps assignments without automatic outfit checks. Up to two followers can be ON."));
+            UI::BeginDisabled(!panelWritable || !libraryWritable);
+            for(const auto& [id,name,savedEnabled]:registered) {
                 UI::PushID(static_cast<int>(id));
-                UI::TextUnformatted(name.empty()?Tr("Follower"):name.c_str());UI::SameLine();
-                if(UI::Button(Label("Remove automatic settings"))) RemoveFollowerAuto(id);
+                auto enabled=savedEnabled;
+                if(UI::Checkbox("ON",&enabled)) {auto settings=GetFollowerAuto(id).settings;settings.enabled=enabled;SetFollowerAuto(id,settings,true);}
+                UI::SameLine();UI::TextUnformatted(name.empty()?Tr("Follower"):name.c_str());UI::SameLine();
+                if(UI::Button(Label("Delete saved settings"))) RemoveFollowerAuto(id);
+                if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("Removes this follower's current and shared automatic assignments."));
                 UI::PopID();
             }
+            UI::EndDisabled();
         }
         if(UI::CollapsingHeader(Label("Options"))) {
             if(!followerID) RenderAutoHotkeys();

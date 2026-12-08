@@ -3,8 +3,17 @@
 #include "AutoRandom.h"
 #include <nlohmann/json.hpp>
 namespace Gallery::FollowerAuto {
-constexpr unsigned Limit=2;
+constexpr unsigned Limit=2; // Enabled followers, including paused ones.
+constexpr unsigned StorageLimit=256;
 constexpr unsigned Record=0x46415554; // FAUT, separate from FOUT
+// A load resets timers/policies, not the follower's persisted display identity.
+template<class Entry>void ResetRuntimeEntry(Entry& entry) {
+    const auto settings=entry.settings;const auto name=entry.name;const auto revision=entry.revision+1;
+    entry={};entry.settings=settings;entry.name=name;entry.revision=revision;
+}
+inline void RememberName(std::string& stored,const char* current) {
+    if(current && *current)stored=current;
+}
 // Transient arrival checks, never persisted. At most two reads and one repair
 // per cell/load transition, plus one early same-outfit check/repair.
 struct ArrivalCheck {
@@ -68,7 +77,11 @@ inline AutoOutfitSettings Decode(const std::string& bytes) {
     s.enabled=j.at("enabled"); s.paused=j.at("paused"); s.combatEnabled=j.at("combat"); s.hideAssignButtons=j.at("hide");
     s.sneakDelaySeconds=j.at("sneak"); s.combatIntervalSeconds=j.at("interval"); Validate(s); return s;
 }
-inline bool CanRegister(std::size_t count,bool exists) {return exists || count<Limit;}
+template<class Entries>std::size_t EnabledCount(const Entries& entries) {
+    std::size_t count{};for(const auto& [id,e]:entries)if(e.settings.enabled)++count;return count;
+}
+inline bool CanEnable(std::size_t enabled,bool alreadyEnabled) {return alreadyEnabled || enabled<Limit;}
+inline bool CanRegister(std::size_t count,bool exists) {return exists || count<StorageLimit;}
 // One mutation at a time, even when player and followers become due together.
 inline bool MayApply(std::uint64_t now,std::uint64_t next,bool verifying) {return !verifying && now>=next;}
 inline bool PollPlayer(std::uint64_t now,std::uint64_t next,bool beforeFollowers) {return beforeFollowers || now>=next;}

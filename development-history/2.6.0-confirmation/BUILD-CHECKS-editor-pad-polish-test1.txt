@@ -1,0 +1,3 @@
+MSVC Release succeeded; 102 selected tests passed. Excluded: TrashVirtualPathSafety (existing fixture limitation).
+DLL metadata 2.6.0.2. Saved configurations 256; enabled followers 2 retained. Pad model toggle focuses list; lock hold 600 ms. New editor behavior in-game validation pending.
+DLL SHA256: 86D8B8F9F77F45434174B44DE945D5A8EC9C9757A6E8C387EF5BC7DF6864A772

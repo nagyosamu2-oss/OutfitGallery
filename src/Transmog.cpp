@@ -623,6 +623,10 @@ bool TransmogAvailable(){return installed;}
 std::string TransmogUnavailableReason(bool japanese){return DescribeTransmogFailure(*transmogFailure.load(),japanese);}
 bool TransmogActive(std::uint32_t id){auto state=FindActorLook(id);return state && bool(state->look.load());}
 bool FollowerTransmogMode(std::uint32_t id){auto state=FindActorLook(id);return state && state->mode.load();}
+bool FollowerTransmogModeForBackup(std::uint32_t id) {
+    {std::scoped_lock lock(savedLookMutex);if(auto it=pendingSavedLooks.find(id);it!=pendingSavedLooks.end())return it->second.mode;}
+    return FollowerTransmogMode(id);
+}
 void SetFollowerTransmogMode(RE::Actor* actor,bool enabled){if(actor) EnsureActorLook(actor)->mode=enabled;}
 void SetTransmogAutoOwned(RE::Actor* actor,bool owned){if(actor) EnsureActorLook(actor)->autoOwned=owned;}
 std::vector<std::uint32_t> TransmogAutoOwnedActors(){std::vector<std::uint32_t> ids;const auto snapshot=actors.load();for(auto& state:*snapshot) if(state->autoOwned) ids.push_back(state->id);return ids;}
@@ -917,41 +921,7 @@ Preset BeginClothingEdit(RE::Actor* actor) {
     clothingEditOriginal=previous;clothingEditLast=state->look.load();clothingEditActor=actor->GetFormID();clothingEditActive=true;
     return *applied;
 }
-void ApplyClothingEdit(const Preset& preset,RE::Actor* actor) {
-    const auto state=actor?FindActorLook(actor->GetFormID()):nullptr;
-    if(!ClothingEditActive() || !state || clothingEditActor!=actor->GetFormID() || state->look.load()!=clothingEditLast)
-        throw std::runtime_error("Appearance changed outside the editor. Cancel and reopen it.");
-    ApplyTransmog(preset,actor,true);
-    clothingEditLast=state->look.load();
-}
-void CancelClothingEdit(RE::Actor* actor) {
-    if(!ClothingEditActive() || !actor || clothingEditActor!=actor->GetFormID())return;
-    const auto state=FindActorLook(clothingEditActor);
-    if(state && state->look.load()==clothingEditLast) {
-        state->pauseReasons=UpdatedAppearancePauseMask(actor,clothingEditOriginal && clothingEditOriginal->tryOn,state->pauseReasons.load());
-        RestoreHiddenNodes(*state);state->look.store(clothingEditOriginal);
-        state->firstPersonTraces=2;state->firstPersonStyled=false;renderCoverage=0;Refresh(actor);
-    }
-    clothingEditOriginal.reset();clothingEditLast.reset();clothingEditActor=0;clothingEditActive=false;
-}
-void CommitClothingEdit(RE::Actor* actor,bool appearanceOnly) {
-    if(!ClothingEditActive() || !actor || clothingEditActor!=actor->GetFormID())
-        throw std::runtime_error("Clothing edit session changed.");
-    const auto state=FindActorLook(clothingEditActor);
-    const auto current=state?state->look.load():nullptr;
-    if(!current || !current->tryOn || current!=clothingEditLast)throw std::runtime_error("Clothing edit session changed.");
-    if(appearanceOnly) {
-        auto next=std::make_shared<Look>(*current);
-        next->tryOn=false;next->beforeTryOn.reset();next->editedClothing=true;
-        state->look.store(next);SetTransmogAutoOwned(actor,false);
-        SetActorAppearancePauseMask(actor,UpdatedAppearancePauseMask(actor,false,state->pauseReasons.load()));
-    } else {
-        // Caller has applied and verified actual clothes. Discard the trial,
-        // not restore its opening look over those newly equipped clothes.
-        ClearActorTransmog(actor);
-    }
-    clothingEditOriginal.reset();clothingEditLast.reset();clothingEditActor=0;clothingEditActive=false;
-}
+#include "ClothingEditTransaction.inc"
 std::optional<Preset> GetEditedClothingPreset(RE::Actor* actor) {
     const auto state=actor?FindActorLook(actor->GetFormID()):nullptr;
     const auto look=state?state->look.load():nullptr;

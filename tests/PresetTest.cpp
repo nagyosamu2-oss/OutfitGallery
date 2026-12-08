@@ -38,6 +38,26 @@ int main() {
         const auto loadedBathSlots=ReadAutoOutfitSettings(folder/"bathing-slots.json");
         if(loadedBathSlots.slots!=bathSlots.slots || !loadedBathSlots.slots[29].empty())
             throw std::runtime_error("Bathing assignment changed other slots");
+        for(int lines:{-1,0,1,2}) {
+            StudioSettings model;model.columns=3;model.editorModelColumns=6;model.editorModelNameLines=lines;
+            WriteStudioSettings(model,folder/"model-display.json");const auto read=ReadStudioSettings(folder/"model-display.json");
+            if(read.columns!=3 || read.editorModelColumns!=6 || read.editorModelNameLines!=lines)throw std::runtime_error("Model/photo preferences are not independent");
+        }
+        {std::ifstream in(folder/"model-display.json");nlohmann::json legacy;in>>legacy;legacy.erase("editorModelColumns");legacy.erase("editorModelNameLines");
+         {std::ofstream out(folder/"legacy-model-display.json");out<<legacy;}
+         const auto read=ReadStudioSettings(folder/"legacy-model-display.json");
+         if(read.editorModelColumns!=4 || read.editorModelNameLines!=2)throw std::runtime_error("Legacy model display defaults");}
+        {std::ifstream in(folder/"model-display.json");nlohmann::json old;in>>old;old["editorModelColumns"]=2;
+         {std::ofstream out(folder/"two-model-columns.json");out<<old;}
+         if(ReadStudioSettings(folder/"two-model-columns.json").editorModelColumns!=3)throw std::runtime_error("Two-column migration failed");}
+        for(int columns:{3,8}) {StudioSettings value;value.editorModelColumns=columns;WriteStudioSettings(value,folder/"model-boundary.json");
+            if(ReadStudioSettings(folder/"model-boundary.json").editorModelColumns!=columns)throw std::runtime_error("Model column boundaries");}
+        for(int bad=0;bad<4;++bad) {
+            StudioSettings invalid;if(bad==0)invalid.editorModelColumns=1;if(bad==1)invalid.editorModelColumns=9;
+            if(bad==2)invalid.editorModelNameLines=-2;if(bad==3)invalid.editorModelNameLines=3;
+            bool rejectedModel=false;try {WriteStudioSettings(invalid,folder/"invalid-model-display.json");}catch(...){rejectedModel=true;}
+            if(!rejectedModel)throw std::runtime_error("Invalid model display accepted");
+        }
         Preset p{"白いドレス","portrait-1.png",{{"Dress.esp",0xABC,"ドレス","armor",""},{"Sword.esl",0x801,"Sword","weapon","left"},{"Sword.esl",0x801,"Sword","weapon","right"}}};
         WritePreset(p,folder/"valid.json");
         auto q=ReadPreset(folder/"valid.json");

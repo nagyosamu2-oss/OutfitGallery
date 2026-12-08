@@ -1,0 +1,3 @@
+MSVC Release succeeded; 102 selected tests passed. Excluded: TrashVirtualPathSafety (existing fixture limitation).
+DLL metadata 2.6.0.1. Saved configurations 256; enabled followers 2. Native game launch pending.
+DLL SHA256: 6670D3E1193017AC7FFB5FAA08A47E49767169C1BE37A6AB660FBB99BF328C05

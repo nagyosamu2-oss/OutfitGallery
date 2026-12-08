@@ -5,6 +5,8 @@
 #include "WorldModelMenu.h"
 #include "WorldModelReusePolicy.h"
 #include "ItemIdentity.h"
+#include "ModelThumbnailImage.h"
+#include "ModelThumbnailPolicy.h"
 #include <d3d11.h>
 #include <wrl/client.h>
 
@@ -16,6 +18,8 @@ Item wanted,loadedItem;
 unsigned wantedSession{};
 ULONGLONG touched{},changed{},lastDiagnostic{},lastProbe{};
 std::string message;
+ModelThumbnailOutcome thumbnailOutcome{ModelThumbnailOutcome::Pending};
+ULONGLONG invalidCropSince{};unsigned invalidCropTicks{};
 RE::TESObjectARMO* current{};
 bool owned{},failed{},captureLogged{};
 unsigned settled{},sceneSession{};
@@ -72,7 +76,7 @@ void Request(const Item& item,unsigned session) {
     const auto now=GetTickCount64();
     if(session!=wantedSession || !SameItem(item,wanted)) {
         if(session!=wantedSession)failed=false;
-        wanted=item;wantedSession=session;changed=now;hasImage=false;captureLogged=false;
+        wanted=item;wantedSession=session;changed=now;hasImage=false;captureLogged=false;thumbnailOutcome=ModelThumbnailOutcome::Pending;
         message=failed?"Preview unavailable. Reopen the gallery to retry.":"Loading model...";
     }
     touched=now;
@@ -129,9 +133,9 @@ void Tick(bool editorActive,unsigned session,bool hostVisible) {
         if(!cached && now-changed<12)return;
         if(cached)next=it->form;
         else {auto* form=ResolveItem(target);next=form?form->As<RE::TESObjectARMO>():nullptr;}
-        if(!next){message="Model unavailable.";return;}
+        if(!next){message="Model unavailable.";thumbnailOutcome=ModelThumbnailOutcome::Unavailable;return;}
         const auto* male=next->worldModels[0].GetModel();const auto* female=next->worldModels[1].GetModel();
-        if((!male || !*male) && (!female || !*female)){message="No world model.";return;}
+        if((!male || !*male) && (!female || !*female)){message="No world model.";thumbnailOutcome=ModelThumbnailOutcome::NoModel;return;}
     } else if(warm && warm->session==session && now>=warm->after) {
         target=warm->item;next=warm->form;warming=true;
         if(std::any_of(cache.begin(),cache.end(),[&](const auto& entry){return entry.form==next;}) || cache.size()>=WorldModelCacheLimit){warm.reset();return;}
@@ -154,7 +158,7 @@ void Tick(bool editorActive,unsigned session,bool hostVisible) {
         }
         if(std::none_of(cache.begin(),cache.end(),[&](const auto& entry){return entry.form==next;}))cache.push_back({target,next});
         current=next;loadedItem=target;settled=0;renderedReady=false;
-        crop.reset();measuredCrop.reset();hasImage=false;captureLogged=false;lastDiagnostic=0;lastProbe=0;pixelsVisible=true;
+        crop.reset();measuredCrop.reset();hasImage=false;captureLogged=false;lastDiagnostic=0;lastProbe=0;pixelsVisible=true;invalidCropSince=0;invalidCropTicks=0;thumbnailOutcome=ModelThumbnailOutcome::Pending;
         // Vanilla's loader selects/reorders cached models itself. No unload or
         // manual edits to its model array; only a bounded scene restart evicts.
         manager->LoadInventoryItem(next,nullptr);
@@ -171,7 +175,15 @@ void Tick(bool editorActive,unsigned session,bool hostVisible) {
     crop=ProjectWorldModel(frustum.fLeft,frustum.fRight,frustum.fBottom,frustum.fTop,
         node->local.translate.y,node->worldBound.center.x,node->worldBound.center.z,
         node->worldBound.radius,screen.width,screen.height);
-    if(!crop)message="Model is outside the preview area.";
+    if(!crop) {
+        message="Model is outside the preview area.";
+        if(!invalidCropTicks)invalidCropSince=now;
+        ++invalidCropTicks;
+        // Wait for two updates and a brief settling interval; do not mistake
+        // the first post-load projection for a persistent off-screen model.
+        if(ModelThumbnailOutsideReady(invalidCropTicks,now,invalidCropSince))
+            thumbnailOutcome=ModelThumbnailOutcome::Outside;
+    } else {invalidCropSince=0;invalidCropTicks=0;thumbnailOutcome=ModelThumbnailOutcome::Pending;}
 }
 
 void BeforeRender() {
@@ -232,7 +244,7 @@ void BeforeRender() {
             message="Could not capture this model.";return;
         }
     } catch(const std::exception& e) {
-        message="Model capture failed.";failed=true;
+        message="Model capture failed.";failed=true;thumbnailOutcome=ModelThumbnailOutcome::Unavailable;
         SKSE::log::warn("OG-WORLD-MODEL capture failed: {}",e.what());return;
     }
     if(Complete(manager))renderedReady=true;
@@ -258,7 +270,7 @@ void BeforeRender() {
             current->GetFormID(),c.x,c.y,c.width,c.height,desc.Width,desc.Height,static_cast<unsigned>(desc.Format),GetTickCount64()-changed);
         captureLogged=true;
     }
-    imageWidth=c.width;imageHeight=c.height;hasImage=true;message.clear();
+    imageWidth=c.width;imageHeight=c.height;hasImage=true;thumbnailOutcome=ModelThumbnailOutcome::Ready;message.clear();
 }
 void BeforeLoad() {
     WorldModelMenu::Update(false);
@@ -269,6 +281,19 @@ void BeforeLoad() {
     owned=false;current=nullptr;cache.clear();warm.reset();crop.reset();hasImage=false;touched=0;failed=true;renderedReady=false;pipelineVerified=false;editorWasActive=false;
 }
 void* View(){return hasImage?surface.View():nullptr;}
+ModelThumbnailOutcome ReadThumbnail(const Item& item,unsigned session,ModelThumbnailImage& out) {
+    // Result and image are inspected under one lock: no stale message or
+    // Ready/image race may classify a different request as unavailable.
+    std::scoped_lock lock(mutex);
+    if(wantedSession!=session || !SameItem(item,wanted))return ModelThumbnailOutcome::Pending;
+    if(failed)return ModelThumbnailOutcome::Unavailable;
+    if(hasImage && sceneSession==session && SameItem(item,loadedItem))
+        return CopyModelThumbnail(static_cast<ID3D11ShaderResourceView*>(surface.View()),ModelThumbnailSingleBytes,out)?
+            ModelThumbnailOutcome::Ready:ModelThumbnailOutcome::Unavailable;
+    // ClearRequest invalidates the previous image even if its status was Ready.
+    return thumbnailOutcome==ModelThumbnailOutcome::Ready?ModelThumbnailOutcome::Pending:thumbnailOutcome;
+}
+
 float Aspect(){return imageHeight?float(imageWidth)/imageHeight:1.f;}
 std::string Message(){std::scoped_lock lock(mutex);return message;}
 }

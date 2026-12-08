@@ -1,3 +1,6 @@
+#include "ClothingConfirmHold.h"
+#include "ClothingModelNavigation.h"
+#include "ClothingPanelAccess.h"
 #define NOMINMAX
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -5,6 +8,9 @@
 #include "PadInputPolicy.h"
 #include "SubkeyChord.h"
 #include "ClothingCandidateFilter.h"
+#include "ClothingNameSearch.h"
+#include "WorldModelThumbnails.h"
+#include "ModelThumbnailPolicy.h"
 #include "ClothingSort.h"
 #include "ClothingHoverPreview.h"
 #include "EditorPreferences.h"
@@ -26,12 +32,18 @@
 struct Record {std::string label;ImRect rect;bool enabled;ImGuiID id{};float fieldWidth{};bool checked{};};
 std::vector<Record> controls;
 struct PhotoRectRecord {ImVec2 minimum,maximum;ImU32 colour;float thickness;};
-std::vector<PhotoRectRecord> photoRectCalls;
+std::vector<PhotoRectRecord> photoRectCalls,modelFillCalls,modelLineCalls;
+std::vector<ImDrawList*> rectOwners;
+std::vector<std::string> drawnModelText;
+std::vector<std::pair<std::string,ImU32>> captionColours;
 std::vector<std::string> textLabels,tooltipLabels;
-bool firstUseTest{};
+bool firstUseTest{},testJapaneseLabels{};
 namespace UI {
 using namespace ImGui;
-using ::ImVec2;using ::ImVec4;
+// The framework context layout is not part of the editor's ABI contract.
+// Production editor code must use functions, never dereference that context.
+void GetCurrentContext()=delete;
+using ::ImVec2;using ::ImVec4;using ::ImRect;using ::ImGuiNavLayer_Main;using ::ImGuiCol_Border;using ::ImGuiWindowFlags_NoBackground;using ::ImGuiChildFlags_AlwaysUseWindowPadding;using ::ImGuiWindowFlags_NavFlattened;
 using ::ImGuiCond_Always;using ::ImGuiItemFlags_NoNavDefaultFocus;using ::ImGuiWindowFlags_AlwaysAutoResize;using ::ImGuiWindowFlags_NoMove;using ::ImGuiWindowFlags_NoSavedSettings;using ::ImGuiWindowFlags_NoCollapse;
 using ::ImGuiComboFlags_HeightLargest;using ::ImGuiCol_Text;using ::ImGuiPopupFlags_AnyPopupId;
 using ::ImGuiWindowFlags_NoBringToFrontOnFocus;
@@ -43,9 +55,12 @@ using ::ImGuiKey;using ::ImGuiKey_GamepadDpadLeft;using ::ImGuiKey_GamepadDpadRi
 using ::ImGuiKey_GamepadLStickLeft;using ::ImGuiKey_GamepadLStickRight;using ::ImGuiKey_GamepadLStickUp;using ::ImGuiKey_GamepadLStickDown;
 using ::ImGuiKey_GamepadR3;using ::ImGuiKey_GamepadStart;using ::ImGuiKey_GamepadFaceDown;using ::ImGuiKey_GamepadL1;using ::ImGuiKey_GamepadR1;using ::ImGuiKey_GamepadL2;using ::ImGuiKey_GamepadR2;
 struct ImDrawListManager {
- static void AddLine(ImDrawList* d,ImVec2 a,ImVec2 b,ImU32 c,float t){d->AddLine(a,b,c,t);}
+ static void AddImage(ImDrawList* d,void* view,ImVec2 a,ImVec2 b,ImVec2 uv0,ImVec2 uv1,ImU32 colour){d->AddImage(view,a,b,uv0,uv1,colour);}
+ static void AddText(ImDrawList* d,ImFont* f,float size,ImVec2 at,ImU32 colour,const char* text){d->AddText(f,size,at,colour,text);drawnModelText.push_back(text);}
+ static void AddLine(ImDrawList* d,ImVec2 a,ImVec2 b,ImU32 c,float t){d->AddLine(a,b,c,t);modelLineCalls.push_back({a,b,c,t});}
  static void AddCircle(ImDrawList* d,ImVec2 a,float r,ImU32 c,int n,float t){d->AddCircle(a,r,c,n,t);}
- static void AddRect(ImDrawList* d,ImVec2 a,ImVec2 b,ImU32 c,float r,int flags,float t){d->AddRect(a,b,c,r,flags,t);photoRectCalls.push_back({a,b,c,t});}
+ static void AddRectFilled(ImDrawList* d,ImVec2 a,ImVec2 b,ImU32 c,float r,int flags){d->AddRectFilled(a,b,c,r,flags);modelFillCalls.push_back({a,b,c,0});}
+ static void AddRect(ImDrawList* d,ImVec2 a,ImVec2 b,ImU32 c,float r,int flags,float t){d->AddRect(a,b,c,r,flags,t);photoRectCalls.push_back({a,b,c,t});rectOwners.push_back(d);}
 };
 void Image(void* view,ImVec2 size){ImGui::Image(view,size);controls.push_back({"Setup image",{ImGui::GetItemRectMin(),ImGui::GetItemRectMax()},false});}
 void SetTooltip(const char* format,const char* text){tooltipLabels.push_back(text);ImGui::SetTooltip(format,text);}
@@ -55,9 +70,15 @@ bool Button(const char* text,ImVec2 size={}){auto click=ImGui::Button(text,size)
 bool ImageButton(const char* id,void* texture,ImVec2 size,ImVec2 uv0,ImVec2 uv1){const auto click=ImGui::ImageButton(id,texture,size,uv0,uv1);controls.push_back({"Image photo",{ImGui::GetItemRectMin(),ImGui::GetItemRectMax()},true,GImGui->LastItemData.ID,size.x});return click;}
 bool InputText(const char* text,char* buffer,std::size_t size){const auto width=ImGui::CalcItemWidth();auto changed=ImGui::InputText(text,buffer,size);controls.push_back({text,{ImGui::GetItemRectMin(),ImGui::GetItemRectMax()},!(ImGui::GetItemFlags()&ImGuiItemFlags_Disabled),0,width});return changed;}
 bool Checkbox(const char* text,bool* value){auto changed=ImGui::Checkbox(text,value);controls.push_back({text,{ImGui::GetItemRectMin(),ImGui::GetItemRectMax()},!(ImGui::GetItemFlags()&ImGuiItemFlags_Disabled),GImGui->LastItemData.ID,0,*value});return changed;}
-void TextUnformatted(const char* text){textLabels.push_back(text);ImGui::TextUnformatted(text);}
+void TextUnformatted(const char* text){textLabels.push_back(text);captionColours.emplace_back(text,ImGui::GetColorU32(ImGuiCol_Text));ImGui::TextUnformatted(text);}
 bool Selectable(const char* text,bool selected=false,int flags=0,ImVec2 size={}){auto click=ImGui::Selectable(text,selected,flags,size);std::string visible=text;if(visible.ends_with("###editRow"))visible.resize(visible.size()-10);controls.push_back({visible,{ImGui::GetItemRectMin(),ImGui::GetItemRectMax()},!(ImGui::GetItemFlags()&ImGuiItemFlags_Disabled),GImGui->LastItemData.ID});return click;}
 bool BeginCombo(const char* text,const char* preview,ImGuiComboFlags flags=0){const auto width=ImGui::CalcItemWidth();auto opened=ImGui::BeginCombo(text,preview,flags);controls.push_back({text,{ImGui::GetItemRectMin(),ImGui::GetItemRectMax()},!(ImGui::GetItemFlags()&ImGuiItemFlags_Disabled),0,width});return opened;}
+}
+namespace Gallery::WorldModelThumbnails {
+unsigned clears{};
+unsigned pumps{},pauses{},statisticsReads{};std::size_t visibleCount{},nearbyCount{};
+void Begin(unsigned){}void* View(const Item&){return nullptr;}float Aspect(const Item&){return 1;}bool Skipped(const Item&){return false;}
+void Pump(const std::vector<Item>& visible,unsigned,const std::vector<Item>& nearby){++pumps;visibleCount=visible.size();nearbyCount=nearby.size();}void Pause(){++pauses;}void Clear(){++clears;}Stats Statistics(){++statisticsReads;return {};}
 }
 namespace Gallery {
 std::mutex randomTryOnMutex,presetsMutex;
@@ -66,7 +87,7 @@ std::atomic<unsigned> studioOpenSerial{1},command{};
 std::atomic<bool> tryOnCustomPending{},saveBusy{},clothingEditorInput{true},clothingEditorBackRequested{},clothingEditorKeyboardBackRequested{};
 bool tryOnCustomVisible=true,captureAllowed=true;
 float clothingEditorTop=200;
-int presetNameLines=1;bool editorShowNames=false;unsigned saves{};
+int presetNameLines=1;bool editorShowNames=false;int editorModelColumns=4,editorModelNameLines=2;unsigned saves{};
 void SaveSettingsIfDue(bool){++saves;}
 void ProcessClothingEditorCapturePad(){}
 std::vector<Preset> presets;
@@ -89,7 +110,7 @@ bool RawPadPressed(unsigned bit,bool){return (rawPadEdges&bit)!=0;}
 struct TryOnPluginChoice{std::string name,search;};
 std::shared_ptr<const std::vector<TryOnPluginChoice>> randomPluginList;
 unsigned randomPluginListSerial=1;bool randomPluginListRequested{};
-const char* EquipmentText(const char*,const char* en){return en;}
+const char* EquipmentText(const char* ja,const char* en){return testJapaneseLabels?ja:en;}
 bool editorIncludeWigs{},editorRaceOnly{true},editorExcludeOfficial{};std::uint32_t editorWigSlots{DefaultEditorWigSlots};std::vector<std::string> favoritePlugins;
 int language{};unsigned framePadEdges{},framePadRepeat{},upgradeAnswers{};
 bool galleryPadPointer=true,needsUpgradePrompt=true;
@@ -111,7 +132,11 @@ bool ClothingSetVisible(const Preset&){return true;}bool ClothingEditActive(){re
 int operation=-1;std::size_t action{};
 bool simulatePending{};unsigned editRequests{};
 bool requestedChecked{};
+bool confirmHeld{};
+bool ClothingConfirmHeld(){return confirmHeld;}
+std::uint64_t ClothingConfirmNow(){return columnClock;}
 void ClothingEditRequest(int op,std::size_t row=0){if(simulatePending && (tryOnCustomPending || command))return;operation=op;action=row;++editRequests;if(simulatePending){tryOnCustomPending=true;command=39;}}
+void ClothingEditNameSearch(const std::string& query){tryOnCustom.nameSearchQuery=query;ClothingEditRequest(13);}
 void ClothingEditSetChecked(std::size_t row,bool checked){requestedChecked=checked;ClothingEditRequest(8,row);}
 namespace WorldModel {
 unsigned requests{},clears{},messages{};Item item;unsigned session{};
@@ -125,7 +150,7 @@ void* View(){return previewView;}float Aspect(){return 1;}std::string Message(){
 }
 void Check(bool condition,const char* message){if(!condition)throw std::runtime_error(message);}
 Record Find(const std::string& text){for(auto& r:controls)if(r.label==text)return r;throw std::runtime_error("Missing control: "+text);}
-void Frame(){Gallery::columnClock+=16;controls.clear();photoRectCalls.clear();ImGui::NewFrame();ImGui::SetNextWindowPos({0,0});ImGui::SetNextWindowSize({ImGui::GetIO().DisplaySize.x*.53f,ImGui::GetIO().DisplaySize.y});ImGui::Begin("Background",nullptr,ImGuiWindowFlags_NoTitleBar|Gallery::ClothingEditorBackgroundFlags(Gallery::clothingEditorInput));if(firstUseTest)Gallery::RenderUpgradeChoice();else UI::Button("Background button");ImGui::End();if(!firstUseTest)Gallery::RenderTryOnDialogs();ImGui::Render();Gallery::padEvents.clear();Gallery::rawPadEdges=0;}
+void Frame(){Gallery::columnClock+=16;controls.clear();rectOwners.clear();photoRectCalls.clear();modelFillCalls.clear();modelLineCalls.clear();drawnModelText.clear();captionColours.clear();ImGui::NewFrame();ImGui::SetNextWindowPos({0,0});ImGui::SetNextWindowSize({ImGui::GetIO().DisplaySize.x*.53f,ImGui::GetIO().DisplaySize.y});ImGui::Begin("Background",nullptr,ImGuiWindowFlags_NoTitleBar|Gallery::ClothingEditorBackgroundFlags(Gallery::clothingEditorInput));if(firstUseTest)Gallery::RenderUpgradeChoice();else UI::Button("Background button");ImGui::End();if(!firstUseTest)Gallery::RenderTryOnDialogs();ImGui::Render();Gallery::padEvents.clear();Gallery::rawPadEdges=0;}
 void RightClick(const std::string& label){auto r=Find(label);auto& io=ImGui::GetIO();io.AddMousePosEvent(r.rect.GetCenter().x,r.rect.GetCenter().y);Frame();io.AddMouseButtonEvent(1,true);Frame();io.AddMouseButtonEvent(1,false);Frame();}
 void Click(const std::string& label){auto r=Find(label);auto& io=ImGui::GetIO();io.AddMousePosEvent(r.rect.GetCenter().x,r.rect.GetCenter().y);Frame();io.AddMouseButtonEvent(0,true);Frame();io.AddMouseButtonEvent(0,false);Frame();}
 int main(){try {
@@ -137,11 +162,11 @@ int main(){try {
     Frame();Frame();
     Check(Gallery::captureAllowed,"Ready editor permits capture without closing");
     Check(!Gallery::editorShowNames && std::none_of(controls.begin(),controls.end(),[](const auto& r){return r.label=="Search equipment###editSearch";}),"Search must be hidden by default");
-    Click("Show equipment names");Check(Gallery::editorShowNames && Gallery::saves==1,"Names checkbox persists preference");Find("Search equipment###editSearch");
-    Click("Show equipment names");Check(!Gallery::editorShowNames,"Names may be hidden again");
-    Check(std::abs(Find("Plugin name###editPluginSearch").fieldWidth-Find("Equipment plugin###editPlugin").fieldWidth)<.1f,"Editor plugin input and combo share the same visible field width");
+    Click("Equipment name search");Check(Gallery::editorShowNames && Gallery::saves==1,"Names checkbox persists preference");Find("Search equipment###editSearch");
+    Click("Equipment name search");Check(!Gallery::editorShowNames,"Names may be hidden again");
+    Check(std::abs(Find("Filter###editPluginSearch").fieldWidth-Find("Plugin###editPlugin").fieldWidth)<.1f,"Editor plugin input and combo share the same visible field width");
     Check(!Find("Undo").enabled && !Find("Redo").enabled,"Empty history buttons must be disabled");
-    Check(std::abs(Find("Favorite plugins").rect.Min.y-Find("Plugin name###editPluginSearch").rect.Min.y)<2,"History stays beside plugin search");
+    Check(std::abs(Find("Favorite plugins").rect.Min.y-Find("Filter###editPluginSearch").rect.Min.y)<2,"History stays beside plugin search");
     Click("Background button");
     auto& windows=ImGui::GetCurrentContext()->Windows;
     Check(std::find(windows.begin(),windows.end(),ImGui::FindWindowByName("Background"))<std::find(windows.begin(),windows.end(),ImGui::FindWindowByName("Edit outfit###tryOnCustom")),"Background focus must not cover editor");
@@ -162,6 +187,14 @@ int main(){try {
     ImGuiWindow* compactModel=nullptr;
     for(auto* w:ImGui::GetCurrentContext()->Windows)if(std::string(w->Name).find("/ClothingWorldModel")!=std::string::npos && w->Active)compactModel=w;
     Check(compactModel && compactModel->Size.x>ImGui::FindWindowByName("Edit outfit###tryOnCustom")->Size.x*.34f && compactModel->Size.x<ImGui::FindWindowByName("Edit outfit###tryOnCustom")->Size.x*.39f && compactModel->Size.y<=compactModel->Size.x+1,"Preview remains a compact square at the right");
+    bool ownBorder=false;
+    for(std::size_t n=0;n<photoRectCalls.size();++n) {
+        const auto& rect=photoRectCalls[n];
+        if(rectOwners[n]==compactModel->DrawList && std::abs(rect.minimum.x-compactModel->Pos.x-1.f)<.1f && std::abs(rect.maximum.y-compactModel->Pos.y-compactModel->Size.y+1.f)<.1f)ownBorder=true;
+    }
+    Check(ownBorder,"World-model border is drawn in its own overlay child, above underlying thumbnail windows");
+    Check(!(compactModel->ChildFlags&ImGuiChildFlags_Border) && (compactModel->Flags&ImGuiWindowFlags_NoBackground),"Native parent-side model decorations are disabled");
+    Check(std::any_of(modelFillCalls.begin(),modelFillCalls.end(),[&](const auto& rect){return rect.minimum.x==compactModel->Pos.x && rect.minimum.y==compactModel->Pos.y && rect.maximum.x==compactModel->Pos.x+compactModel->Size.x && rect.maximum.y==compactModel->Pos.y+compactModel->Size.y && (rect.colour>>24)==255;}),"Preview paints an opaque background covering the full model window");
     Check(Gallery::WorldModel::messages==0,"Preview does not request status text");
     Gallery::WorldModel::previewView=nullptr;Frame();
     Check(!compactModel->Active,"No empty preview window while a model is loading");
@@ -259,22 +292,27 @@ int main(){try {
     s=shortState;io.AddMousePosEvent(rowsWindow->Pos.x+10,rowsWindow->Pos.y+10);Frame();Frame();
     s.history.undo.push_back(s.history.current);s.history.redo.push_back(s.history.current);Frame();
     Click("Undo");Check(Gallery::operation==1,"Undo action");Click("Redo");Check(Gallery::operation==2,"Redo action");
-    Click("Reset to opening outfit");Check(Gallery::operation==3,"Reset action");
-    Check(Find("Show equipment names").rect.Min.y<Find("Same outfit sources").rect.Min.y,"Names checkbox moves above source controls");
+    Click("Reset outfit");Check(Gallery::operation==3,"Reset action");
+    Check(Find("Equipment name search").rect.Min.y<Find("Same sources").rect.Min.y,"Names checkbox moves above source controls");
     Click("Include wigs");Check(Gallery::editorIncludeWigs,"Wig source inclusion is optional");
     Click("Include wigs");
     const auto selectionBeforeSources=s.history.current.selected;
-    Click("Same outfit sources");Check(Gallery::operation==9,"Source button requests candidates only");
+    Click("Same sources");Check(Gallery::operation==9,"Source button requests candidates only");
     Check(s.history.current.selected==selectionBeforeSources,"Source browsing keeps selected outfit");
-    s.sourcePlugins={"Original.esp","UBE patch.esp"};Frame();Find("Equipment plugin###editPlugin");
+    s.sourcePlugins={"Original.esp","UBE patch.esp"};Frame();Find("Plugin###editPlugin");
     s.sourcePlugins.clear();
 
     Gallery::randomPluginList=std::make_shared<const std::vector<Gallery::TryOnPluginChoice>>(std::vector<Gallery::TryOnPluginChoice>{{"A.esp","a.esp"},{"B.esp","b.esp"}});
-    Click("Equipment plugin###editPlugin");Frame();Find("B.esp");
+    Click("Plugin###editPlugin");Frame();Find("B.esp");
     Gallery::clothingEditorBackRequested=true;Frame();Frame();
     s.plugin="A.esp";Frame();Click("Favorite plugins");Frame();Click("Add selected plugin");Frame();
     Check(Gallery::favoritePlugins==std::vector<std::string>{"A.esp"},"Favorite plugin is registered");
     Check(!Find("Add selected plugin").enabled,"Duplicate favorite is disabled");
+    tooltipLabels.clear();const auto favoriteRow=Find("A.esp");
+    io.AddMousePosEvent(favoriteRow.rect.GetCenter().x,favoriteRow.rect.GetCenter().y);Frame();Frame();
+    Check(std::find(tooltipLabels.begin(),tooltipLabels.end(),"A.esp")==tooltipLabels.end(),"Favorite plugin rows do not duplicate their names in a tooltip");
+    const auto removeButton=Find("X##removeFavorite");tooltipLabels.clear();io.AddMousePosEvent(removeButton.rect.GetCenter().x,removeButton.rect.GetCenter().y);Frame();Frame();
+    Check(std::find(tooltipLabels.begin(),tooltipLabels.end(),"Remove from favorites")!=tooltipLabels.end(),"Remove button keeps its action tooltip");
     const auto priorOp=Gallery::operation;Gallery::clothingEditorBackRequested=true;Frame();Frame();
     Check(Gallery::operation==priorOp && ImGui::GetCurrentContext()->OpenPopupStack.empty(),"Back closes plugin list without cancelling the edit");
     s.plugin="B.esp";Frame();Click("Favorite plugins");Frame();Click("A.esp");Frame();
@@ -310,16 +348,16 @@ int main(){try {
     Gallery::Preset preset;preset.photo="sample.png";preset.name="Saved outfit";preset.items={s.rows[0]};Gallery::presets={preset};
     auto longName=preset;longName.photo="long.png";longName.name="A very long saved outfit name with several colors and accessories that cannot fit in a single thumbnail caption";
     Gallery::presets={longName};Gallery::presetNameLines=0;Gallery::editorShowNames=true;
-    Click("Choose from outfit set");textLabels.clear();Frame();
+    Click("Outfit sets");textLabels.clear();Frame();
     Check(std::any_of(textLabels.begin(),textLabels.end(),[](const auto& text){return text.starts_with("A very long") && text.find("...")!=std::string::npos && text.find('\n')==std::string::npos;}),"Legacy picker captions must use one-line truncation like main gallery");
     Gallery::presetNameLines=2;textLabels.clear();Frame();
     Check(std::any_of(textLabels.begin(),textLabels.end(),[](const auto& text){return text.starts_with("A very long") && text.find('\n')!=std::string::npos;}),"Explicit multiline setting remains supported");
-    Click("Choose from outfit set");Gallery::presetNameLines=1;Gallery::editorShowNames=false;Gallery::presets={preset};Frame();
-    Click("Choose from outfit set");Frame();Find("##editHeadIcon");Find("##editAccessoryIcon");
+    Click("Outfit sets");Gallery::presetNameLines=1;Gallery::editorShowNames=false;Gallery::presets={preset};Frame();
+    Click("Outfit sets");Frame();Find("##editHeadIcon");Find("##editAccessoryIcon");
     io.AddMousePosEvent(rowsWindow->Pos.x+rowsWindow->Size.x*.8f,rowsWindow->Pos.y+rowsWindow->Size.y*.2f);for(int settle=0;settle<15;++settle)Frame();
     Check(!hasWorn(),"Photo chooser must not show worn overlay");
     Check(UI::lastColumns==6,"Picker must use current gallery columns and portrait setting");
-    Check(Find("Apply this appearance").rect.Min.y==Find("Choose from outfit set").rect.Min.y,"Actions and picker share one row");
+    Check(Find("Apply this appearance").rect.Min.y==Find("Outfit sets").rect.Min.y,"Actions and picker share one row");
     const auto modelRequests=Gallery::WorldModel::requests;Frame();
     Check(Gallery::WorldModel::requests==modelRequests,"Photo picker must not request item models");
     Click("Saved outfit");
@@ -368,7 +406,7 @@ int main(){try {
     Check(Gallery::editRequests==photoRequests && std::none_of(controls.begin(),controls.end(),[](const auto& c){return c.label=="Saved accessories";}),"B leaves photo comparison without cancelling or applying again");
     Click("##editAccessoryIcon");Frame();rightRequests=Gallery::editRequests;RightClick("Saved accessories");
     Check(Gallery::editRequests==rightRequests && std::none_of(controls.begin(),controls.end(),[](const auto& c){return c.label=="Saved accessories";}),"Accessory photo right click also only returns");
-    Click("Choose from outfit set");Frame();rightRequests=Gallery::editRequests;
+    Click("Outfit sets");Frame();rightRequests=Gallery::editRequests;
     io.AddMousePosEvent(io.DisplaySize.x-50,io.DisplaySize.y*.5f);Frame();Frame();Find("Saved outfit");
     RightClick("Saved outfit");
     Check(Gallery::editRequests==rightRequests && std::none_of(controls.begin(),controls.end(),[](const auto& c){return c.label=="Saved outfit";}),"Outfit chooser right click returns without choosing a set or changing clothing");
@@ -382,7 +420,7 @@ int main(){try {
     Gallery::pickerLibrary.categories={{"favorites","Favorites"},{"casual","Casual"},{"jewels","Jewels",true}};
     Gallery::pickerLibrary.labels[preset.photo].categories={"favorites"};
     Gallery::pickerLibrary.labels[accessory.photo].categories={"jewels"};
-    Click("Choose from outfit set");Frame();
+    Click("Outfit sets");Frame();
     Click("Favorites##clothingTabfavorites");Frame();Find("Saved outfit");
     Gallery::padEvents={ImGuiKey_GamepadR1};Frame();Find("Casual##clothingTabcasual");
     Gallery::padEvents={ImGuiKey_GamepadL1};Frame();Find("Saved outfit");
@@ -513,7 +551,24 @@ int main(){try {
     Click("Favorite plugins");Frame();requestCount=Gallery::editRequests;
     press(ImGuiKey_GamepadFaceRight);
     Check(Gallery::editRequests==requestCount && GImGui->OpenPopupStack.empty(),"Native B closes favorites without cancelling editor");
-    for(const auto& opener:std::vector<std::string>{"Choose from outfit set","Choose from outfit set","##editHeadIcon","##editAccessoryIcon"}) {
+    Gallery::favoritePlugins={"A.esp","B.esp"};
+    s.plugin="C.esp";s.sourcePlugins.clear();
+    focus("Favorite plugins",editor);requestCount=Gallery::editRequests;
+    press(ImGuiKey_GamepadFaceDown);Frame();Frame();
+    ImGuiWindow* favoriteChild=nullptr;for(auto* w:GImGui->Windows)if(w->Active && std::string(w->Name).find("FavoritePluginRows")!=std::string::npos)favoriteChild=w;
+    Check(favoriteChild && (favoriteChild->Flags&ImGuiWindowFlags_NavFlattened),"Favorites use native flat navigation without a child-frame entry");
+    Check(Gallery::editRequests==requestCount && !GImGui->OpenPopupStack.empty(),"Opening favorites with A does not select a plugin");
+    focus("Add selected plugin",favoriteChild->ParentWindow);
+    press(ImGuiKey_GamepadDpadDown);
+    Check(GImGui->NavId==Find("A.esp").id,"Down moves directly from add button to first favorite without entering a frame");
+    press(ImGuiKey_GamepadDpadRight);
+    const auto firstRemove=Find("X##removeFavorite").id;
+    Check(GImGui->NavId==firstRemove,"Right directly reaches the favorite removal button");
+    press(ImGuiKey_GamepadDpadDown);
+    Check(GImGui->NavId!=firstRemove && Gallery::editRequests==requestCount,"Down navigates favorite rows without selecting or deleting");
+    press(ImGuiKey_GamepadFaceRight);Check(GImGui->OpenPopupStack.empty() && Gallery::editRequests==requestCount,"B closes favorites without affecting equipment");
+    Gallery::favoritePlugins.clear();
+    for(const auto& opener:std::vector<std::string>{"Outfit sets","Outfit sets","##editHeadIcon","##editAccessoryIcon"}) {
         focus(opener,editor);requestCount=Gallery::editRequests;
         press(ImGuiKey_GamepadFaceDown);Frame();Frame();
         Check(Gallery::editRequests==requestCount,"Opening A cannot also select cached photo");
@@ -536,18 +591,25 @@ int main(){try {
     Gallery::tryOnCustomPending=false;Gallery::command=0;Gallery::simulatePending=false;Frame();Frame();
     // Editor shoulder shortcuts only navigate; an opening A cannot confirm.
     focus("[32] Top A",rowsWindow);requestCount=Gallery::editRequests;
+    const auto originRowId=GImGui->NavId;
+    press(ImGuiKey_GamepadR1);press(ImGuiKey_GamepadR1);
+    Check(GImGui->NavWindow==rowsWindow && GImGui->NavId==originRowId && Gallery::editRequests==requestCount,"RB round-trip returns to the original text candidate without editing");
     press(ImGuiKey_GamepadL1);
     Check(GImGui->NavWindow==editor && GImGui->NavId==Find("Apply this appearance").id && Gallery::editRequests==requestCount,"LB focuses action row without applying or cancelling");
-    const std::vector<std::string> actionRow{"Apply this appearance","Reset to opening outfit","Choose from outfit set","##editHeadIcon","##editAccessoryIcon","Same outfit sources","Include wigs","...##wigSlots"};
-    for(std::size_t n=1;n<actionRow.size();++n){press(ImGuiKey_GamepadR1);Check(GImGui->NavWindow==editor && GImGui->NavId==Find(actionRow[n]).id && Gallery::editRequests==requestCount,"RB advances along action row without executing controls");}
-    press(ImGuiKey_GamepadR1);Check(GImGui->NavId==Find(actionRow.back()).id,"RB stops at final action control");
-    for(int n=static_cast<int>(actionRow.size())-2;n>=0;--n){press(ImGuiKey_GamepadL1);Check(GImGui->NavWindow==editor && GImGui->NavId==Find(actionRow[n]).id && Gallery::editRequests==requestCount,"LB goes left along action row without applying or opening menus");}
-    press(ImGuiKey_GamepadL1);Check(GImGui->NavId==Find(actionRow.front()).id,"LB stops at commit control");
+    press(ImGuiKey_GamepadDpadRight);
+    Check(GImGui->NavId==Find("Reset outfit").id && Gallery::editRequests==requestCount,"Native Right replaces RB along the action row");
+    press(ImGuiKey_GamepadR1);
+    Check(GImGui->NavWindow && std::string(GImGui->NavWindow->Name).find("ClothingWornPanel")!=std::string::npos && Gallery::editRequests==requestCount,"RB enters equipment without changing clothing");
+    press(ImGuiKey_GamepadR1);
+    Check(GImGui->NavWindow==editor && GImGui->NavId==Find("Reset outfit").id && Gallery::editRequests==requestCount,"RB returns to the exact upper control that opened the panel");
+    press(ImGuiKey_GamepadR1);press(ImGuiKey_GamepadL1);
+    Check(GImGui->NavWindow==editor && GImGui->NavId==Find("Apply this appearance").id,"LB returns from equipment to upper controls");
     io.AddKeyEvent(ImGuiKey_GamepadR1,true);io.AddKeyEvent(ImGuiKey_GamepadFaceDown,true);Gallery::padEvents={ImGuiKey_GamepadR1,ImGuiKey_GamepadFaceDown};Frame();
     Check(Gallery::editRequests==requestCount,"RB plus A cannot execute the previously focused commit button");
     io.AddKeyEvent(ImGuiKey_GamepadR1,false);io.AddKeyEvent(ImGuiKey_GamepadFaceDown,false);Frame();Frame();
-    Check(GImGui->NavId==Find("Reset to opening outfit").id,"RB plus A still finishes on the next control without executing it");
-    focus("##editAccessoryIcon",editor);press(ImGuiKey_GamepadL1);Check(GImGui->NavId==Find("##editHeadIcon").id,"Shoulders follow the actual cursor after native directional navigation");
+    Check(Gallery::editRequests==requestCount && GImGui->NavWindow && std::string(GImGui->NavWindow->Name).find("ClothingWornPanel")!=std::string::npos,"RB plus A enters equipment without toggling a row");
+    press(ImGuiKey_GamepadFaceRight);
+    focus("##editAccessoryIcon",editor);press(ImGuiKey_GamepadL1);Check(GImGui->NavId==Find("##editHeadIcon").id,"LB follows the current upper control");
 
     focus("[32] Top A",rowsWindow);requestCount=Gallery::editRequests;
     io.AddKeyEvent(ImGuiKey_GamepadL1,true);io.AddKeyEvent(ImGuiKey_GamepadFaceDown,true);Gallery::padEvents={ImGuiKey_GamepadL1,ImGuiKey_GamepadFaceDown};Frame();
@@ -568,7 +630,7 @@ int main(){try {
     Gallery::presets.clear();
     for(int n=0;n<60;++n){auto card=preset;card.name="Grid"+std::to_string(n);card.photo="grid"+std::to_string(n)+".png";Gallery::presets.push_back(card);}
     Gallery::editorShowNames=true;Gallery::presetNameLines=0;
-    focus("Choose from outfit set",editor);press(ImGuiKey_GamepadFaceDown);Frame();
+    focus("Outfit sets",editor);press(ImGuiKey_GamepadFaceDown);Frame();
     ImGuiWindow* photos=nullptr;
     for(auto* window:GImGui->Windows)if(window->Active && std::string(window->Name).find("ClothingPickerPhotos")!=std::string::npos)photos=window;
     Check(photos && photos->Scroll.y==0,"New photo scope starts at top");
@@ -744,7 +806,7 @@ int main(){try {
     press(ImGuiKey_GamepadFaceRight);Frame();Find("[Worn] [32] Top A");tapView();
     Check(Gallery::testColumns==4 && Gallery::saves==columnSaves,"Equipment text list does not consume the photo size shortcut");
     Click("##editAccessoryIcon");Frame();tapView();Check(Gallery::testColumns==5,"Accessory photo chooser shares the same shortcut");press(ImGuiKey_GamepadFaceRight);Frame();
-    Click("Choose from outfit set");Frame();tapView();Check(Gallery::testColumns==6,"Full outfit photo chooser shares the same shortcut");press(ImGuiKey_GamepadFaceRight);Frame();
+    Click("Outfit sets");Frame();tapView();Check(Gallery::testColumns==6,"Full outfit photo chooser shares the same shortcut");press(ImGuiKey_GamepadFaceRight);Frame();
     // Main and editor call the identical policy, without an editor-only setting.
     PadInputPolicy::ShortPress mainColumnTap;Gallery::rawPadEdges=32;Gallery::physicalPadHeld=32;
     Check(!Gallery::CycleGalleryColumnsWithView(mainColumnTap,true),"Main gallery View also waits for release");
@@ -787,7 +849,7 @@ int main(){try {
     io.AddMousePosEvent(-100,-100);Frame();Frame();
     s.history.undo.clear();s.history.redo.clear();Frame();Frame();
     const auto editorHelpButton=Find("?##editorHelp");auto* helpEditor=ImGui::FindWindowByName("Edit outfit###tryOnCustom");
-    const auto beforeHelpField=Find("Plugin name###editPluginSearch");const auto helpRequests=Gallery::editRequests;const auto helpSelected=s.history.current.selected;
+    const auto beforeHelpField=Find("Filter###editPluginSearch");const auto helpRequests=Gallery::editRequests;const auto helpSelected=s.history.current.selected;
     Check(editorHelpButton.rect.Max.x<Find("Undo").rect.Min.x && std::abs(editorHelpButton.rect.Min.y-Find("Undo").rect.Min.y)<1 && editorHelpButton.rect.Min.y>helpEditor->Pos.y+helpEditor->TitleBarHeight,"Question-mark button is on the footer immediately before Undo");
     Check(editorHelpButton.enabled && !Find("Undo").enabled,"Help remains available with empty Undo history");
     tooltipLabels.clear();io.AddMousePosEvent(Find("[Worn] [32] Top B").rect.GetCenter().x,Find("[Worn] [32] Top B").rect.GetCenter().y);Frame();Frame();
@@ -803,7 +865,7 @@ int main(){try {
     Check(helpWindow->Pos.x>=0 && helpWindow->Pos.y>=0 && helpWindow->Pos.x+helpWindow->Size.x<=1280 && helpWindow->Pos.y+helpWindow->Size.y<=720,"Help remains inside shorter display");
     io.DisplaySize={1920,1080};Frame();Frame();Click("Close##editorHelpClose");Frame();Frame();
     Check(!helpWindow->Active && Gallery::tryOnCustomVisible && Gallery::editRequests==helpRequests,"Close dismisses help without cancelling the editor");
-    Check(Find("Plugin name###editPluginSearch").rect.Min.y==beforeHelpField.rect.Min.y && Find("Plugin name###editPluginSearch").fieldWidth==beforeHelpField.fieldWidth,"Footer help control preserves plugin-field layout");
+    Check(Find("Filter###editPluginSearch").rect.Min.y==beforeHelpField.rect.Min.y && Find("Filter###editPluginSearch").fieldWidth==beforeHelpField.fieldWidth,"Footer help control preserves plugin-field layout");
     for(auto display:{ImVec2{1280,720},ImVec2{1920,1080}}) {
         io.DisplaySize=display;Frame();Frame();
         const auto help=Find("?##editorHelp"),undoButton=Find("Undo"),redoButton=Find("Redo");
@@ -832,5 +894,246 @@ int main(){try {
     Gallery::padEvents={ImGuiKey_GamepadFaceDown};Frame();
     Check(Gallery::language==1 && Gallery::upgradeAnswers==0,"Gamepad language selection leaves the choice pending");
     Click("Reproduce outfits only");Check(Gallery::upgradeAnswers==1,"Explicit answer is still required");
-    ImGui::DestroyContext();std::cout<<"Outfit editor controls and layout passed\n";return 0;
+    firstUseTest=false;Gallery::language=0;io.DisplaySize={2560,1440};
+    ++Gallery::studioOpenSerial;s={};s.session=Gallery::studioOpenSerial;s.ready=true;s.appearanceOnly=true;
+    s.rows={{"A.esp",1,"Top A","armor"},{"A.esp",2,"Top B","armor"}};
+    s.history.slots={4,4};s.history.current.selected={true,false};s.history.Normalize(s.history.current);s.visibleRows={0,1};
+    Gallery::tryOnCustomVisible=true;Gallery::clothingEditorInput=true;Gallery::tryOnCustomPending=false;Gallery::command=0;Gallery::editorShowNames=false;Gallery::editorRaceOnly=true;
+    Frame();Frame();Click("Equipment name search");Find("All plugins");
+    Click("Search equipment###editSearch");io.AddInputCharactersUTF8("tOP b");Frame();Frame();Find("[32] Top B");
+    Check(std::none_of(controls.begin(),controls.end(),[](const auto& r){return r.label=="[Worn] [32] Top A";}),"Name search hides unrelated equipped candidates without changing equipment");
+    Check(s.history.current.selected[0],"Filtering does not unequip the worn part");
+    Click("Equipment name search");Frame();Find("[Worn] [32] Top A");
+    Click("Equipment name search");Frame();Find("[32] Top B");
+    Check(std::none_of(controls.begin(),controls.end(),[](const auto& r){return r.label=="[Worn] [32] Top A";}),"OFF/ON retains the search text");
+    Click("All plugins");for(int n=0;n<20;++n)Frame();
+    Check(Gallery::operation==13 && s.nameSearchQuery=="tOP b","All-plugins search publishes the entered text after debounce");
+    s.operation=13;Gallery::tryOnCustomPending=true;Gallery::command=39;Frame();
+    Check(Find("Search equipment###editSearch").enabled,"Search input stays editable while name results are loading");
+    Gallery::tryOnCustomPending=false;Gallery::command=0;
+    s.nameBrowseRows={0,1};s.nameSearchActive=true;s.rows.push_back({"B.esp",3,"Top B Silver","armor"});s.history.slots.push_back(4);s.history.Normalize(s.history.current);s.visibleRows={1,2};s.nameSearchMatches=2;
+    Frame();Frame();Find("[32] Top B Silver");
+    Click("All plugins");Frame();Find("[32] Top B");
+    Check(std::none_of(controls.begin(),controls.end(),[](const auto& r){return r.label=="[32] Top B Silver";}),"Leaving global scope immediately restores the previous plugin catalog");
+    Check(s.history.current.selected[0] && !s.history.current.selected[2],"Search result catalog never toggles selected equipment");
+    Click("Equipment name search");Frame();Click("Model images");Frame();Frame();
+    Check(!Find("Equipment panel").checked,"Model grid defaults the broad overlay OFF");
+    Check(Gallery::WorldModelThumbnails::statisticsReads==0,"Normal model grid does not render a statistics row");
+    Check(Gallery::WorldModelThumbnails::pumps>0 && Gallery::WorldModelThumbnails::visibleCount>0,"Only visible grid rows are queued");
+    Check(Find("##modelThumb").enabled,"Grid placeholders remain usable equipment choices");
+    const auto wornFrameCount=[&](){return std::count_if(photoRectCalls.begin(),photoRectCalls.end(),[](const auto& rect){return rect.colour==0xFF2699FF && rect.thickness==3.f;});};
+    const auto wornBadgeCount=[&](){return std::count_if(modelLineCalls.begin(),modelLineCalls.end(),[](const auto& line){return line.colour==0xFF101010;})/2;};
+    const auto lockedBadgeCount=[&](){return std::count_if(modelFillCalls.begin(),modelFillCalls.end(),[](const auto& rect){return rect.colour==0xFF101010;});};
+    Gallery::editorModelNameLines=1;io.AddMousePosEvent(-100,-100);Frame();Frame();
+    Check(wornFrameCount()==1 && wornBadgeCount()==1,"Only the worn model has a thick orange frame and a Worn badge");
+    Check(std::find(captionColours.begin(),captionColours.end(),std::pair<std::string,ImU32>{"Top A",0xFF2699FF})!=captionColours.end(),"Worn model caption uses orange like the text list");
+    const auto wornCard=Find("##modelThumb");
+    const auto badgeFill=std::find_if(modelFillCalls.begin(),modelFillCalls.end(),[](const auto& rect){return rect.colour==0xFF2699FF;});
+    Check(badgeFill!=modelFillCalls.end() && std::abs(badgeFill->maximum.x-wornCard.rect.Max.x+4.f)<1 && std::abs(badgeFill->maximum.y-wornCard.rect.Max.y+4.f)<1,"Equipment badge is anchored inside the card bottom-right corner");
+    Check(std::abs((badgeFill->maximum.x-badgeFill->minimum.x)-(badgeFill->maximum.y-badgeFill->minimum.y))<.01f,"Equipment marker is square");
+    Check(std::find(drawnModelText.begin(),drawnModelText.end(),"[Worn] ")==drawnModelText.end(),"Worn status uses a symbol rather than text on the image");
+    io.AddMousePosEvent(wornCard.rect.GetCenter().x,wornCard.rect.GetCenter().y);Frame();Frame();
+    Check(wornFrameCount()==1 && wornBadgeCount()==1,"Mouse hover does not replace worn status with a white-only frame");
+    io.AddMouseButtonEvent(0,true);Frame();Check(wornFrameCount()==1 && wornBadgeCount()==1,"Pressed model retains its equipment indicator");
+    io.AddMouseButtonEvent(0,false);Frame();
+    s.locked.assign(s.rows.size(),false);s.locked[0]=true;Frame();
+    Check(wornFrameCount()==1 && wornBadgeCount()==0 && lockedBadgeCount()==1,"Locked worn equipment shows Locked instead of Worn without losing its orange frame");
+    s.history.current.selected[0]=false;Frame();
+    Check(wornFrameCount()==0 && lockedBadgeCount()==0,"A stale lock on an unequipped item cannot show an equipment badge");
+    s.locked[0]=false;
+    s.history.current.selected={false,true,false};io.AddMousePosEvent(-100,-100);Frame();
+    Check(wornFrameCount()==1 && wornBadgeCount()==1,"Equipment indicator follows the updated committed selection");
+    Check(std::find(captionColours.begin(),captionColours.end(),std::pair<std::string,ImU32>{"Top B",0xFF2699FF})!=captionColours.end(),"Replacing worn equipment changes the orange name");
+    s.history.current.selected={true,false,false};Frame();
+
+    const auto gridRequests=Gallery::editRequests;Click("##modelThumb");Check(Gallery::editRequests==gridRequests+1 && Gallery::operation==0,"Grid click uses existing single-row edit request");
+    // Independent model-size cycling uses the same reserved short-press rules.
+    const auto photoColumns=Gallery::GalleryColumns();const auto modelColumns=Gallery::editorModelColumns;
+    tapView();Check(Gallery::editorModelColumns==(modelColumns==8?3:modelColumns+1) && Gallery::GalleryColumns()==photoColumns,"Wait changes model columns without changing photo columns");
+    Frame();Check(UI::lastColumns==Gallery::editorModelColumns,"Model table renders the saved column count");
+    io.AddMousePosEvent(-100,-100);for(int n=0;n<35;++n)Frame();
+    const auto statisticsBefore=Gallery::WorldModelThumbnails::statisticsReads;
+    Click("...##modelDisplaySettings");Frame();Find("Equipment name lines");
+    Check(Gallery::WorldModelThumbnails::statisticsReads>statisticsBefore,"Model display popup renders live thumbnail statistics");
+    Click("Equipment name lines");Frame();Click("None");Frame();
+    Check(Gallery::editorModelNameLines==-1,"Model name visibility is independent and editable");
+    Check(wornFrameCount()==1 && wornBadgeCount()==1,"Hiding equipment names retains the orange frame and Worn badge");
+    Gallery::clothingEditorBackRequested=true;Frame();Frame();
+    const auto panelShowing=[&](){textLabels.clear();Frame();return std::find(textLabels.begin(),textLabels.end(),"Current equipment ON/OFF")!=textLabels.end();};
+    const auto panelTrigger=Find("Equipment panel");io.AddMousePosEvent(panelTrigger.rect.GetCenter().x,panelTrigger.rect.GetCenter().y);
+    for(int n=0;n<20;++n)Frame();
+    Check(panelShowing(),"Hovering the named entry opens the equipment panel");
+    const auto wornControl=Find("[32] Top A##wornPart");io.AddMousePosEvent(wornControl.rect.GetCenter().x,wornControl.rect.GetCenter().y);Frame();Frame();
+    Check(panelShowing(),"Pointer can enter the panel after opening it from the toolbar");
+    io.AddMousePosEvent(-100,-100);for(int n=0;n<35;++n)Frame();
+    Check(!panelShowing(),"Unpinned equipment panel closes after pointer leaves");
+    const auto panelRequests=Gallery::editRequests;
+    Gallery::tryOnCustomPending=true;press(ImGuiKey_GamepadR1);
+    Check(!panelShowing() && Gallery::editRequests==panelRequests,"Pending operation blocks RB panel access");
+    Gallery::tryOnCustomPending=false;Frame();Frame();
+    press(ImGuiKey_GamepadR1);
+    Check(panelShowing() && !Find("Equipment panel").checked && Gallery::editRequests==panelRequests,"RB opens an unpinned model-mode panel without equipping");
+    Check(GImGui->NavWindow && std::string(GImGui->NavWindow->Name).find("ClothingWornPanel")!=std::string::npos,"RB directly focuses the model-mode panel contents");
+    for(int n=0;n<40;++n)Frame();Check(panelShowing(),"Pad-owned unpinned panel does not expire on mouse hover timeout");
+    press(ImGuiKey_GamepadR1);
+    Check(!panelShowing() && !Find("Equipment panel").checked && GImGui->NavWindow==editor && Gallery::editRequests==panelRequests,"Second RB closes temporary panel without changing equipment");
+    press(ImGuiKey_GamepadR1);Check(panelShowing(),"RB opens it again after closing");
+    press(ImGuiKey_GamepadFaceDown);
+    Check(Gallery::editRequests==panelRequests+1 && Gallery::operation==8,"A inside model-mode panel changes only the focused equipment checkbox");
+    press(ImGuiKey_GamepadFaceRight);for(int n=0;n<35;++n)Frame();
+    Check(!panelShowing() && !Find("Equipment panel").checked && GImGui->NavWindow==editor,"B closes temporary equipment panel and returns to controls");
+    Click("Equipment panel");io.AddMousePosEvent(-100,-100);for(int n=0;n<35;++n)Frame();
+    Check(Find("Equipment panel").checked && panelShowing(),"Click pins the panel open independently of hover");
+    // Select the actual native child frame, then enter it with A.
+    ImGuiWindow* panelChild=nullptr;for(auto* w:GImGui->Windows)if(std::string(w->Name).find("ClothingWornPanel")!=std::string::npos && w->Active)panelChild=w;
+    Check(panelChild!=nullptr,"Pinned equipment child exists");
+    ImGui::FocusWindow(editor);ImRect panelRect{panelChild->Pos,{panelChild->Pos.x+panelChild->Size.x,panelChild->Pos.y+panelChild->Size.y}};panelRect.Translate({-editor->Pos.x,-editor->Pos.y});
+    ImGui::SetNavID(panelChild->ChildId,ImGuiNavLayer_Main,editor->ID,panelRect);GImGui->NavDisableHighlight=false;GImGui->NavDisableMouseHover=true;
+    const auto entryRequests=Gallery::editRequests;press(ImGuiKey_GamepadFaceDown);
+    Check(GImGui->NavWindow==panelChild && Gallery::editRequests==entryRequests,"A enters pinned blue panel frame without toggling first equipment");
+    press(ImGuiKey_GamepadDpadDown);
+    Check(GImGui->NavWindow==panelChild && Gallery::editRequests==entryRequests,"Native navigation works inside the pinned model panel");
+    press(ImGuiKey_GamepadFaceDown);
+    Check(Gallery::editRequests==entryRequests+1 && Gallery::operation==8,"Separate A after frame entry toggles exactly one pinned-panel item");
+    press(ImGuiKey_GamepadFaceRight);Frame();
+    Check(!panelShowing() && !Find("Equipment panel").checked && GImGui->NavWindow==editor,"B closes a checkbox-opened panel and clears the checkbox");
+    Check(Gallery::tryOnCustomVisible && Gallery::editRequests==entryRequests+1,"B out of pinned panel does not cancel the outfit or change equipment");
+    Click("Equipment panel");Frame();Check(Find("Equipment panel").checked,"Checkbox can open the panel again");
+    press(ImGuiKey_GamepadR1);
+    Check(!panelShowing() && !Find("Equipment panel").checked && Gallery::editRequests==entryRequests+1,"RB also closes and unchecks a checkbox-opened panel");
+    Click("Equipment panel");Frame();
+    press(ImGuiKey_GamepadFaceRight);
+    Check(!panelShowing() && !Find("Equipment panel").checked && Gallery::editRequests==entryRequests+1,"B also dismisses a checkbox-opened panel before entering its rows");
+    io.AddMousePosEvent(-100,-100);for(int n=0;n<35;++n)Frame();
+    Gallery::editorShowNames=true;io.FontGlobalScale=2.4f;
+    for(bool japanese:{false,true}) {
+        testJapaneseLabels=japanese;Frame();Frame();
+        const auto plugin=Find(japanese?"装備プラグイン###editPlugin":"Plugin###editPlugin");
+        const auto names=Find(japanese?"装備名検索":"Equipment name search");
+        const auto filter=Find(japanese?"プラグイン名###editPluginSearch":"Filter###editPluginSearch");
+        Check(std::abs(names.rect.Min.y-plugin.rect.Min.y)<2,"English and Japanese keep plugin and name-search controls on one row at game-sized font");
+        Check(std::abs(filter.fieldWidth-plugin.fieldWidth)<.1f,"The two plugin fields keep matching widths");
+        const auto model=Find(japanese?"モデル画像":"Model images"),hover=Find(japanese?"オートプレビュー":"Hover preview"),panel=Find(japanese?"現在装備パネル":"Equipment panel"),settings=Find("...##modelDisplaySettings");
+        Check(std::abs(model.rect.Min.y-hover.rect.Min.y)<2 && std::abs(model.rect.Min.y-panel.rect.Min.y)<2,"Model and hover preview share the toolbar with equipment panel");
+        Check(model.rect.Max.x<hover.rect.Min.x && hover.rect.Max.x<panel.rect.Min.x && panel.rect.Max.x<settings.rect.Min.x,"Toolbar controls have gaps and do not overlap");
+    }
+    testJapaneseLabels=false;io.FontGlobalScale=1;Gallery::editorShowNames=false;Frame();Frame();
+    Click("Model images");Frame();Find("[Worn] [32] Top A");
+    // A separate session exercises real model-grid navigation and scrolling.
+    ++Gallery::studioOpenSerial;s={};s.session=Gallery::studioOpenSerial;s.ready=true;s.appearanceOnly=true;
+    for(unsigned n=0;n<36;++n){s.rows.push_back({"Grid.esp",n+1,"Grid part "+std::to_string(n),"armor"});s.history.slots.push_back(4);s.visibleRows.push_back(n);}
+    s.history.Normalize(s.history.current);Gallery::tryOnCustomVisible=true;Gallery::tryOnCustomPending=false;Gallery::command=0;
+    Gallery::editorModelColumns=4;Gallery::editorModelNameLines=1;Gallery::editorShowNames=false;
+    io.AddMousePosEvent(-100,-100);Frame();Frame();Click("Model images");io.AddMousePosEvent(-100,-100);Frame();Frame();
+    { // Borderline fit at FHD must not oscillate as a scrollbar appears/disappears.
+        const auto savedState=s;const auto savedDisplay=io.DisplaySize;const auto savedScale=io.FontGlobalScale;
+        s.rows.resize(13);s.history.slots.resize(13);s.history.current.selected.resize(13);s.visibleRows.resize(13);
+        for(unsigned n=0;n<13;++n)s.visibleRows[n]=n;
+        io.DisplaySize={1920,1080};Gallery::editorModelColumns=5;Gallery::editorModelNameLines=1;
+        for(int columns=3;columns<=8;++columns)for(int size=20;size<=48;++size) {
+            Gallery::editorModelColumns=columns;
+            io.FontGlobalScale=size*.05f;
+            for(int frame=0;frame<12;++frame)Frame();
+            std::vector<ImRect> expected;for(const auto& control:controls)if(control.label=="##modelThumb")expected.push_back(control.rect);
+            for(int frame=0;frame<20;++frame) {
+                Frame();std::size_t card=0;
+                for(const auto& control:controls)if(control.label=="##modelThumb") {
+                    const auto actual=control.rect;const auto reference=expected.at(card++);
+                    if(std::abs(actual.Min.x-reference.Min.x)>.01f || std::abs(actual.Min.y-reference.Min.y)>.01f || std::abs(actual.Max.x-reference.Max.x)>.01f || std::abs(actual.Max.y-reference.Max.y)>.01f)
+                        throw std::runtime_error("FHD grid oscillates at font scale "+std::to_string(io.FontGlobalScale));
+                }
+            }
+        }
+        s=savedState;io.DisplaySize=savedDisplay;io.FontGlobalScale=savedScale;Gallery::editorModelColumns=4;Frame();Frame();
+    }
+    const auto focusedGrid=[&]()->int{int row=0;for(const auto& control:controls)if(control.label=="##modelThumb"){if(control.id==GImGui->NavId)return row;++row;}return -1;};
+    const auto moveGrid=[&](ImGuiKey key){Gallery::padEvents={key};Frame();Frame();};
+    const auto navRequests=Gallery::editRequests;
+    moveGrid(ImGuiKey_GamepadDpadDown);Check(focusedGrid()==-1,"Down alone no longer forces entry into model cards");
+    const auto enterGrid=[&](){
+        ImGuiWindow* child=nullptr;for(auto* window:GImGui->Windows)if(window->Active && std::string(window->Name).find("EditClothingRows")!=std::string::npos)child=window;
+        Check(child && child->ParentWindow,"Model list has a native navigation container");
+        auto* parent=child->ParentWindow;ImGui::FocusWindow(parent);
+        ImRect rect{{child->Pos.x-parent->Pos.x,child->Pos.y-parent->Pos.y},{child->Pos.x-parent->Pos.x+child->Size.x,child->Pos.y-parent->Pos.y+child->Size.y}};
+        ImGui::SetNavID(child->ChildId,ImGuiNavLayer_Main,parent->ID,rect);
+        GImGui->NavDisableHighlight=false;GImGui->NavDisableMouseHover=true;
+        Frame();Frame();press(ImGuiKey_GamepadFaceDown);
+    };
+    focus("Model images",editor);press(ImGuiKey_GamepadFaceDown);
+    Check(GImGui->NavId==Find("[32] Grid part 0").id && Gallery::editRequests==navRequests,"Pad model-image OFF goes directly into the text list without equipping");
+    focus("Model images",editor);press(ImGuiKey_GamepadFaceDown);
+    Check(focusedGrid()==0 && Gallery::editRequests==navRequests,"Pad model-image ON goes directly into model cards without equipping");
+    Gallery::clothingEditorBackRequested=true;Frame();Frame();
+    focus("Apply this appearance",editor);press(ImGuiKey_GamepadDpadDown);
+    Check(GImGui->NavId==Find("Model images").id,"Native Down from upper actions reaches the model toolbar rather than skipping it");
+    press(ImGuiKey_GamepadDpadDown);Check(focusedGrid()==-1,"Native Down focuses the list frame without entering its cards");
+    press(ImGuiKey_GamepadFaceDown);Check(focusedGrid()==0 && Gallery::editRequests==navRequests,"A enters the model list without equipping the first item");
+    ImGuiWindow* scrollGrid=nullptr;for(auto* w:GImGui->Windows)if(w->Active && std::string(w->Name).find("EditClothingRows")!=std::string::npos)scrollGrid=w;
+    Check(scrollGrid!=nullptr,"Active model scroll window exists");
+    const float initialGridScroll=scrollGrid->Scroll.y;
+    moveGrid(ImGuiKey_GamepadDpadDown);Check(focusedGrid()==4,"Down reaches the next visible model row");
+    Check(std::abs(scrollGrid->Scroll.y-initialGridScroll)<1.f,"Moving to a fully visible row does not scroll toward the center");
+    moveGrid(ImGuiKey_GamepadDpadUp);Check(focusedGrid()==0,"Up returns to the first visible model row");
+    moveGrid(ImGuiKey_GamepadDpadRight);Check(focusedGrid()==1,"D-pad right moves by one model card");
+    const auto originCardId=GImGui->NavId;const auto originCardScroll=scrollGrid->Scroll.y;
+    press(ImGuiKey_GamepadR1);press(ImGuiKey_GamepadR1);
+    Check(focusedGrid()==1 && GImGui->NavId==originCardId && std::abs(scrollGrid->Scroll.y-originCardScroll)<1.f && Gallery::editRequests==navRequests,"RB round-trip restores the same model card and scroll position");
+    moveGrid(ImGuiKey_GamepadDpadLeft);Check(focusedGrid()==0,"D-pad left moves back without locking");
+    moveGrid(ImGuiKey_GamepadLStickRight);Check(focusedGrid()==1,"Left stick also moves horizontally");
+    s.history.current.selected[1]=true;Frame();
+    const auto focusedCard=std::find_if(controls.begin(),controls.end(),[](const auto& control){return control.label=="##modelThumb" && control.id==GImGui->NavId;});
+    Check(focusedCard!=controls.end(),"Worn focused card remains navigable");
+    bool innerBlue=false;for(const auto& rect:photoRectCalls)if(rect.colour==0xFFFFA040 && std::abs(rect.minimum.x-focusedCard->rect.Min.x-6.f)<1 && std::abs(rect.minimum.y-focusedCard->rect.Min.y-6.f)<1)innerBlue=true;
+    Check(wornFrameCount()==1 && wornBadgeCount()==1 && innerBlue,"Pad focus retains orange equipment status and adds a separate blue inner border");
+    moveGrid(ImGuiKey_GamepadDpadDown);Check(focusedGrid()==5,"Down keeps the grid column");
+    moveGrid(ImGuiKey_GamepadDpadUp);Check(focusedGrid()==1,"Up returns to the preceding grid row");
+    Check(Gallery::editRequests==navRequests,"Navigation alone neither equips nor locks a model");
+    moveGrid(ImGuiKey_GamepadFaceDown);Check(Gallery::editRequests==navRequests+1 && Gallery::operation==0 && Gallery::action==1,"A equips the highlighted model exactly once");
+    moveGrid(ImGuiKey_GamepadDpadUp);Check(focusedGrid()==1,"Up from the first grid row stays within the list");
+    bool listBorder=false;for(const auto& rect:photoRectCalls)if(rect.colour==0xFFFFA040 && rect.maximum.y-rect.minimum.y>300)listBorder=true;
+    Check(listBorder,"Model candidate area has a blue list border during pad navigation");
+    Gallery::clothingEditorBackRequested=true;Frame();Frame();Check(focusedGrid()==-1,"Cancel returns to upper controls without closing the editor");
+    Check(Gallery::tryOnCustomVisible && Gallery::editRequests==navRequests+1,"Cancel out of grid does not cancel the outfit or equip anything");
+    enterGrid();Check(focusedGrid()==1,"A reenters the grid retaining the selected item");
+    for(int n=0;n<7;++n)moveGrid(ImGuiKey_GamepadDpadDown);
+    Check(focusedGrid()==29,"Navigation reaches off-screen grid rows");
+    bool scrolled=false;for(auto* window:GImGui->Windows)if(std::string(window->Name).find("EditClothingRows")!=std::string::npos && window->Scroll.y>0)scrolled=true;
+    Check(scrolled,"Off-screen navigation scrolls the grid into view");
+    const auto edgeCard=std::find_if(controls.begin(),controls.end(),[](const auto& c){return c.label=="##modelThumb" && c.id==GImGui->NavId;});
+    Check(edgeCard!=controls.end() && edgeCard->rect.Min.y>scrollGrid->Pos.y+scrollGrid->Size.y*.5f,"Downward navigation keeps the focused card near the bottom instead of centering it");
+    const float edgeScroll=scrollGrid->Scroll.y;
+    moveGrid(ImGuiKey_GamepadDpadUp);
+    Check(scrollGrid->Scroll.y<=edgeScroll+.5f,"Up navigation does not scroll further down");
+    moveGrid(ImGuiKey_GamepadDpadDown);
+    Check(Gallery::WorldModelThumbnails::nearbyCount>0 && Gallery::WorldModelThumbnails::nearbyCount<=16,"Grid supplies a bounded two-row neighborhood in each direction for prefetch");
+    Gallery::editorModelColumns=8;Frame();Frame();Check(UI::lastColumns==8,"Eight model columns are supported");
+    moveGrid(ImGuiKey_GamepadDpadRight);Check(focusedGrid()==30,"Changing columns keeps the selected item and horizontal navigation");
+    const auto photosBeforeWrap=Gallery::GalleryColumns();tapView();Check(Gallery::editorModelColumns==3 && Gallery::GalleryColumns()==photosBeforeWrap,"Model wait shortcut wraps from eight to three without changing photo columns");
+    const auto beforeHold=Gallery::editRequests;
+    Gallery::confirmHeld=true;io.AddKeyEvent(ImGuiKey_GamepadFaceDown,true);Gallery::padEvents={ImGuiKey_GamepadFaceDown};Frame();
+    const auto modelHoldStart=Gallery::columnClock;
+    Gallery::columnClock=modelHoldStart+599-16;Frame();Check(Gallery::editRequests==beforeHold,"A hold does not perform a short trial before 0.6 seconds");
+    Gallery::columnClock=modelHoldStart+600-16;Frame();Check(Gallery::editRequests==beforeHold+1 && Gallery::operation==14,"A 0.6-second hold sends one equip-and-lock operation");
+    Gallery::columnClock+=3000;Frame();Gallery::confirmHeld=false;io.AddKeyEvent(ImGuiKey_GamepadFaceDown,false);Frame();
+    Check(Gallery::editRequests==beforeHold+1,"Held A does not repeat or produce a short action on release");
+    // No background grid action is allowed behind model settings.
+    Click("...##modelDisplaySettings");Frame();const auto popupRequests=Gallery::editRequests;
+    Gallery::padEvents={ImGuiKey_GamepadDpadRight,ImGuiKey_GamepadFaceDown};Frame();Frame();
+    Check(Gallery::editRequests==popupRequests,"Settings popup blocks background grid movement/confirmation");
+    Gallery::clothingEditorBackRequested=true;Frame();Frame();
+    Click("Model images");Frame();Frame();focus("[32] Grid part 0",rowsWindow);
+    const auto textHoldRequests=Gallery::editRequests;
+    Gallery::confirmHeld=true;io.AddKeyEvent(ImGuiKey_GamepadFaceDown,true);Gallery::padEvents={ImGuiKey_GamepadFaceDown};Frame();
+    Check(Gallery::editRequests==textHoldRequests,"Text-list A hold does not activate the native selectable early");
+    Gallery::columnClock+=600;Frame();
+    Check(Gallery::editRequests==textHoldRequests+1 && Gallery::operation==14 && Gallery::action==0,"Text list also supports the 0.6-second equip-and-lock gesture");
+    Gallery::confirmHeld=false;io.AddKeyEvent(ImGuiKey_GamepadFaceDown,false);Frame();
+    Gallery::confirmHeld=true;io.AddKeyEvent(ImGuiKey_GamepadFaceDown,true);Gallery::padEvents={ImGuiKey_GamepadFaceDown};Frame();
+    Gallery::clothingEditorBackRequested=true;Frame();
+    Gallery::confirmHeld=false;io.AddKeyEvent(ImGuiKey_GamepadFaceDown,false);Frame();
+    Check(Gallery::editRequests==textHoldRequests+1,"Cancel during a hold never emits a short trial or lock on release");
+    const auto cacheClears=Gallery::WorldModelThumbnails::clears;
+    Gallery::tryOnCustomVisible=false;Frame();
+    Check(Gallery::WorldModelThumbnails::clears>cacheClears,"Closing the editor releases model image cache");
+    ImGui::DestroyContext();std::cout<<"Outfit editor controls, search and model-grid layout passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

@@ -32,4 +32,24 @@ inline bool GuardClothingEditLocks(const ClothingEditHistory& before,ClothingEdi
     if(!navigatingHistory && next.current.selected==before.current.selected)next=before; // No empty Undo step for a blocked click.
     return protectedChange;
 }
+enum class ClothingLockGestureResult {Locked,Unlocked,Blocked};
+// Commit UI history/locks only after the existing preview transaction succeeds.
+template<class Apply> ClothingLockGestureResult ApplyClothingLockGesture(ClothingEditHistory& history,std::vector<bool>& locks,std::size_t row,Apply apply) {
+    if(row>=history.slots.size() || row>=history.current.selected.size())throw std::runtime_error("Invalid clothing selection.");
+    auto next=history;auto nextLocks=locks;
+    if(history.current.selected[row]) {
+        apply(next);
+        ToggleClothingPartLock(nextLocks,next.current.selected,row);
+    } else {
+        next.SetEnabled(row,true);
+        GuardClothingEditLocks(history,next,locks,false,false);
+        apply(next);
+        ReconcileClothingLocks(nextLocks,next.current.selected);
+        if(next.current.selected[row])nextLocks[row]=true;
+    }
+    const auto result=!next.current.selected[row]?ClothingLockGestureResult::Blocked:
+        ClothingPartLocked(nextLocks,next.current.selected,row)?ClothingLockGestureResult::Locked:ClothingLockGestureResult::Unlocked;
+    history=std::move(next);locks=std::move(nextLocks);return result;
+}
+
 }

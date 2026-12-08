@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.6.0 — 2026-12-08
+
+- 着替え編集に装備のモデル画像一覧を追加。文字一覧と切替でき、列数・画像サイズ・名前表示を調整できます。装着中はチェック、ロック中は鍵で表示します。
+- 画像キャッシュと近隣の先読みを追加し、スクロールで戻った際の再表示を改善しました。画像統計は設定ポップアップへ整理しました。
+- 着替え編集に装備名検索と全プラグイン横断検索を追加。英字の大文字・小文字を区別せず、カンマ・読点区切りの複数語検索に対応します。
+- フォロワーの着替え編集に対応。対象だけに試着し、通常着替え／重ね着で確定・写真登録できます。キャンセルでは開始状態へ戻します。
+- フォロワー自動着替えの条件別割り当てを最大256人分保存し、同じフォロワーの新しいセーブへ引き継げるようにしました。自動着替えONは最大2人のまま、OFFでも割り当てを保持し、登録一覧からON/OFFと保存設定の削除ができます。
+- ゲームパッド操作を改善。「モデル画像」の切替後は装備一覧へ移動。Aで一覧へ入り、0.6秒長押しで装着＋ロック切替。R1で現在装備パネルを開閉し、閉じると元の項目へ戻ります。Bでもパネルを閉じ、表示チェックを解除します。
+- 明示的に外した開始時の装備は、編集セッション中の比較で自動復帰しないよう改善。開始状態へ戻す・元に戻す／やり直す・元装備の直接ONに対応します。
+- 画像一覧のスクロール・枠の揺れ、モデル窓の背景と枠の重なり、お気に入りのパッド移動と重複ツールチップを調整しました。
+- 「同じ装備セット」で3BBBのSMP補助アイテムが大量に候補へ出る問題を改善しました。装着中や明示的なプラグイン参照は維持します。
+- 装備タイプ情報が欠ける一部の盾について、共通条件で武器セット登録・切替へ対応しました。
+- フォロワーON/OFFと自動着替え登録人数の表示を整理し、登録名が消える問題を修正しました。
+- 着替え編集の外部翻訳対象漏れを修正。最新の翻訳テンプレートと翻訳手順を同梱しました。
+- 詳細ログへカメラ所有者・マウス入力・フォーカスの診断を追加。Galleryを開く前にSKSE Menu Framework側から有効化できます。通常はOFFで、再起動するとOFFへ戻ります。
+
+- Added model-image equipment browsing to the outfit editor, with text/image switching, adjustable columns, image size and name display, plus worn checkmarks and lock icons.
+- Added thumbnail caching and nearby preloading to improve revisiting scrolled items. Image statistics are available in the display-settings popup.
+- Added equipment-name search, including all-plugin search, ASCII case-insensitive matching and comma-separated search terms.
+- Added follower outfit editing: preview on the selected follower, confirm equipment or transmog, and register photos. Cancelling restores the opening state.
+- Save automatic-outfit assignments for up to 256 followers and recover them in a new save. At most two followers can be ON; OFF retains assignments. The registered-follower list provides ON/OFF controls and saved-settings deletion. Disabled followers do not run automatic outfit evaluation.
+- Improved gamepad navigation. Toggling Model images moves focus directly into the equipment list. Press A to enter the equipment list; hold A for 0.6 seconds to equip and toggle a lock. R1 opens/closes the equipment panel and returns to its opening item. B also closes the panel and clears its display checkbox.
+- Explicitly removed opening equipment no longer returns automatically during the editing session. Reset, Undo/Redo and explicitly enabling the original item remain available.
+- Improved scrolling, thumbnail layout stability, model-preview backgrounds/borders, and direct gamepad navigation in Favorite plugins; removed duplicate plugin-name tooltips.
+- Reduced unrelated 3BBB SMP helper candidates in Same outfit sources while retaining equipped items and direct plugin browsing.
+- Added common handling for certain equipped shields with missing equip-type metadata, allowing weapon-set registration and switching when unambiguous.
+- Clarified follower targeting and registered-follower counts, and fixed lost names in the automatic-outfit registration list.
+- Fixed missing outfit-editor strings in the external translation surface and included the current translation template and instructions.
+- Expanded optional detailed logging with camera ownership, input and focus diagnostics. Enable it from SKSE Menu Framework before opening Gallery if needed. It defaults to OFF and turns OFF after restarting Skyrim.
+
+
 ## 2.5.0 — 2026-12-06
 
 - 撮影照明を追加。カメラプリセット右の電球ボタンから開き、「機能ON」「メインライト」「フェイスライト」を個別に切り替えられます。メインライトの8方向・色・強さ・位置、フェイスライトの色・強さ・範囲・高さを調整できます。

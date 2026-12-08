@@ -1,0 +1,3 @@
+MSVC Release succeeded; 102 selected tests passed. Excluded: TrashVirtualPathSafety (existing fixture limitation).
+DLL metadata2.6.0.0. Gameplay matches user-confirmed test6; only version labels and FreeFlyCam SSE diagnostic detection changed. Release-labelled DLL not separately launched.
+DLL SHA256: 957A47E50D5E5309D7F45D4627413BDD4FCCBA69CDCE8B248C69E3E53F3F49D2

@@ -1,0 +1,6 @@
+Release build; 99 selected tests passed (existing TrashVirtualPathSafety excluded).
+DLL metadata 2.5.0.15.
+Equipment UI external translation coverage passed: 164 call sites; 28 editor errors; 1128 keys
+All game source identical to baseline except version/marker, translation key registry, hidden widget suffix splitting and routing editor errors through translation.
+Skyrim font/rendering confirmation pending.
+DLL SHA256: BF3C3AB86E396B4959DBF41B47E47B0D8389DBB1E29E84C4C117C92EAD90C769

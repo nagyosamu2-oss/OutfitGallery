@@ -1,6 +1,7 @@
 // Included after AutoOutfits.inc. Engine access is confined to the game thread.
 struct FollowerAutoEntry {
     AutoOutfitSettings settings;
+    std::optional<bool> deferredMode; // Saved mode without a resident transmog ActorLook.
     unsigned revision{};
     AutoOutfit::Policy policy;
     AutoOutfit::StyleDebounce style;
@@ -13,6 +14,10 @@ struct FollowerAutoEntry {
 };
 std::mutex followerAutoMutex;
 std::map<std::uint32_t,FollowerAutoEntry> followerAutos;
+// Renderer writes values only. Resolve forms and touch shared files on game thread.
+std::map<std::uint32_t,std::optional<FollowerAutoEntry>> followerSharedPending;
+std::set<std::uint32_t> followerSharedRemoved;
+std::atomic<bool> followerSharedWork{true},followerSharedReset{true};
 std::atomic<bool> followerAutoAny{};
 std::atomic<ULONGLONG> followerAutoDue{};
 std::uint32_t followerAutoVerifying{}; // game thread; shared verification lane
@@ -31,33 +36,41 @@ bool SetFollowerAuto(std::uint32_t id,const AutoOutfitSettings& settings,bool re
         if(!id || id==0x14) throw std::runtime_error("Follower target unavailable");
         FollowerAuto::Validate(settings);
         std::scoped_lock lock(followerAutoMutex);
-        if(!FollowerAuto::CanRegister(followerAutos.size(),followerAutos.contains(id))) throw std::runtime_error("Automatic outfits support up to two followers. Remove another follower's settings first.");
+        if(!FollowerAuto::CanRegister(followerAutos.size(),followerAutos.contains(id))) throw std::runtime_error("Saved follower settings are limited to 256 followers. Delete unused saved settings first.");
+        const auto existing=followerAutos.find(id);
+        if(settings.enabled && !FollowerAuto::CanEnable(FollowerAuto::EnabledCount(followerAutos),existing!=followerAutos.end() && existing->second.settings.enabled))
+            throw std::runtime_error("Automatic outfits can be ON for up to two followers. Turn another follower OFF first; their assignments will be kept.");
         auto& entry=followerAutos[id];
-        {std::scoped_lock nameLock(statusMutex);entry.name=studioActorName;}
+        {std::scoped_lock nameLock(statusMutex);if(studioActorID.load()==id)FollowerAuto::RememberName(entry.name,studioActorName.c_str());}
         if(rearm) {entry.policy={};entry.style={};}
         entry.settings=settings; ++entry.revision;
+        followerSharedPending[id]=entry;followerSharedRemoved.erase(id);followerSharedWork=true;
         if(!settings.enabled) entry.status="Disabled"; else if(settings.paused) entry.status="Paused";
         else entry.status="Waiting for normal play";
-        followerAutoAny=true; followerAutoDue=0;
+        followerAutoAny=FollowerAuto::EnabledCount(followerAutos)>0; followerAutoDue=0;
         return true;
     }catch(const std::exception& e) {SetStatus(e.what());return false;}
 }
 void RemoveFollowerAuto(std::uint32_t id) {
-    std::scoped_lock lock(followerAutoMutex); followerAutos.erase(id); followerAutoAny=!followerAutos.empty();
+    std::scoped_lock lock(followerAutoMutex);
+    followerSharedPending[id]=std::nullopt;followerSharedRemoved.insert(id);followerSharedWork=true;followerAutoDue=0;
+    followerAutos.erase(id); followerAutoAny=FollowerAuto::EnabledCount(followerAutos)>0;
 }
 void ClearFollowerAutoOutfits() {
     std::scoped_lock lock(followerAutoMutex); followerAutos.clear();followerAutoAny=false;followerAutoDue=0;
+    followerSharedPending.clear();followerSharedRemoved.clear();followerSharedReset=true;followerSharedWork=true;
 }
 void ResetFollowerAutoRuntime() {
     followerAutoVerifying=0; followerAutoLastServed=0; followerAutoDue=0; equipmentLaneDue=0;
     std::scoped_lock lock(followerAutoMutex);
-    for(auto& [id,e]:followerAutos) {const auto settings=e.settings;const auto revision=e.revision+1;e={};e.settings=settings;e.revision=revision;}
+    for(auto& [id,e]:followerAutos) {const auto mode=e.deferredMode;FollowerAuto::ResetRuntimeEntry(e);e.deferredMode=mode;}
 }
 void SaveFollowerAutoOutfits(SKSE::SerializationInterface* s) {
     std::map<std::uint32_t,FollowerAutoEntry> copy;
     {std::scoped_lock lock(followerAutoMutex);copy=followerAutos;}
     for(const auto& [id,e]:copy) {
         auto json=nlohmann::json::parse(FollowerAuto::Encode(e.settings));json["actorName"]=e.name.substr(0,256);
+        json["appearanceOnly"]=e.deferredMode.value_or(FollowerTransmogModeForBackup(id));
         const auto bytes=json.dump(-1,' ',false,nlohmann::json::error_handler_t::replace);
         if(!s->OpenRecord(FollowerAuto::Record,1) || !s->WriteRecordData(id) || !s->WriteRecordData(bytes.data(),static_cast<std::uint32_t>(bytes.size())))
             SKSE::log::error("OG-FOLLOWER-AUTO save failed actor={:08X}",id);
@@ -73,14 +86,18 @@ bool LoadFollowerAutoOutfit(SKSE::SerializationInterface* s,std::uint32_t type,s
     try {
         FollowerAutoEntry e;e.settings=FollowerAuto::Decode(bytes);
         e.name=nlohmann::json::parse(bytes).value("actorName",std::string{});if(e.name.size()>256) e.name.resize(256);
+        const auto json=nlohmann::json::parse(bytes);
+        if(json.contains("appearanceOnly"))e.deferredMode=json.at("appearanceOnly").get<bool>();
         if(!s->ResolveFormID(old,id) || !id || id==0x14) throw std::runtime_error("Unresolved follower");
         std::scoped_lock lock(followerAutoMutex);
-        if(followerAutos.contains(id) || followerAutos.size()>=FollowerAuto::Limit) throw std::runtime_error("Duplicate or excess follower");
-        followerAutos.emplace(id,std::move(e));followerAutoAny=true;
+        if(followerAutos.contains(id) || followerAutos.size()>=FollowerAuto::StorageLimit) throw std::runtime_error("Duplicate or excess follower");
+        if(e.settings.enabled && !FollowerAuto::CanEnable(FollowerAuto::EnabledCount(followerAutos),false))e.settings.enabled=false;
+        followerAutos.emplace(id,std::move(e));followerAutoAny=FollowerAuto::EnabledCount(followerAutos)>0;
     }catch(const std::exception& e) {SKSE::log::warn("OG-FOLLOWER-AUTO skipped record: {}",e.what());}
     return true;
 }
-bool FollowerAutoDue() {return followerAutoAny && GetTickCount64()>=followerAutoDue.load();}
+#include "FollowerAutoAssignments.inc"
+bool FollowerAutoDue() {return (followerAutoAny || followerSharedWork) && GetTickCount64()>=followerAutoDue.load();}
 bool FollowerAutoVerificationDone(bool ok) {
     if(!followerAutoVerifying) return false;
     std::scoped_lock lock(followerAutoMutex);
@@ -110,8 +127,9 @@ void FollowerAutoManualChange(RE::Actor* actor) {
 void MaintainFollowerAutoOutfits() {
     if(!FollowerAutoDue()) return;
     const auto now=GetTickCount64();followerAutoDue=now+1000;
+    MaintainSharedFollowerAssignments(now);
     std::vector<std::pair<std::uint32_t,FollowerAutoEntry>> entries;
-    {std::scoped_lock lock(followerAutoMutex);for(const auto& e:followerAutos) entries.push_back(e);}
+    {std::scoped_lock lock(followerAutoMutex);for(const auto& e:followerAutos)if(e.second.settings.enabled) entries.push_back(e);}
     // Round-robin prevents a short-interval follower from always winning the lane.
     if(entries.size()==2 && entries.front().first==followerAutoLastServed) std::swap(entries[0],entries[1]);
     for(auto& [id,e]:entries) {
@@ -121,6 +139,7 @@ void MaintainFollowerAutoOutfits() {
         auto evaluate=[&] {
             auto block=[&](const char* reason) {e.policy.Block();e.style.Block();e.arrival.Block();e.status=reason;};
             auto* actor=RE::TESForm::LookupByID<RE::Actor>(id);
+            FollowerAuto::RememberName(e.name,actor?actor->GetName():nullptr);
             if(!e.settings.enabled) {block("Disabled");return;}
             // Automatic and fixed maintenance must never fight over this actor.
             if(actor) ReleaseFollowerOutfit(actor);
@@ -129,9 +148,10 @@ void MaintainFollowerAutoOutfits() {
             e.arrival.Observe(cell?cell->GetFormID():0,actor && actor->Get3D() && cell && !actor->IsDisabled() && !actor->IsDeleted(),ui && ui->IsMenuOpen("Loading Menu"));
             if(!actor || !actor->Get3D() || actor->IsDisabled() || actor->IsDeleted() || !actor->GetParentCell()) {block("Follower is not loaded or is disabled.");return;}
             if(!IsCurrentOutfitFollower(actor) || !actor->HasKeywordString("ActorTypeNPC")) {block("Follower is no longer accompanying you.");return;}
+            RestoreDeferredFollowerMode(actor);
+            e.deferredMode.reset();
             if(BodyEquipmentPauseRequested(actor)) {block("Body slot 32 empty: automatic outfits suspended");return;}
             if(BathingBlocksEquipment(actor)) {block("Bathing: automatic outfits suspended");return;}
-            e.name=actor->GetName()?actor->GetName():"";
             SnapshotFollowerArrival(actor,e);
             const auto where=ClassifyAutoPlace(actor);const auto env=ReadAutoEnvironment(actor);
             const auto& slots=e.settings.slots;const bool fighting=actor->IsInCombat();

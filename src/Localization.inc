@@ -18,6 +18,46 @@ void LoadExternalTranslation() {
     }
 }
 const std::map<std::string,std::string> japanese{
+{"Equipment lists: hold A for 1 second to toggle lock. R1 opens or closes the equipment panel. B also closes it; closing clears the panel checkbox.","装備一覧ではAを1秒長押しでロック切替。R1で現在装備パネルを開閉します。Bでも閉じられ、閉じる時は表示チェックも外れます。"},
+{"Equipment lists: hold A for 1 second to toggle lock. R1 opens the equipment panel. B closes it, clears the panel checkbox and returns to the controls.","装備一覧ではAを1秒長押しでロック切替。R1で現在装備パネルへ入ります。Bでパネルを閉じ、表示チェックを外して上部操作へ戻ります。"},
+{"L1: upper controls   R1: equipment panel   L1/R1 in photos: tabs","L1：上部操作　R1：現在装備パネル　画像一覧ではL1/R1：タブ移動"},
+{"Equipment lists: hold A for 1 second to toggle lock. Press R1 to enter the equipment panel without pinning it; B returns to the controls.","装備一覧ではAを1秒長押しでロック切替。R1で現在装備パネルへ入り、Bで上部操作へ戻ります。表示固定のチェックは変更しません。"},
+{"Model images: select the list frame and press A to enter. Tap A to try on; hold A for 1 second to toggle lock (unworn items equip and lock). Cancel returns to the controls.","モデル画像：一覧の枠を選んでAで入ります。A短押しで試着、1秒長押しでロック切替（未装着なら装着してロック）。キャンセルで上部操作へ戻ります。"},
+{"Equipment lists: hold A for 1 second to toggle lock. Use the mouse for the equipment panel in model-image mode.","装備一覧ではAを1秒長押しでロックを切り替えます。モデル画像の現在装備パネルはマウスで操作します。"},
+{"Model images: select the list frame and press A to enter. Tap A to try on; hold A for 2 seconds to toggle lock (unworn items equip and lock). Cancel returns to the controls.","モデル画像：一覧の枠を選んでAで入ります。A短押しで試着、2秒長押しでロック切替（未装着なら装着してロック）。キャンセルで上部操作へ戻ります。"},
+{"Left in the text equipment list: toggle lock","文字の装備一覧で左：ロック切替"},
+{"View / Back: model image / photo size (saved separately)","待機：モデル画像／写真のサイズ（それぞれ独立）"},
+{"Hover over Equipment panel to open it; check to keep it open. Text lists also open from the right side.","「現在装備パネル」にカーソルを留めると表示し、チェックすると固定します。文字一覧は右側からも開けます。"},
+{"Equipment lists: hold A for 2 seconds to toggle lock. Use the mouse for the equipment panel in model-image mode.","装備一覧ではAを2秒長押しでロックを切り替えます。モデル画像の現在装備パネルはマウスで操作します。"},
+{"Use ... for model image columns and equipment name lines.","「…」でモデル画像の列数と装備名の行数を設定できます。"},
+{"Filter","プラグイン名"},
+{"Plugin","装備プラグイン"},
+{"Reset outfit","開始状態へ戻す"},
+{"Outfit sets","装備セットから選ぶ"},
+{"Same sources","同じ装備セット"},
+{"Model images","モデル画像"},
+{"Model image display","モデル画像の表示設定"},
+{"Image columns","画像の列数"},
+{"Equipment name lines","装備名の行数"},
+{"Unlimited","無制限"},
+{"1 line","1行"},
+{"2 lines","2行"},
+{"A short press of the Wait button also cycles sizes. This is independent of gallery photos.","待機ボタンの短押しでも変更できます。写真一覧のサイズとは独立しています。"},
+{"Hover to open, then move into the panel. Check to keep it open.","カーソルを留めると開き、そのままパネルへ移動できます。チェックすると表示を固定します。"},
+{"Model images (trial)","モデル画像（試作）"},
+{"Equipment panel","現在装備パネル"},
+{"When OFF, pause at the right edge of the list to open it.","OFFでも一覧の右端にカーソルを留めると表示できます。"},
+{"Images %zu / skipped %zu / last wait %u ms","画像 %zu / スキップ %zu / 直近の待ち %u ms"},
+{"No image","画像なし"},
+{"Preparing...","準備中…"},
+
+{"Equipment name search","装備名検索"},
+{"All plugins","全プラグイン"},
+{"Search equipment names across plugins. Separate alternatives with commas.","装備名を横断検索します。複数の語はカンマで区切れます。"},
+{"Enter an equipment name to search all plugins.","装備名を入力すると全プラグインから検索します。"},
+{"No matching equipment.","一致する装備がありません。"},
+{"%zu matches; showing up to %zu. Refine the search for other results.","%zu件中、先頭%zu件を表示。検索語を追加して絞り込めます。"},
+
 {"Lighting enabled","機能ON"},
 
 {"Photo lighting power","撮影ライト"},
@@ -248,6 +288,11 @@ const std::map<std::string,std::string> japanese{
  {"Follower","フォロワー"},
  {"Settings are saved when you save the game (up to two followers).\nEnabling automatic outfits disables fixed outfit maintenance.","設定はゲームのセーブ時に保存します（最大2人）。\n自動着替えを有効にすると固定の服装維持を解除します。"},
  {"Follower settings belong to this game save. Closing the panel keeps automatic outfits running.","フォロワー設定はこのゲームのセーブに保存します。画面を閉じても自動着替えは継続します。"},
+ {"Follower assignments carry over to new saves for the same follower. Existing settings in this save take priority. Spawned followers are saved in this game save only.","同じフォロワーの割り当てを新しいセーブへ引き継ぎます。このセーブに既存の設定があれば優先します。生成されたフォロワーは、このゲームのセーブ内だけに保存します。"},
+ {"Shared follower assignments are unavailable. Settings remain in this game save.","フォロワーの共有割り当てを読み込めません。設定はこのゲームのセーブ内に保持します。"},
+ {"Shared follower assignments could not be saved. Settings remain in this game save.","フォロワーの共有割り当てを保存できませんでした。設定はこのゲームのセーブ内に保持します。"},
+ {"This follower's assignments can only be kept in this game save.","このフォロワーの割り当ては、このゲームのセーブ内だけに保存できます。"},
+ {"Removes this follower's current and shared automatic assignments.","このフォロワーの現在の割り当てと、セーブ間で共有する自動着替えの割り当てを削除します。"},
  {"The automatic outfit hotkey controls the player only.","自動着替えのホットキーはプレイヤーのみを操作します。"},
  {"Registered automatic followers","自動着替え登録中のフォロワー"},
  {"Remove automatic settings","自動着替え設定を解除"},
@@ -624,6 +669,7 @@ const std::map<std::string,std::string> japanese{
  {"Remove renamed generated equipment","名前が変更された生成装備も回収する"},
  {"Removes equipment created and tracked by OutfitGallery even if its name changes.\nItems you already owned, favorites, and items you enchant or improve remain protected.\nTested with generated equipment renamed by MARA; not a guarantee of full MARA compatibility.\nTry enabling only this option first.\nIf generated equipment still remains, also try Equipment cleanup compatibility.","OutfitGalleryが補充・追跡している装備を、名前が変わっていても着替え後に削除します。\n元から持っていた物、お気に入り、後から付呪・強化した物は保護します。\nMARAで名前が変わる生成装備の回収を確認済みです（MARA全体の互換保証ではありません）。\nまずはこの設定だけをONにしてください。\nそれでも生成した装備が残る場合は、「装備クリーンアップ互換処理」もお試しください。"},
  {"Record detailed diagnostic log","詳細ログを記録（調査用）"},
+{"Records camera ownership, mouse input and focus, cleanup, weapon models and outfit timing. Turns OFF when the game restarts. Diagnostics do not change input, camera ownership or equipment behavior.","カメラ所有権、マウス入力とフォーカス、回収処理、武器モデル、着替え時間を記録します。ゲーム再起動でOFFになります。診断によって入力、カメラ所有権、装備の動作を変更することはありません。"},
  {"Records outfit cleanup and Trash deletion details in OutfitGallery.log. Turns OFF when the game restarts. Logging does not change deletion behavior.","装備のクリーンアップとゴミ箱の削除の詳細をOutfitGallery.logに記録します。ゲーム再起動でOFFになります。削除動作は変わりません。"},
  {"Detailed logging ON: reproduce the issue once, then send OutfitGallery.log before restarting the game.","詳細ログ記録中：問題の操作を一度行い、ゲームを再起動する前にOutfitGallery.logを送ってください。"},
  {"Show log location","ログの保存場所を表示"},
@@ -719,6 +765,20 @@ const std::map<std::string,std::string> japanese{
 {"Appearance-only test applied. Actual equipment is unchanged.","重ね着を適用しました。実際の装備と性能は変更していません。"},
 {"Appearance restored to actual equipment.","実際の装備の外見に戻しました。"},
 {"Target followers","対象フォロワー"},
+{"Followers ON","フォロワー ON"},
+{"Followers OFF","フォロワー OFF"},
+{"OFF does not stop automatic outfits or maintained outfits.","OFFにしても自動着替えや固定の服装維持は継続します。"},
+{"Maintained followers","固定の服装を維持中のフォロワー"},
+{"Registered followers","登録フォロワー"},
+{"Equipment lists: hold A for 0.6 seconds to toggle lock. R1 opens or closes the equipment panel. B also closes it; closing clears the panel checkbox.","装備一覧ではAを0.6秒長押しでロック切替。R1で現在装備パネルを開閉します。Bでも閉じられ、閉じる時は表示チェックも外れます。"},
+{"Model images: select the list frame and press A to enter. Tap A to try on; hold A for 0.6 seconds to toggle lock (unworn items equip and lock). Cancel returns to the controls.","モデル画像：一覧の枠を選んでAで入ります。A短押しで試着、0.6秒長押しでロック切替（未装着なら装着してロック）。キャンセルで上部操作へ戻ります。"},
+
+{"Saved follower settings are limited to 256 followers. Delete unused saved settings first.","フォロワー設定の保存は最大256人です。不要な保存設定を削除してください。"},
+{"Automatic outfits can be ON for up to two followers. Turn another follower OFF first; their assignments will be kept.","自動着替えをONにできるのは最大2人です。他のフォロワーをOFFにしてください。割り当ては保持されます。"},
+{"OFF keeps assignments without automatic outfit checks. Up to two followers can be ON.","OFFでも割り当ては保存されます。自動着替えの判定はONの最大2人だけ行います。"},
+{"Delete saved settings","保存設定を削除"},
+
+{"Assignments carry over to new saves for the same follower.\nEnabling automatic outfits disables fixed outfit maintenance.","割り当ては新しいセーブにも引き継ぎます。\n自動着替えを有効にすると固定の服装維持を解除します。"},
 {"Aim at a following companion and open the gallery. Look away to target yourself.","同行中のフォロワーに照準を合わせて開くと、その相手を対象にします。照準を外して開くとプレイヤーが対象です。"},
 {"Click to enable or disable follower targeting for the next gallery opening.","クリックで対象選択のON／OFFを切り替えます。次回ギャラリーを開くときから適用されます。"},
 {"The number counts followers with maintained outfits. Zero does not prevent targeting a new follower; OFF does not stop outfit maintenance.","数字は衣装を維持中のフォロワー数です。0人でも新しい相手を対象にできます。OFFにしても衣装の維持は続きます。"},
@@ -803,6 +863,7 @@ const std::map<std::string,std::string> japanese{
  {"Follower is airborne (jumping or falling).","フォロワーが空中にいます（ジャンプ・落下中）。"},
  {"Player or follower is in combat.","プレイヤーまたはフォロワーが戦闘中です。"},
  {"Follower is no longer accompanying you.","対象が同行者ではなくなりました。"},
+ {"Appearance changed outside the editor. Cancel and reopen it.","編集画面の外で見た目が変更されました。キャンセルして開き直してください。"},
  {"Show names in organizer","名前を表示"},
  {"The follower must be alive, loaded, standing and out of combat.","フォロワーが生存し、立っていて戦闘中でない状態で起動してください。"},
  {"Experimental: Other mods may change the outfit.","試用機能：他のMOD等により服装が変わる場合があります。"},
@@ -907,7 +968,7 @@ const char* EquipmentText(const char* japaneseText, const char* englishText) {
     auto [it, inserted] = cache.try_emplace(englishText);
     if (inserted) {
         const std::string_view label(englishText);
-        const auto split = label.find("###");
+        const auto split = label.find("##");
         const std::string key(label.substr(0, split));
         it->second = Tr(key.c_str());
         if (split != label.npos) it->second += label.substr(split);

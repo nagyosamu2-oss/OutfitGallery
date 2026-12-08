@@ -1,0 +1,3 @@
+MSVC Release succeeded; 102 selected tests passed. Excluded: TrashVirtualPathSafety (existing fixture limitation).
+Public version 2.6.0; DLL metadata 2.6.0.3. Gameplay/tests match user-confirmed editor-pad-polish-test1; only version labels/metadata changed. Public-labelled DLL not separately launched.
+DLL SHA256: 40648A219812884ADF08F559072AC6B37E3B0DE1D4DA5F1B3A37AF52E1A98510

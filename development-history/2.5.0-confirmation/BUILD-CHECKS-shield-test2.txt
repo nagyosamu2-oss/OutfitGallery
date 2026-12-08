@@ -1,0 +1,3 @@
+MSVC Release build succeeded; 97 selected tests passed. Excluded: TrashVirtualPathSafety.
+DLL metadata 2.5.0.4; in-game shield registration/apply/restore confirmation pending.
+DLL SHA256: 109F44CF2D5FD7CE4E829851024408EF63EAB195EF46940F39B90A698E8B2161

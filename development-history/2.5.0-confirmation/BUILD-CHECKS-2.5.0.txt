@@ -1,0 +1,8 @@
+# Outfit Gallery 2.5.0 build verification
+
+2026-12-06: MSVC Release build succeeded; 94 selected tests passed.
+Excluded: TrashVirtualPathSafety (existing environment/fixture limitation).
+DLL metadata 2.5.0.0; public runtime ZIP and corresponding source prepared.
+Game logic and all tests are unchanged from user-confirmed photo-light-test6.
+The release-labelled rebuild was not separately launched in Skyrim here.
+DLL SHA256: B213DB520042E686BC51EC47675D2CD4D5CA33DB822F1BC890EF93F9B3E720FD

@@ -17,14 +17,13 @@ void RenderClothingFavorites(const TryOnCustomState& state,bool backRequested,bo
         if(favoritePlugins.empty())UI::TextUnformatted(EquipmentText("お気に入りはまだありません","No favorite plugins yet"));
         std::optional<std::size_t> remove;
         const float h=UI::GetFrameHeight();
-        UI::BeginChild("FavoritePluginRows",{0,std::min(UI::GetIO()->DisplaySize.y*.4f,UI::GetFrameHeightWithSpacing()*std::max(1.f,float(favoritePlugins.size()))) });
+        UI::BeginChild("FavoritePluginRows",{0,std::min(UI::GetIO()->DisplaySize.y*.4f,UI::GetFrameHeightWithSpacing()*std::max(1.f,float(favoritePlugins.size()))) },0,UI::ImGuiWindowFlags_NavFlattened);
         for(std::size_t n=0;n<favoritePlugins.size();++n) {
             UI::PushID(static_cast<int>(n));
             if(UI::Selectable(favoritePlugins[n].c_str(),state.plugin==favoritePlugins[n],0,{std::max(40.f,UI::GetContentRegionAvail().x-h-UI::GetStyle()->ItemSpacing.x),h})) {
                 {std::scoped_lock lock(randomTryOnMutex);tryOnCustom.plugin=favoritePlugins[n];}
                 ClothingEditRequest(6);picker=false;UI::CloseCurrentPopup();
             }
-            if(UI::IsItemHovered())UI::SetTooltip("%s",favoritePlugins[n].c_str());
             UI::SameLine();if(UI::Button("X##removeFavorite",{h,h}))remove=n;
             if(UI::IsItemHovered())UI::SetTooltip("%s",EquipmentText("お気に入りから解除","Remove from favorites"));
             UI::PopID();

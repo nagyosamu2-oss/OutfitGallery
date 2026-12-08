@@ -346,20 +346,7 @@ void RenderBrowser(bool& addMissing) {
         }
         UI::EndDisabled();
         if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("Removes equipment created and tracked by OutfitGallery even if its name changes.\nItems you already owned, favorites, and items you enchant or improve remain protected.\nTested with generated equipment renamed by MARA; not a guarantee of full MARA compatibility.\nTry enabling only this option first.\nIf generated equipment still remains, also try Equipment cleanup compatibility."));
-        bool diagnostics=DetailEnabled();
-        if(UI::Checkbox(Label("Record detailed diagnostic log"),&diagnostics)) {
-            detailedLogging=diagnostics;
-            if(diagnostics) LogTransmogRuntimeFailureDetail();
-            ResetTransferObservations();
-            SKSE::log::info("OG-DIAG session {} build=1.0.15 compatibility={}",diagnostics?"enabled":"disabled",cleanupCompatibility.load());
-        }
-        if(UI::IsItemHovered()) UI::SetTooltip("%s",Tr("Records cleanup, weapon models and outfit timing in OutfitGallery.log. Turns OFF when the game restarts. Timing includes diagnostic overhead; compare using the same logging setting. Logging does not change equipment or deletion behavior."));
-        if(diagnostics) {
-            UI::TextWrapped("%s",Tr("Detailed logging ON: reproduce the issue once, then send OutfitGallery.log before restarting the game."));
-            if(UI::Button(Label("Show log location"))) {
-                if(const auto path=SKSE::log::log_directory()) SetStatus("OutfitGallery.log: "+(path.value()/"OutfitGallery.log").string());
-            }
-        }
+        RenderDetailedLogToggle();
 
     }
     ReceiveMissingCheck();

@@ -6,6 +6,7 @@
 #include "PresetNameLayout.h"
 #include "ClothingEditOpeningPolicy.h"
 #include "ClothingCandidateSources.h"
+#include "ClothingCandidateFilter.h"
 #include "EditorPreferences.h"
 #include <cassert>
 using Gallery::ClothingEditHistory;
@@ -41,6 +42,45 @@ int main() {
     // Patch-only bodies, accessories with unrelated names and same local IDs in
     // different defining plugins must all remain candidates; originals dedupe.
     assert(Gallery::ClothingSourcePlugins({{"Wig.esp","Hair conversion.esp"}}).size()==2);
+    { // Verified helper records only: localized names and winning UBE patches
+      // cannot broaden this exclusion to real outfits/body meshes.
+        std::size_t helpers{};
+        for(std::uint32_t id=0;id<0x1000;++id) {
+            if(ClothingPhysicsHelper("3BBB.esp",id))++helpers;
+            assert(!ClothingPhysicsHelper("Outfit.esp",id));
+        }
+        assert(helpers==40 && ClothingPhysicsHelper("3bBb.EsP",0x81B));
+        assert(ClothingPhysicsHelper("3BBB.esp",0x834) && ClothingPhysicsHelper("3BBB.esp",0x847));
+        assert(!ClothingPhysicsHelper("3BBB UBE patch.esp",0x81B));
+        assert(!ClothingPhysicsHelper("3BBB.esp",0x800) && !ClothingPhysicsHelper("3BBB.esp",0x802));
+        assert(!ClothingPhysicsHelper("3BBB.esp",0x848) && !ClothingPhysicsHelper("3BBB.esp",0xFE02A81B));
+        // Even with helper variants absent from the automatic catalog, keep
+        // the actual worn helper and one switched off earlier in the session.
+        const auto rows=ClothingCandidateRows({3},{true,false,false,true},{true,true,true,true},4,
+            true,true,false,[](auto){return std::string("3BBB.esp");},{true,true,false,true});
+        assert((rows==std::vector<std::size_t>{0,1,3}));
+    }
+    { // Explicit opening-body OFF survives later single and grouped comparisons.
+        ClothingEditHistory session;session.slots={4,4,4,128};
+        session.current.selected={true,false,false,true};session.Normalize(session.current);session.opening=session.current;
+        session.SetEnabled(0,false);assert(session.current.suppressedOpening[0]);
+        session.Toggle(1);session.Toggle(1);
+        assert(!session.current.selected[0] && !session.current.selected[1] && session.current.selected[3]);
+        session.ToggleSet({1,2},4);session.ToggleSet({1,2},4);assert(!session.current.selected[0]);
+        session.Undo();assert(session.current.suppressedOpening[0] && session.current.selected[1]);
+        session.Redo();assert(session.current.suppressedOpening[0] && !session.current.selected[0]);
+        session.slots.push_back(4);session.Normalize(session.current);session.Toggle(4);session.Toggle(4);assert(!session.current.selected[0]);
+        session.Reset();assert(session.current.selected[0] && !session.current.suppressedOpening[0]);
+        session.Undo();assert(!session.current.selected[0] && session.current.suppressedOpening[0]);
+        session.Redo();assert(session.current.selected[0] && !session.current.suppressedOpening[0]);
+        session.Toggle(0);assert(!session.current.selected[0] && session.current.suppressedOpening[0]);
+        session.Toggle(2);session.Toggle(2);assert(!session.current.selected[0]);
+        session.SetEnabled(0,true);assert(session.current.selected[0] && !session.current.suppressedOpening[0]);
+        session.Toggle(2);session.Toggle(2);assert(session.current.selected[0]);
+        ClothingEditHistory undoOff;undoOff.slots={4,4};undoOff.current.selected={true,false};undoOff.Normalize(undoOff.current);undoOff.opening=undoOff.current;
+        undoOff.SetEnabled(0,false);undoOff.Undo();assert(undoOff.current.selected[0] && !undoOff.current.suppressedOpening[0]);
+        undoOff.Redo();assert(!undoOff.current.selected[0] && undoOff.current.suppressedOpening[0]);
+    }
     ClothingEditHistory h; h.slots={4,4,128,128,4,132};
     h.current.selected={true,false,true,false,false,false};h.Normalize(h.current);h.opening=h.current;
     h.Toggle(1);h.Toggle(3);h.Toggle(1);
@@ -156,6 +196,19 @@ int main() {
         assert(ProtectClothingLocks({true,true,false},{2,2,4},{true,false,false},{true,true,true})==std::vector<bool>({true,true,true})); // Existing overlapping saved pieces survive unrelated edits.
         auto history=h;history.Toggle(1);std::vector<bool> lockB{false,true};history.Undo();GuardClothingEditLocks(next,history,lockB,false,true);assert(history.current.selected[1]);
         ReconcileClothingLocks(locks,{false,false});assert(locks.size()==2 && !locks[0] && !locks[1]);
+    }
+    { // Long-confirm gesture: one transaction, including equip + lock.
+        ClothingEditHistory h;h.slots={4,4,128};h.current.selected={true,false,false};h.opening=h.current;
+        std::vector<bool> locks;unsigned applied=0;
+        auto apply=[&](const auto& next){++applied;assert(next.current.selected.size()==3);};
+        assert(ApplyClothingLockGesture(h,locks,1,apply)==ClothingLockGestureResult::Locked);
+        assert(applied==1 && h.current.selected==std::vector<bool>({false,true,false}) && locks[1] && h.undo.size()==1);
+        assert(ApplyClothingLockGesture(h,locks,1,apply)==ClothingLockGestureResult::Unlocked && h.current.selected[1] && !locks[1] && h.undo.size()==1);
+        locks[1]=true;const auto before=h.current.selected;const auto undo=h.undo.size();
+        assert(ApplyClothingLockGesture(h,locks,0,apply)==ClothingLockGestureResult::Blocked);
+        assert(h.current.selected==before && h.undo.size()==undo && locks[1] && !locks[0]);
+        bool failed=false;try{ApplyClothingLockGesture(h,locks,2,[](const auto&){throw std::runtime_error("apply failed");});}catch(...){failed=true;}
+        assert(failed && h.current.selected==before && h.undo.size()==undo && !locks[2]);
     }
     { // Mouse exit: ignore the opening button, parked pointer and pad input.
         ClothingPickerMouseExit vertical;

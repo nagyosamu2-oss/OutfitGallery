@@ -8,6 +8,14 @@ TryOnInventoryState tryOnInventory;
 std::atomic<bool> tryOnCustomPending{},tryOnInventoryPending{};
 bool tryOnCustomVisible{};
 float clothingEditorTop{};
+void ResetClothingEditorRequests() {
+    std::scoped_lock lock(randomTryOnMutex);
+    tryOnCustom.closeRequested=true;tryOnCustomPending=false;tryOnCustomVisible=false;
+}
+void UpdateClothingWeaponPreviewModels(RE::Actor* actor) {
+    // Weapon try-on is still player-only; never use its global preview on an NPC.
+    if(actor && actor->GetFormID()==0x14)UpdateWeaponPreviewModels(actor);
+}
 bool SameTryOnItems(const Preset& a,const Preset& b) {
     if(a.items.size()!=b.items.size())return false;
     for(std::size_t n=0;n<a.items.size();++n)if(ExchangeItemKey(a.items[n])!=ExchangeItemKey(b.items[n]))return false;
@@ -26,6 +34,7 @@ std::vector<std::string> CurrentClothingSourcePlugins(const Preset& current,std:
     std::vector<std::pair<std::string,std::string>> references;
     if(!origin.empty())references.emplace_back(origin,origin);
     for(const auto& item:current.items) {
+        if(origin.empty() && ClothingPhysicsHelper(item.plugin,item.localID))continue;
         if(!origin.empty() && ClothingSourceKey(item.plugin)!=ClothingSourceKey(std::string(origin)))continue;
         auto* form=ResolveItem(item);auto* armor=form?form->As<RE::TESObjectARMO>():nullptr;
         if(!armor || !ClothingEditOpeningVisualMask(armor->GetSlotMask().underlying()))continue;
@@ -38,7 +47,7 @@ std::vector<std::string> CurrentClothingSourcePlugins(const Preset& current,std:
 void LoadClothingPluginCandidates(TryOnCustomState& state,RE::Actor* actor,const std::vector<std::string>& sources,bool filterWigs=false) {
     auto candidates=ClothingCandidatesFromSources<Item>(sources,[&](const auto& plugin) {
         const auto catalog=ScanTryOnParts(actor,plugin,true,nullptr,true);std::vector<Item> items;
-        for(const auto& [id,part]:catalog.parts)if((!filterWigs || IncludeEditorSource(part.slots,state.includeWigs,state.wigSlots)) && !(filterWigs && state.excludeOfficial && OfficialClothingPlugin(part.item.plugin)))items.push_back(part.item);
+        for(const auto& [id,part]:catalog.parts)if((!filterWigs || (IncludeEditorSource(part.slots,state.includeWigs,state.wigSlots) && !ClothingPhysicsHelper(part.item.plugin,part.item.localID))) && !(filterWigs && state.excludeOfficial && OfficialClothingPlugin(part.item.plugin)))items.push_back(part.item);
         return items;
     });
     std::vector<std::size_t> visible;
@@ -52,12 +61,42 @@ void LoadClothingPluginCandidates(TryOnCustomState& state,RE::Actor* actor,const
     state.plugin=sources.empty()?std::string{}:sources.front();
     for(const auto& source:sources)if(std::find(state.plugins.begin(),state.plugins.end(),source)==state.plugins.end())state.plugins.push_back(source);
 }
+// Game-thread only, rebuilt at most once per studio session; no engine pointers cross to UI.
+unsigned clothingNameIndexSession{};
+std::vector<ClothingNameSearchEntry<Item>> clothingNameIndex;
+void LoadClothingNameSearch(TryOnCustomState& state,RE::Actor* actor) {
+    const ClothingNameQuery query(state.nameSearchQuery);
+    if(query.Empty()) {
+        if(state.nameSearchActive)state.visibleRows=std::move(state.nameBrowseRows);
+        state.nameSearchActive=false;state.nameSearchMatches=0;return;
+    }
+    if(clothingNameIndexSession!=state.session) {
+        const auto catalog=ScanTryOnParts(actor,{},false,nullptr,true);
+        std::vector<ClothingNameSearchEntry<Item>> index;index.reserve(catalog.parts.size());
+        for(const auto& [id,part]:catalog.parts) {
+            auto* form=ResolveItem(part.item);auto* armor=form?form->As<RE::TESObjectARMO>():nullptr;
+            index.push_back({part.item,ClothingSearchLower(part.item.name),armor && TryOnSlots(armor,actor->GetRace(),actor->GetActorBase()->IsFemale())!=0});
+        }
+        std::stable_sort(index.begin(),index.end(),[](const auto& a,const auto& b){return a.name<b.name;});
+        clothingNameIndex=std::move(index);clothingNameIndexSession=state.session;
+    }
+    auto result=FindClothingNames(clothingNameIndex,query,state.nameSearchRaceOnly);
+    std::vector<std::size_t> visible;visible.reserve(result.items.size());
+    for(const auto& item:result.items) {
+        const auto n=AddClothingEditRow(state,item,actor);
+        if(n!=static_cast<std::size_t>(-1))visible.push_back(n);
+    }
+    if(!state.nameSearchActive)state.nameBrowseRows=state.visibleRows;
+    state.visibleRows=std::move(visible);state.nameSearchActive=true;state.nameSearchMatches=result.total;
+}
 void ProcessTryOnCustomization(unsigned request,RE::Actor* actor) {
     if(request!=kOpenTryOnCustom && request!=kChangeTryOnCustom)return;
     TryOnCustomState state;{std::scoped_lock lock(randomTryOnMutex);state=tryOnCustom;}
     try {
-        if(!actor || state.session!=studioOpenSerial.load() || saveBusy || verificationTicks)
+        if(!actor || !ClothingEditTargetMatches(state.session,studioOpenSerial.load(),state.actorID,actor->GetFormID(),studioActorID.load()) || saveBusy || verificationTicks)
             throw std::runtime_error("Clothing edit session changed. Reopen the editor.");
+        if(actor->GetFormID()!=0x14 && !IsCurrentOutfitFollower(actor))
+            throw std::runtime_error("Follower is no longer accompanying you.");
         state.error.clear();
         if(request==kOpenTryOnCustom) {
             state.appearanceOnly=TargetAppearanceMode(actor->GetFormID());
@@ -85,15 +124,26 @@ void ProcessTryOnCustomization(unsigned request,RE::Actor* actor) {
                     Preset target;target.name=state.current.name;
                     for(std::size_t n=0;n<state.rows.size();++n)if(selected[n])target.items.push_back(state.rows[n]);
                     present(target);if(state.hoverPreview)state.hoverRow=state.action;
-                    UpdateWeaponPreviewModels(actor);
+                    UpdateClothingWeaponPreviewModels(actor);
                 } else if(state.operation==11) {
-                    present(state.current);UpdateWeaponPreviewModels(actor);
+                    present(state.current);UpdateClothingWeaponPreviewModels(actor);
+                } else if(state.operation==14) {
+                    const auto gesture=ApplyClothingLockGesture(state.history,state.locked,state.action,[&](const auto& next) {
+                        Preset target;target.name=state.current.name;
+                        for(std::size_t n=0;n<state.rows.size();++n)if(next.current.selected[n])target.items.push_back(state.rows[n]);
+                        present(target);
+                    });
+                    state.current=*GetTransmogTryOnPreset(actor);state.hoverPreview.reset();state.hoverRow.reset();
+                    SetStatus(gesture==ClothingLockGestureResult::Locked?EquipmentText("装備をロックしました。","Equipment locked."):
+                        gesture==ClothingLockGestureResult::Unlocked?EquipmentText("装備のロックを解除しました。","Equipment unlocked."):
+                        EquipmentText("ロック中の装備を維持しました。","Locked equipment kept."));
+                    UpdateClothingWeaponPreviewModels(actor);
                 } else if(state.operation==12) {
                     // Lock the confirmed worn item, never a temporary hover look.
                     present(state.current);
                     if(ToggleClothingPartLock(state.locked,state.history.current.selected,state.action))
                         SetStatus(ClothingPartLocked(state.locked,state.history.current.selected,state.action)?EquipmentText("装備をロックしました。","Equipment locked."):EquipmentText("装備のロックを解除しました。","Equipment unlocked."));
-                    UpdateWeaponPreviewModels(actor);
+                    UpdateClothingWeaponPreviewModels(actor);
                 } else if(state.operation==5) {
                     if(state.hoverPreview)present(state.current);
                     if(state.appearanceOnly)CommitClothingEdit(actor);
@@ -113,13 +163,18 @@ void ProcessTryOnCustomization(unsigned request,RE::Actor* actor) {
                             [&]{if(!SameEquipment(snapshot(),original))ApplyEquipment(actor,original,false,true,{},false,true);if(!SameEquipment(snapshot(),original))throw std::runtime_error("Restore not confirmed");},
                             [&]{CommitClothingEdit(actor,false);});
                     }
-                    autoAppearanceOwned=false;AutoManualChange(actor);
+                    AutoManualChange(actor);
                     state.closeRequested=true;
                     SetStatus(state.appearanceOnly?EquipmentText("見た目を適用しました。装備を登録すると保存できます。","Appearance applied. Use Save outfit to keep this combination."):EquipmentText("編集した組み合わせに着替えました。","Edited outfit equipped."));
+                } else if(state.operation==13) {
+                    if(state.hoverPreview)present(state.current);
+                    LoadClothingNameSearch(state,actor);
                 } else if(state.operation==9) {
+                    state.nameSearchActive=false;state.nameBrowseRows.clear();
                     if(state.hoverPreview)present(state.current);
                     LoadClothingPluginCandidates(state,actor,CurrentClothingSourcePlugins(state.current,{},state.includeWigs,state.wigSlots,state.excludeOfficial),true);state.sameSourceCandidates=true;
                 } else if(state.operation==6) {
+                    state.nameSearchActive=false;state.nameBrowseRows.clear();
                     if(state.hoverPreview)present(state.current);
                     state.sourcePlugins.clear();state.sameSourceCandidates=false;
                     state.visibleRows.clear();
@@ -171,7 +226,7 @@ void ProcessTryOnCustomization(unsigned request,RE::Actor* actor) {
                     ReconcileClothingLocks(state.locked,state.history.current.selected);
                     if(protectedChange)SetStatus(EquipmentText("ロック中の装備を維持しました。","Locked equipment kept."));
                     if(state.operation==7)state.photoRows[state.candidatePreset->photo]=group;
-                    UpdateWeaponPreviewModels(actor);
+                    UpdateClothingWeaponPreviewModels(actor);
                 }
             }
         }
@@ -180,7 +235,7 @@ void ProcessTryOnCustomization(unsigned request,RE::Actor* actor) {
     state.wearingSeen.resize(state.rows.size());
     for(std::size_t n=0;n<state.history.current.selected.size();++n)
         if(state.history.current.selected[n])state.wearingSeen[n]=true;
-    if(!state.closeRequested && (request==kOpenTryOnCustom || state.operation==6 || state.operation==9)) {
+    if(!state.closeRequested && (request==kOpenTryOnCustom || state.operation==6 || state.operation==9 || state.operation==13)) {
         std::vector<Item> first;
         for(auto n:state.visibleRows){if(first.size()==8)break;first.push_back(state.rows[n]);}
         WorldModel::Prime(first,state.session);
@@ -197,13 +252,19 @@ bool ClothingEditorCaptureReady() {
 }
 void OpenClothingEditor(bool samePlugin=false) {
     if(tryOnCustomPending || clothingEditorInput)return;
-    {std::scoped_lock lock(randomTryOnMutex);tryOnCustom={};tryOnCustom.session=studioOpenSerial.load();tryOnCustom.addMissing=addMissing;
+    {std::scoped_lock lock(randomTryOnMutex);tryOnCustom={};tryOnCustom.session=studioOpenSerial.load();tryOnCustom.actorID=studioActorID.load();tryOnCustom.addMissing=addMissing;
       if(samePlugin && randomTryOnOriginSession==studioOpenSerial.load())tryOnCustom.plugin=randomTryOnOrigin;}
     clothingEditorInput=true;tryOnCustomVisible=true;tryOnCustomPending=true;command=kOpenTryOnCustom;
 }
 void ClothingEditRequest(int op,std::size_t row=0) {
     if(tryOnCustomPending || command.load() || saveBusy)return;
     {std::scoped_lock lock(randomTryOnMutex);tryOnCustom.operation=op;tryOnCustom.action=row;if(op==9){tryOnCustom.includeWigs=editorIncludeWigs;tryOnCustom.wigSlots=editorWigSlots;tryOnCustom.excludeOfficial=editorExcludeOfficial;}}
+    tryOnCustomPending=true;command=kChangeTryOnCustom;
+}
+
+void ClothingEditNameSearch(const std::string& query) {
+    if(tryOnCustomPending || command.load() || saveBusy)return;
+    {std::scoped_lock lock(randomTryOnMutex);tryOnCustom.operation=13;tryOnCustom.nameSearchQuery=query;tryOnCustom.nameSearchRaceOnly=editorRaceOnly;}
     tryOnCustomPending=true;command=kChangeTryOnCustom;
 }
 

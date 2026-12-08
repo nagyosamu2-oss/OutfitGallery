@@ -15,6 +15,7 @@ bool TransmogAvailable();
 std::string TransmogUnavailableReason(bool japanese);
 bool TransmogActive(std::uint32_t id=0x14);
 bool FollowerTransmogMode(std::uint32_t);
+bool FollowerTransmogModeForBackup(std::uint32_t); // includes co-save mode awaiting actor restore
 void SetFollowerTransmogMode(RE::Actor*,bool);
 void SetTransmogAutoOwned(RE::Actor*,bool);
 std::vector<std::uint32_t> TransmogAutoOwnedActors();
@@ -35,7 +36,8 @@ std::optional<Preset> GetTransmogTryOnPreset(RE::Actor*);
 // including partial scopes and an existing random try-on's original snapshot.
 Preset BeginClothingEdit(RE::Actor*);
 void ApplyClothingEdit(const Preset&,RE::Actor*);
-void CancelClothingEdit(RE::Actor*);
+// No argument resolves the original transaction actor's handle, never the player.
+void CancelClothingEdit(RE::Actor* actor=nullptr);
 void CommitClothingEdit(RE::Actor*,bool appearanceOnly=true);
 bool ClothingEditActive();
 std::optional<Preset> GetEditedClothingPreset(RE::Actor*);

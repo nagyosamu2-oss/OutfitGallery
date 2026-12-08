@@ -1,0 +1,21 @@
+# Outfit Gallery 2.6.0 — Camera compatibility
+
+## Camera compatibility
+
+**Improved Alternate Conversation Camera:** With its SmoothCam compatibility mode enabled, Gallery may stop opening after a conversation (error 4). Disable **SmoothCam compatibility mode in IACC’s MCM**, then **restart Skyrim**. Turning it off after the issue occurs may not release the camera until restarting. Both IACC and SmoothCam can remain installed.
+
+**FreeFlyCam:** In some setups, FreeFlyCam camera input can conflict with Gallery and cause shaking or prevent mouse interaction. Temporarily disable FreeFlyCam and restart Skyrim to compare. This was confirmed in one reported setup; it does not establish a conflict with every camera mod. Gallery’s F8 screen is an ImGui window, with no dedicated native Skyrim menu name for a `bOutfitGallery` whitelist entry.
+
+## Detailed diagnostic logs
+
+Enable **Record detailed diagnostic log** in Gallery’s Options or **SKSE Menu Framework → Outfit Gallery → Photo presets**. Reproduce the issue, then preserve the full **OutfitGallery.log** and **skse64.log** from the same run before restarting; include SmoothCam.log when installed. The Show log location button is beside the option. Logging samples camera/input state; it does not automatically fix or identify every conflict. Individual typed text is not recorded.
+
+## カメラMODとの併用
+
+**Improved Alternate Conversation Camera：** MCMのSmoothCam互換モードが有効だと、会話後にGalleryを開けなくなる場合があります（エラー4）。**IACC側のSmoothCam互換モードをOFFにして、Skyrimを再起動**してください。発生後にOFFにするだけでは制御が解放されない場合があります。IACC本体・SmoothCamのアンインストールは不要です。
+
+**FreeFlyCam：** 一部環境でGalleryのカメラ操作と競合し、マウス移動で画面が揺れる・メニューを操作しにくい報告があります。FreeFlyCamを一時無効にして再起動し比較してください。1件の環境で解消確認済みで、全環境の競合を断定するものではありません。F8のメイン画面はImGuiのため、Skyrim Souls REへ追加する専用のネイティブメニュー名はありません。
+
+## 詳細ログ
+
+Galleryのオプション、または **SKSE Menu Framework → Outfit Gallery → Photo presets** から詳細ログをONにできます。症状を再現し、再起動前に同じ回のOutfitGallery.log・skse64.log、SmoothCam使用中ならSmoothCam.logを保存してください。ログ場所ボタンも利用できます。診断は原因調査用で、自動修復機能ではありません。入力した文章そのものは記録しません。

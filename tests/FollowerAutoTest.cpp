@@ -5,6 +5,15 @@ using namespace Gallery;
 void require(bool ok) {if(!ok) throw std::runtime_error("Follower automatic regression");}
 int main() {
  try {
+    struct Entry {AutoOutfitSettings settings;std::string name;unsigned revision{};int transient{};};
+    Entry named;named.settings.enabled=false;named.settings.slots[1]="town.png";named.name="Follower A";named.revision=3;named.transient=99;
+    FollowerAuto::ResetRuntimeEntry(named);
+    require(named.name=="Follower A" && named.settings.slots[1]=="town.png" && !named.settings.enabled && named.revision==4 && named.transient==0);
+    FollowerAuto::RememberName(named.name,nullptr);FollowerAuto::RememberName(named.name,"");
+    require(named.name=="Follower A");
+    FollowerAuto::RememberName(named.name,"Renamed A");require(named.name=="Renamed A");
+    named.name.clear();FollowerAuto::RememberName(named.name,"Recovered A");
+    FollowerAuto::ResetRuntimeEntry(named);require(named.name=="Recovered A" && named.revision==5);
     FollowerAuto::ArrivalCheck arrival;
     arrival.Observe(10,true,false);
     require(!arrival.Ready(1000));require(arrival.Ready(3000));arrival.Checked();
@@ -59,7 +68,8 @@ int main() {
     bad=j;bad["interval"]=1;require(invalid(bad));
     bad=j;bad["enabled"]=1;require(invalid(bad));
     bad=j;bad["slots"][23]="craft.png";require(invalid(bad));
-    require(FollowerAuto::CanRegister(1,false));require(!FollowerAuto::CanRegister(2,false));require(FollowerAuto::CanRegister(2,true));
+    require(FollowerAuto::CanRegister(2,false));require(FollowerAuto::CanRegister(255,false));require(!FollowerAuto::CanRegister(256,false));require(FollowerAuto::CanRegister(256,true));
+    require(FollowerAuto::CanEnable(1,false));require(!FollowerAuto::CanEnable(2,false));require(FollowerAuto::CanEnable(2,true));
     AutoOutfit::Policy player,first,second;
     first.Manual(0);require(!first.Observe(0,1000,0));
     require(second.Observe(0,1000,0));require(player.Observe(0,1000,0));

@@ -1,14 +1,20 @@
-# Outfit Gallery 2.5.0
+# Outfit Gallery 2.6.0
 
-## Changes since 2.4.0
+## Changes since 2.5.0
 
-- Added photo lighting, opened with the bulb button beside the camera presets. Lighting enabled, Main light and Face light have independent controls. Adjust the main light's eight directions, colour, strength and position, and the face light's colour, strength, range and height.
-- Face-light settings use a movable window. Closing the lighting panel keeps the lights on; closing Gallery or loading a save turns them off. Supports the player, followers and adjustments while paused. No separate Screenshot Lighting Assistant installation is required.
-- Fixed a case where generated-item cleanup did not run after clicking a normal outfit again to remove it. Pre-owned equipment remains protected.
-- Improved recovery when the SmoothCam integration API was unavailable and Gallery could not open in some setups.
-- Main Gallery outfit-name search now ignores English ASCII letter case.
-- Moved runtime documentation, changelogs and licence notices to Docs/OutfitGallery/.
-- Added item and failure-reason diagnostics when saving an enchantment fails. This does not change enchantment support or its validation limits.
+- Added model-image equipment browsing to the outfit editor, with text/image switching, adjustable columns, image size and name display, plus worn checkmarks and lock icons.
+- Added thumbnail caching and nearby preloading to improve revisiting scrolled items. Image statistics are available in the display-settings popup.
+- Added equipment-name search, including all-plugin search, ASCII case-insensitive matching and comma-separated search terms.
+- Added follower outfit editing: preview on the selected follower, confirm equipment or transmog, and register photos. Cancelling restores the opening state.
+- Save automatic-outfit assignments for up to 256 followers and recover them in a new save. At most two followers can be ON; OFF retains assignments. The registered-follower list provides ON/OFF controls and saved-settings deletion. Disabled followers do not run automatic outfit evaluation.
+- Improved gamepad navigation. Toggling Model images moves focus directly into the equipment list. Press A to enter the equipment list; hold A for 0.6 seconds to equip and toggle a lock. R1 opens/closes the equipment panel and returns to its opening item. B also closes the panel and clears its display checkbox.
+- Explicitly removed opening equipment no longer returns automatically during the editing session. Reset, Undo/Redo and explicitly enabling the original item remain available.
+- Improved scrolling, thumbnail layout stability, model-preview backgrounds/borders, and direct gamepad navigation in Favorite plugins; removed duplicate plugin-name tooltips.
+- Reduced unrelated 3BBB SMP helper candidates in Same outfit sources while retaining equipped items and direct plugin browsing.
+- Added common handling for certain equipped shields with missing equip-type metadata, allowing weapon-set registration and switching when unambiguous.
+- Clarified follower targeting and registered-follower counts, and fixed lost names in the automatic-outfit registration list.
+- Fixed missing outfit-editor strings in the external translation surface and included the current translation template and instructions.
+- Expanded optional detailed logging with camera ownership, input and focus diagnostics. Enable it from SKSE Menu Framework before opening Gallery if needed. It defaults to OFF and turns OFF after restarting Skyrim.
 
 ## Requirements
 
@@ -45,29 +51,26 @@ Closing the panel returns to the outfit list and keeps lighting for changing out
 
 ## Outfit editor
 
-Start from the current combination and combine plugin candidates or saved full outfits, headgear and accessories. Editing uses a temporary appearance. Wear this outfit confirms actual equipment in normal mode; Apply this appearance confirms transmog. Capture/register saves the current combination without finishing the edit. Cancel restores the opening state. Reset to opening outfit and Undo/Redo are available.
+Edit the player or selected current humanoid follower. Preview changes only that target. Wear this outfit confirms actual equipment in normal mode; Apply this appearance confirms transmog. Registering a photo saves the current combination. Cancel/closing restores the opening state.
 
-Sort candidates by default, body part, slot or name. Selection history records confirmed choices newest first and excludes currently worn parts when the panel opens. Current-equipment/history rows stay fixed until the panel closes. Unchecking on the right removes a part directly; repeating a choice on the left compares against the opening combination. Conflicting selections and locks can prevent restoring an opening part.
+Switch **Model images** to browse equipment thumbnails or a text list. Adjust columns (3–8), model size and name lines in [...]. Photo and model-image sizes are separate. Orange borders/names and a checkmark show worn equipment; the bottom-right lock icon shows a locked part. Cached images are retained during editing within memory limits; initial rendering and distant jumps may still need time.
 
-Hover preview defaults OFF. When enabled, pause on a mouse/gamepad candidate for about 0.3 seconds to try it temporarily; click/A confirms. Moving outside the left menu restores the confirmed appearance. Moving to the character/live preview keeps the temporary appearance for camera controls.
+Enable **Equipment name search** to search within the current scope; enable All plugins to search across plugins. Commas separate alternative terms. Search does not change equipment. Same outfit sources excludes known unrelated 3BBB SMP helper candidates; equipped parts remain accessible.
 
-Right-click a worn equipment row, or press Left within the equipment list, to toggle a lock against same-slot replacement. Explicitly unchecking it on the right is allowed. Locks last only for the edit session.
-
-Left click confirms; right-click goes back from photo selection. Headgear/accessory photo pickers close after about 0.3 seconds outside the upper/lower bounds of the left area, while right-side preview controls remain usable.
+The current-equipment panel provides literal ON/OFF and selection history. Explicitly removing an opening item keeps it out of automatic comparison fallback until reset or explicit re-enabling; Undo/Redo also follows that removal. Repeating another candidate compares against the opening outfit for parts that were not explicitly removed. Session locks prevent conflicting replacements, while explicit OFF remains available.
 
 | Gamepad | During outfit editing |
 |---|---|
-| A / B | Confirm / back or cancel |
-| Left within the equipment list | Toggle lock on a worn part |
-| L/R | Upper controls / photo tabs |
-| L2/R2 | Headgear / accessory photos |
-| R3 | Toggle hover preview |
-| Start | Cycle default, body-part, slot and name sorting |
-| Short View/Back tap | Photo thumbnail size, shared with Gallery; existing key bindings take priority |
+| A / B | Enter/confirm; back/cancel. B closes the equipment panel and clears its checkbox |
+| Hold A for 0.6 seconds | Equip and toggle lock; already worn parts toggle lock only |
+| L1 | Move to upper controls; use directions between controls |
+| R1 | Toggle current-equipment panel; close back to the opening row/control |
+| L1/R1 in photo selection | Change photo tabs |
+| L2/R2 | Headgear/accessory photo selection |
+| R3 / Start | Hover-preview toggle / equipment sort order |
+| Short View/Back tap | Model-image columns or photo size, separately; existing bindings take priority |
 
-Pause on a candidate to inspect its world model. Favorite plugins helps find sources; Include wigs and its [...] settings control which slots are included by Same outfit set.
-
-The footer [?] explains these controls. Worn headgear/accessory photos use a blue frame; yellow takes priority under the cursor.
+Hover preview defaults OFF. Pause on a candidate to preview temporarily; click/A confirms. The footer [?] includes the controls. Favorite plugins supports direct directional navigation without an extra list-frame entry.
 
 ## Outfits, transmog and followers
 
@@ -75,7 +78,10 @@ Normal outfits change actual equipment. Transmog changes visible armor while pre
 
 Models must support the actor's race and sex. Shield slot39 and zero-biped-slot visual overrides are unsupported. Weapon sets change actual equipment; they do not provide weapon transmog.
 
-When follower targeting is enabled, aim at a currently following humanoid before opening Gallery; look away to target yourself. The Target followers count refers to maintained outfits, not all nearby NPCs. Fixed outfit maintenance and conditional automatic outfits are separate options, both OFF for a new follower. Conditional automatic outfits support up to two registered followers. Other follower managers may compete with maintenance.
+When follower targeting is enabled, aim at a currently following humanoid before opening Gallery; look away to target yourself. The Followers ON/OFF button selects targeting mode; maintained-outfit counts are in its tooltip. Fixed outfit maintenance and conditional automatic outfits are separate options, both OFF for a new follower. Saved assignments support up to 256 followers; conditional automatic outfits may be ON for at most two followers. OFF retains assignments; Delete saved settings removes them. Other follower managers may compete with maintenance.
+
+
+Follower assignments are stored in FollowerAutoAssignments.json. Saved OFF profiles for stable placed followers can be recovered in a new save without recruitment/loading; ON profiles wait until the follower is loaded and accompanying you; existing settings in the loaded save take priority. Spawned/dynamic followers remain save-specific. The file is generated at runtime and is not included in the update. Removing a registration also removes its shared assignment.
 
 ## Weapon Launcher and ammunition top-up
 
@@ -218,3 +224,14 @@ Leave Record detailed diagnostic log OFF for normal use. When enabled, it record
 An older external report of generated-item retention on 2.2.4 remains a separate unresolved investigation; this release does not claim to fix it.
 
 GPL-3.0. The matching source ZIP, LICENSE, THIRD_PARTY.md and LICENSES are provided. Third-party mod DLLs, outfits, fonts and game assets are not bundled.
+
+
+## Camera compatibility
+
+**Improved Alternate Conversation Camera:** With its SmoothCam compatibility mode enabled, Gallery may stop opening after a conversation (error 4). Disable **SmoothCam compatibility mode in IACC’s MCM**, then **restart Skyrim**. Turning it off after the issue occurs may not release the camera until restarting. Both IACC and SmoothCam can remain installed.
+
+**FreeFlyCam:** In some setups, FreeFlyCam camera input can conflict with Gallery and cause shaking or prevent mouse interaction. Temporarily disable FreeFlyCam and restart Skyrim to compare. This was confirmed in one reported setup; it does not establish a conflict with every camera mod. Gallery’s F8 screen is an ImGui window, with no dedicated native Skyrim menu name for a `bOutfitGallery` whitelist entry.
+
+## Detailed diagnostic logs
+
+Enable **Record detailed diagnostic log** in Gallery’s Options or **SKSE Menu Framework → Outfit Gallery → Photo presets**. Reproduce the issue, then preserve the full **OutfitGallery.log** and **skse64.log** from the same run before restarting; include SmoothCam.log when installed. The Show log location button is beside the option. Logging samples camera/input state; it does not automatically fix or identify every conflict. Individual typed text is not recorded.

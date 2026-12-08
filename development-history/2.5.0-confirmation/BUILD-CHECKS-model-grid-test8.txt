@@ -1,0 +1,3 @@
+MSVC Release build succeeded; 98 selected tests passed. Excluded: TrashVirtualPathSafety.
+DLL metadata 2.5.0.12; in-game model editor layout and controls confirmation pending.
+DLL SHA256: E04914DA3ED43851306CA4B8BEEC6DF9C498C3607E56809F644A5679E181B564
