@@ -87,7 +87,7 @@ std::atomic<unsigned> studioOpenSerial{1},command{};
 std::atomic<bool> tryOnCustomPending{},saveBusy{},clothingEditorInput{true},clothingEditorBackRequested{},clothingEditorKeyboardBackRequested{};
 bool tryOnCustomVisible=true,captureAllowed=true;
 float clothingEditorTop=200;
-int presetNameLines=1;bool editorShowNames=false;int editorModelColumns=4,editorModelNameLines=2;unsigned saves{};
+int presetNameLines=1;bool editorShowNames=false,editorModelImages=false;int editorModelColumns=4,editorModelNameLines=2;unsigned saves{};
 void SaveSettingsIfDue(bool){++saves;}
 void ProcessClothingEditorCapturePad(){}
 std::vector<Preset> presets;
@@ -917,6 +917,9 @@ int main(){try {
     Check(std::none_of(controls.begin(),controls.end(),[](const auto& r){return r.label=="[32] Top B Silver";}),"Leaving global scope immediately restores the previous plugin catalog");
     Check(s.history.current.selected[0] && !s.history.current.selected[2],"Search result catalog never toggles selected equipment");
     Click("Equipment name search");Frame();Click("Model images");Frame();Frame();
+    Check(Gallery::editorModelImages,"Model images checkbox updates the stored preference");
+    ++Gallery::studioOpenSerial;s.session=Gallery::studioOpenSerial;Frame();Frame();
+    Check(Find("Model images").checked,"Model image mode survives a new Gallery session");
     Check(!Find("Equipment panel").checked,"Model grid defaults the broad overlay OFF");
     Check(Gallery::WorldModelThumbnails::statisticsReads==0,"Normal model grid does not render a statistics row");
     Check(Gallery::WorldModelThumbnails::pumps>0 && Gallery::WorldModelThumbnails::visibleCount>0,"Only visible grid rows are queued");

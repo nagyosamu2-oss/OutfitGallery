@@ -1,0 +1,6 @@
+Outfit Gallery 2.6.2 / metadata 2.6.2.0
+MSVC Release succeeded; 104 selected tests passed. Excluded: TrashVirtualPathSafety (existing fixture limitation).
+All production code matches user-confirmed effects-test3 except main.cpp version labels. Tests/assets are unchanged.
+Settings/reset across effect types and presets, session/capture gates, UI navigation, translation keys, DLL exports/metadata and archives verified.
+User confirmed trial reset and reported core capture/pause/target/exit/load behavior working. Public-labelled DLL not independently launched here.
+DLL SHA256: EFEF876E17B065C5781DD0EC134B86D77DE99A27124EF36C8F4A14DBB22C9F7D

@@ -1,59 +1,37 @@
-# Outfit Gallery 2.6.0 — 2026-12-08
+# Outfit Gallery 2.6.2 — 2026-12-11
 
-## 2.5.0からの更新内容
+## 2.6.1からの更新内容
 
-- 着替え編集に装備のモデル画像一覧を追加。文字一覧と切替でき、列数・画像サイズ・名前表示を調整できます。装着中はチェック、ロック中は鍵で表示します。
-- 画像キャッシュと近隣の先読みを追加し、スクロールで戻った際の再表示を改善しました。画像統計は設定ポップアップへ整理しました。
-- 着替え編集に装備名検索と全プラグイン横断検索を追加。英字の大文字・小文字を区別せず、カンマ・読点区切りの複数語検索に対応します。
-- フォロワーの着替え編集に対応。対象だけに試着し、通常着替え／重ね着で確定・写真登録できます。キャンセルでは開始状態へ戻します。
-- フォロワー自動着替えの条件別割り当てを最大256人分保存し、同じフォロワーの新しいセーブへ引き継げるようにしました。自動着替えONは最大2人のまま、OFFでも割り当てを保持し、登録一覧からON/OFFと保存設定の削除ができます。
-- ゲームパッド操作を改善。「モデル画像」の切替後は装備一覧へ移動。Aで一覧へ入り、0.6秒長押しで装着＋ロック切替。R1で現在装備パネルを開閉し、閉じると元の項目へ戻ります。Bでもパネルを閉じ、表示チェックを解除します。
-- 明示的に外した開始時の装備は、編集セッション中の比較で自動復帰しないよう改善。開始状態へ戻す・元に戻す／やり直す・元装備の直接ONに対応します。
-- 画像一覧のスクロール・枠の揺れ、モデル窓の背景と枠の重なり、お気に入りのパッド移動と重複ツールチップを調整しました。
-- 「同じ装備セット」で3BBBのSMP補助アイテムが大量に候補へ出る問題を改善しました。装着中や明示的なプラグイン参照は維持します。
-- 装備タイプ情報が欠ける一部の盾について、共通条件で武器セット登録・切替へ対応しました。
-- フォロワーON/OFFと自動着替え登録人数の表示を整理し、登録名が消える問題を修正しました。
-- 着替え編集の外部翻訳対象漏れを修正。最新の翻訳テンプレートと翻訳手順を同梱しました。
-- 詳細ログへカメラ所有者・マウス入力・フォーカスの診断を追加。Galleryを開く前にSKSE Menu Framework側から有効化できます。通常はOFFで、再起動するとOFFへ戻ります。
+- 撮影エフェクトを追加しました。キラキラ・花びら・星・星2・落ち葉・白い羽・黒い羽・雪の結晶の8種類を選べます。
+- 「ゆっくり舞う」「上から舞い落ちる」「風に流れる」「吹き上がる」「対象の周囲を旋回」の動きプリセットと、詳細調整に対応します。雪の「ゆっくり舞う」は低速で下へ舞う設定です。
+- 密度・粒の大きさ・広がる範囲・不透明度・明るさ・上下位置、速度・流れ・浮遊感・ゆらぎ・ランダム感・表示時間・旋回方向を調整できます。
+- 粒サイズの初期値は1.30倍。「撮影エフェクトを使用」の右に「初期値に戻す」を用意しました。種類とON/OFFを維持して共通設定と選択中の動きプリセットを戻し、カスタムは「ゆっくり舞う」に戻します。
+- エフェクトの設定窓は暗い半透明で、開いたまま窓外の操作も可能です。起動ボタンは撮影照明→撮影背景の色ボタン列の右側にあります。
+- 保存写真へエフェクトを写せます。Gallery終了・ロード時に撤去し、新しいGalleryセッションではOFFで始まります。調整値はゲーム起動中のみ保持します。
 
-## Changes since 2.5.0
+## Changes since 2.6.1
 
-- Added model-image equipment browsing to the outfit editor, with text/image switching, adjustable columns, image size and name display, plus worn checkmarks and lock icons.
-- Added thumbnail caching and nearby preloading to improve revisiting scrolled items. Image statistics are available in the display-settings popup.
-- Added equipment-name search, including all-plugin search, ASCII case-insensitive matching and comma-separated search terms.
-- Added follower outfit editing: preview on the selected follower, confirm equipment or transmog, and register photos. Cancelling restores the opening state.
-- Save automatic-outfit assignments for up to 256 followers and recover them in a new save. At most two followers can be ON; OFF retains assignments. The registered-follower list provides ON/OFF controls and saved-settings deletion. Disabled followers do not run automatic outfit evaluation.
-- Improved gamepad navigation. Toggling Model images moves focus directly into the equipment list. Press A to enter the equipment list; hold A for 0.6 seconds to equip and toggle a lock. R1 opens/closes the equipment panel and returns to its opening item. B also closes the panel and clears its display checkbox.
-- Explicitly removed opening equipment no longer returns automatically during the editing session. Reset, Undo/Redo and explicitly enabling the original item remain available.
-- Improved scrolling, thumbnail layout stability, model-preview backgrounds/borders, and direct gamepad navigation in Favorite plugins; removed duplicate plugin-name tooltips.
-- Reduced unrelated 3BBB SMP helper candidates in Same outfit sources while retaining equipped items and direct plugin browsing.
-- Added common handling for certain equipped shields with missing equip-type metadata, allowing weapon-set registration and switching when unambiguous.
-- Clarified follower targeting and registered-follower counts, and fixed lost names in the automatic-outfit registration list.
-- Fixed missing outfit-editor strings in the external translation surface and included the current translation template and instructions.
-- Expanded optional detailed logging with camera ownership, input and focus diagnostics. Enable it from SKSE Menu Framework before opening Gallery if needed. It defaults to OFF and turns OFF after restarting Skyrim.
+- Added eight photo effects: Sparkles, Petals, Stars, Pop Stars, Autumn leaves, White feathers, Black feathers and Snow crystals.
+- Includes Gentle drift, Falling, Wind drift, Updraft and Orbit subject motion presets, plus custom motion controls. Gentle snow uses a slow downward drift.
+- Adjust density, particle size/spread/opacity/brightness/height, speed, vertical/horizontal drift, floatiness, sway, randomness, lifetime and orbit direction.
+- Default particle size is 1.30x. Reset effect settings beside Enable photo effects preserves the effect type and ON/OFF, resets common controls and reapplies the selected motion preset. Custom returns to Gentle drift.
+- The dark translucent, non-modal settings window is opened from Photo lighting → Studio backdrop, at the right of the colour buttons. The backdrop itself can remain OFF.
+- Effects are included in saved photos. They are removed on Gallery exit/load and start OFF in each new Gallery session. Adjustments are kept only for the current game process.
 
-## 更新 / Updating
+## 導入・更新 / Updating
 
-Skyrim終了後に更新し、既存のINI・写真・衣装・設定・FollowerAutoAssignments.json・Translation.jsonを保持してください。旧版や検証版のDLLより本版を優先してください。ニューゲームや衣装再登録は不要です。
+Skyrimを終了し、ZIP全体を更新してください。専用エフェクトのNIF・テクスチャも必要です。既存の衣装、写真、INI、設定、Library.json、FollowerAutoAssignments.json、Translation.jsonなどは保持してください。MO2ではOverwrite・出力MOD・旧MOD内の保存データもご確認ください。ニューゲームや衣装の再登録は不要です。
 
-Exit Skyrim before updating. Preserve your INI, photos, presets, settings, FollowerAutoAssignments.json and Translation.json. Give this DLL priority over older/trial builds. No new game or outfit re-registration is required.
+Exit Skyrim and update the full ZIP, including effect meshes and textures. Keep existing outfits, photos, INI, settings, library, follower assignments and translations, including data in MO2 Overwrite/output mods or older mod folders. No new game or outfit re-registration is needed.
 
-## カメラMODとの併用
+## 操作と補足 / Usage notes
 
-**Improved Alternate Conversation Camera：** MCMのSmoothCam互換モードが有効だと、会話後にGalleryを開けなくなる場合があります（エラー4）。**IACC側のSmoothCam互換モードをOFFにして、Skyrimを再起動**してください。発生後にOFFにするだけでは制御が解放されない場合があります。IACC本体・SmoothCamのアンインストールは不要です。
+電球→撮影背景を展開→「撮影エフェクト」→「撮影エフェクトを使用」。エフェクトは背景がOFFでも使用できます。窓のXは設定窓だけを閉じます。エフェクトを止めるには使用チェックをOFFにするかGalleryを閉じます。
 
-**FreeFlyCam：** 一部環境でGalleryのカメラ操作と競合し、マウス移動で画面が揺れる・メニューを操作しにくい報告があります。FreeFlyCamを一時無効にして再起動し比較してください。1件の環境で解消確認済みで、全環境の競合を断定するものではありません。F8のメイン画面はImGuiのため、Skyrim Souls REへ追加する専用のネイティブメニュー名はありません。
+種類・旋回・表示時間を変えた直後など、粒の出現を待つ必要があります。一時停止中に新しい粒が出ない場合は解除してから撮影してください。待機中の案内を表示します。
 
-## 詳細ログ
+Bulb → expand Studio backdrop → Photo effects → Enable photo effects. Effects do not require the backdrop to be ON. The window X closes only its controls; disable the checkbox or close Gallery to stop the effect. After changing effect type, orbit or lifetime, particles may need time to appear. Resume a paused scene before capture if prompted.
 
-Galleryのオプション、または **SKSE Menu Framework → Outfit Gallery → Photo presets** から詳細ログをONにできます。症状を再現し、再起動前に同じ回のOutfitGallery.log・skse64.log、SmoothCam使用中ならSmoothCam.logを保存してください。ログ場所ボタンも利用できます。診断は原因調査用で、自動修復機能ではありません。入力した文章そのものは記録しません。
+Screenshot Lighting Assistant本体は不要です。素材はGallery専用パスで同梱しています。既存の4色背景・照明・着替え編集などは引き継ぎます。素材とコードの出典・ライセンスはTHIRD_PARTY.md、LICENSESと対応ソースをご覧ください。
 
-## Camera compatibility
-
-**Improved Alternate Conversation Camera:** With its SmoothCam compatibility mode enabled, Gallery may stop opening after a conversation (error 4). Disable **SmoothCam compatibility mode in IACC’s MCM**, then **restart Skyrim**. Turning it off after the issue occurs may not release the camera until restarting. Both IACC and SmoothCam can remain installed.
-
-**FreeFlyCam:** In some setups, FreeFlyCam camera input can conflict with Gallery and cause shaking or prevent mouse interaction. Temporarily disable FreeFlyCam and restart Skyrim to compare. This was confirmed in one reported setup; it does not establish a conflict with every camera mod. Gallery’s F8 screen is an ImGui window, with no dedicated native Skyrim menu name for a `bOutfitGallery` whitelist entry.
-
-## Detailed diagnostic logs
-
-Enable **Record detailed diagnostic log** in Gallery’s Options or **SKSE Menu Framework → Outfit Gallery → Photo presets**. Reproduce the issue, then preserve the full **OutfitGallery.log** and **skse64.log** from the same run before restarting; include SmoothCam.log when installed. The Show log location button is beside the option. Logging samples camera/input state; it does not automatically fix or identify every conflict. Individual typed text is not recorded.
+Screenshot Lighting Assistant is not required. Assets use Gallery-specific paths. Existing backdrop, lighting and outfit features are retained. Credits, licences and matching source details are in THIRD_PARTY.md and LICENSES.

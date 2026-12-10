@@ -2,16 +2,18 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "PhotoLightingSession.h"
+#include "PhotoBackdrop.h"
 #include <atomic>
 #include <cassert>
 #include <numbers>
 #include <string>
 #include <vector>
 ImRect lightPresetRect,lightRightRect,finePadRect,fineSliderRect,faceIconRect,masterCheck,mainCheck,faceCheck,facePanelRect;bool fineExpanded{};std::vector<ImRect> faceSwatches;
-float lightingDividerY{};
+float lightingDividerY{}, strengthY{};
+ImRect effectsButton,lightingClose,backdropHeader,backdropCheck,pinkBackdrop,blackBackdrop,whiteBackdrop,resetBackdrop;
 namespace UI {
 using namespace ImGui;
-using ::ImGuiCond_FirstUseEver;using ::ImGuiWindowFlags_AlwaysAutoResize;using ::ImGuiWindowFlags_NoCollapse;using ::ImGuiWindowFlags_NoFocusOnAppearing;using ::ImGuiWindowFlags_NoNavInputs;using ::ImGuiColorEditFlags_NoTooltip;using ::ImGuiColorEditFlags_NoInputs;using ::ImGuiColorEditFlags_NoOptions;using ::ImGuiColorEditFlags_NoAlpha;using ::ImDrawList;using ::ImU32;using ::ImVec2;using ::ImGuiCol_ButtonHovered;using ::ImGuiCol_ButtonActive;using ::ImGuiTreeNodeFlags_DefaultOpen;using ::ImGuiCol_Button;using ::ImGuiCol_Text;using ::ImGuiKey_MouseWheelY;
+using ::ImGuiCond_FirstUseEver;using ::ImGuiWindowFlags_AlwaysAutoResize;using ::ImGuiWindowFlags_NoCollapse;using ::ImGuiWindowFlags_NoFocusOnAppearing;using ::ImGuiWindowFlags_NoNavInputs;using ::ImGuiColorEditFlags_NoTooltip;using ::ImGuiColorEditFlags_NoInputs;using ::ImGuiColorEditFlags_NoOptions;using ::ImGuiColorEditFlags_NoAlpha;using ::ImDrawList;using ::ImU32;using ::ImVec2;using ::ImGuiCol_Header;using ::ImGuiCol_ButtonHovered;using ::ImGuiCol_ButtonActive;using ::ImGuiTreeNodeFlags_DefaultOpen;using ::ImGuiCol_Button;using ::ImGuiCol_Text;using ::ImGuiKey_MouseWheelY;
 inline ImGuiIO* GetIO(){return &ImGui::GetIO();}
 inline ImGuiStyle* GetStyle(){return &ImGui::GetStyle();}
 inline void Separator() {
@@ -22,10 +24,17 @@ inline bool Checkbox(const char* label,bool* value) {
  if(std::string(label)=="Lighting enabled")masterCheck=rect;
  if(std::string(label)=="Main light")mainCheck=rect;
  if(std::string(label)=="Face light")faceCheck=rect;
+ if(std::string(label)=="Show backdrop")backdropCheck=rect;
  return result;
 }
 inline bool Button(const char* label,ImVec2 size={}) {
  const bool result=ImGui::Button(label,size);
+ if(std::string(label)=="Photo effects")effectsButton={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+ if(std::string(label)=="X##closePhotoLightingTitle")lightingClose={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+ if(std::string(label)=="Pink")pinkBackdrop={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+ if(std::string(label)=="White")whiteBackdrop={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+ if(std::string(label)=="Black")blackBackdrop={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+ if(std::string(label)=="Reset backdrop placement")resetBackdrop={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
  if(std::string(label)=="Studio white")lightPresetRect={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
  return result;
 }
@@ -39,10 +48,12 @@ inline bool InvisibleButton(const char* label,ImVec2 size,ImGuiButtonFlags flags
 inline bool CollapsingHeader(const char* label,ImGuiTreeNodeFlags flags=0) {
  const bool result=ImGui::CollapsingHeader(label,flags);
  if(std::string(label)=="Fine position")fineExpanded=result;
+ if(std::string(label)=="Studio backdrop")backdropHeader={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
  return result;
 }
 inline bool SliderFloat(const char* label,float* value,float lo,float hi,const char* format="%.3f",ImGuiSliderFlags flags=0) {
  const bool result=ImGui::SliderFloat(label,value,lo,hi,format,flags);
+ if(std::string(label)=="Light strength")strengthY=ImGui::GetItemRectMin().y;
  if(std::string(label)=="Horizontal (m)")fineSliderRect={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
  return result;
 }
@@ -66,6 +77,10 @@ namespace ImGuiMCP=UI;
 namespace Gallery {
 PhotoLighting::Session photoLighting;std::atomic<bool> showPhotoLighting{},saveBusy{};
 const char* Tr(const char* text){return text;}const char* Label(const char* text){return text;}
+PhotoBackdrop::Session photoBackdrop;
+bool showPhotoEffects{}, focusPhotoEffects{};
+const char* EquipmentText(const char*,const char* en){return en;}
+#include "PhotoBackdropUI.inc"
 #include "PhotoLightingUI.inc"
 }
 ImVec2 buttonCenter;
@@ -77,7 +92,7 @@ void Frame(float width=600) {
  auto a=ImGui::GetItemRectMin(),b=ImGui::GetItemRectMax();buttonCenter={(a.x+b.x)*.5f,(a.y+b.y)*.5f};
  assert(GImGui->ColorStack.Size==0);
  if(Gallery::showPhotoLighting) {
-  Gallery::RenderPhotoLightingPanel();assert(fineExpanded && finePadRect.GetWidth()>0);
+  Gallery::RenderPhotoLightingPanel();assert(!Gallery::showPhotoLighting || (fineExpanded && finePadRect.GetWidth()>0));
   if(width>=600) {assert(mainCheck.Min.x-masterCheck.Max.x>=ImGui::GetStyle().ItemSpacing.x*2.9f);assert(faceCheck.Min.x-mainCheck.Max.x>=ImGui::GetStyle().ItemSpacing.x*2.9f);}
   if(!faceSwatches.empty())assert(faceSwatches.back().Max.y<fineSliderRect.Min.y);
   if(width>=400) {assert(lightPresetRect.Min.x>lightRightRect.Max.x);assert(fineSliderRect.Min.x>finePadRect.Max.x);}
@@ -128,10 +143,38 @@ int main() {
  Gallery::saveBusy=false;ClickAt(masterCheck.GetCenter());
  assert(!Gallery::photoLighting.Read().settings.FaceOn() && Gallery::photoLighting.Read().settings.faceEnabled);
  ClickAt(masterCheck.GetCenter());assert(Gallery::photoLighting.Read().settings.FaceOn() && !Gallery::photoLighting.Read().settings.MainOn());
+ const float enabledStrengthY=strengthY;
  ClickAt(faceCheck.GetCenter());Frame();assert(faceSwatches.empty());
+ assert(std::abs(strengthY-enabledStrengthY)<0.1f);
  ClickAt(faceCheck.GetCenter());Frame();assert(faceSwatches.size()==4);
+ assert(std::abs(strengthY-enabledStrengthY)<0.1f);
  DragFaceWindow();
  CheckFaceReopen();
  Gallery::photoLighting.Reset();Frame();assert(!Gallery::photoLighting.Read().settings.MainOn());
+ Gallery::photoBackdrop.Begin();
+ Frame();assert(backdropCheck.GetWidth()>0);
+ assert(!Gallery::photoBackdrop.Read().settings.enabled);
+ ClickAt(backdropCheck.GetCenter());assert(Gallery::photoBackdrop.Read().settings.enabled);
+ auto backdropState=Gallery::photoBackdrop.Read();auto backdropSettings=backdropState.settings;
+ backdropSettings.depth=2.4f;backdropSettings.size=1.3f;backdropSettings.floor=false;
+ assert(Gallery::photoBackdrop.Publish(backdropState.revision,backdropSettings));Frame();
+ ClickAt(pinkBackdrop.GetCenter());auto pink=Gallery::photoBackdrop.Read().settings;
+ assert(pink.colour==Gallery::PhotoBackdrop::Colour::Pink && pink.enabled && pink.depth==2.4f && pink.size==1.3f && !pink.floor);
+ ClickAt(whiteBackdrop.GetCenter());auto white=Gallery::photoBackdrop.Read().settings;
+ assert(white.colour==Gallery::PhotoBackdrop::Colour::White && white.enabled && white.depth==2.4f && white.size==1.3f && !white.floor);
+ ClickAt(blackBackdrop.GetCenter());assert(Gallery::photoBackdrop.Read().settings.colour==Gallery::PhotoBackdrop::Colour::Black);
+ ClickAt(resetBackdrop.GetCenter());auto reset=Gallery::photoBackdrop.Read().settings;
+ assert(reset.colour==Gallery::PhotoBackdrop::Colour::Black && reset.enabled && reset.size==1.f);
+ Gallery::saveBusy=true;Frame();ClickAt(backdropCheck.GetCenter());assert(Gallery::photoBackdrop.Read().settings.enabled);
+ Gallery::saveBusy=false;Frame();ClickAt(backdropCheck.GetCenter());assert(!Gallery::photoBackdrop.Read().settings.enabled);
+ Frame(900);Frame(900);
+ assert(effectsButton.Min.x>blackBackdrop.Max.x && std::abs(effectsButton.Min.y-blackBackdrop.Min.y)<.1f);
+ Frame();ClickAt(effectsButton.GetCenter());assert(Gallery::showPhotoEffects && Gallery::focusPhotoEffects);
+ const auto lightingBeforeClose=Gallery::photoLighting.Read().revision;
+ const auto backdropBeforeClose=Gallery::photoBackdrop.Read().settings;
+ ClickAt(lightingClose.GetCenter());assert(!Gallery::showPhotoLighting);
+ assert(Gallery::photoLighting.Read().revision==lightingBeforeClose);
+ assert(Gallery::photoBackdrop.Read().settings==backdropBeforeClose);
+ Gallery::photoBackdrop.Reset();
  ImGui::DestroyContext();
 }

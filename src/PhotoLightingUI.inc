@@ -16,7 +16,17 @@ void RenderPhotoLightingButton(float side) {
 void RenderPhotoLightingPanel() {
     auto snapshot=photoLighting.Read();auto settings=snapshot.settings;bool changed=false;
     UI::BeginDisabled(saveBusy);
-    UI::TextUnformatted(Tr("Photo lighting"));
+    const auto heading=UI::GetCursorScreenPos();
+    const float headingWidth=UI::GetContentRegionAvail().x,headingHeight=UI::GetFrameHeight();
+    UI::ImDrawListManager::AddRectFilled(UI::GetWindowDrawList(),heading,
+        {heading.x+headingWidth,heading.y+headingHeight},UI::GetColorU32(UI::ImGuiCol_Header),0,0);
+    UI::BeginGroup();
+    UI::AlignTextToFramePadding();UI::TextUnformatted(Tr("Photo lighting"));
+    UI::SetCursorScreenPos({heading.x+std::max(0.f,headingWidth-headingHeight),heading.y});
+    const bool closeHeading=UI::Button("X##closePhotoLightingTitle",{headingHeight,headingHeight});
+    if(UI::IsItemHovered())UI::SetTooltip("%s",Tr("Close lighting panel"));
+    UI::EndGroup();
+    if(closeHeading){showPhotoLighting=false;UI::EndDisabled();return;}
     changed|=UI::Checkbox(Label("Lighting enabled"),&settings.enabled);
     const float checkGap=UI::GetStyle()->ItemSpacing.x*3.f;
     UI::SameLine(0,checkGap);changed|=UI::Checkbox(Label("Main light"),&settings.mainEnabled);
@@ -77,9 +87,11 @@ void RenderPhotoLightingPanel() {
         changed|=UI::SliderFloat(Label("Vertical (m)"),&settings.fine.vertical,-1,1,"%.2f");
         changed|=UI::SliderFloat(Label("Depth (m)"),&settings.fine.depth,-1,1,"%.2f");
         if(UI::Button(Label("Reset light position"))) {settings.fine={};changed=true;}
-        UI::PopItemWidth();UI::EndGroup();
+        UI::PopItemWidth();
         UI::TextWrapped("%s",Tr("Drag the pad to move the light. Mouse wheel adjusts depth."));
+        UI::EndGroup();
     }
+    RenderPhotoBackdropControls();
     UI::TextWrapped("%s",Tr("Lighting controls use the mouse."));
     if(UI::Button(Label("Close lighting panel")))showPhotoLighting=false;
     UI::EndDisabled();

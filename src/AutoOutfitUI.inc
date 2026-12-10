@@ -184,7 +184,10 @@ void RenderGalleryTitle(bool& opened) {
         }
         UI::SameLine();
         UI::BeginDisabled(!TransmogAvailable() || photoRetakeActive || (!studioFollower && tryOnInventoryPending));
+        const bool editorShown=tryOnCustomVisible;
+        if(editorShown)PushSelectedOutfitModeColors();
         if(UI::Button(editLabel))OpenClothingEditor();
+        if(editorShown)UI::PopStyleColor(3);
         UI::EndDisabled();
         UI::EndDisabled();
     };

@@ -25,7 +25,7 @@ void RenderTryOnDialogs() {
     const auto framebuffer=UI::GetIO()->DisplayFramebufferScale;
     const auto layout=ResolveLayoutSize({display.x,display.y},{framebuffer.x,framebuffer.y},ReadLayoutSurface());
     static ClothingConfirmHold confirmHold;
-    static bool modelGrid{},equipmentPanelPinned{};static ClothingPanelAccess panelAccess;
+    bool& modelGrid=editorModelImages;static bool equipmentPanelPinned{};static ClothingPanelAccess panelAccess;
     static bool allNameSearch{};static ClothingSearchDebounce nameSearchDelay;static unsigned nameSourceRevision{};
     static bool picker{},comparePicker{},editorHelpRequested{};static ClothingPickerMouseExit pickerMouseExit;static std::string pickerCategory;static char search[128]{},pluginSearch[128]{};
     static ClothingAreaDwell wornHover,restoreArea;
@@ -36,7 +36,7 @@ void RenderTryOnDialogs() {
     static ClothingSort sortOrder{ClothingSort::basic};
     static unsigned uiSession{};static ClothingPhotoCache photoCache;static ClothingWornSelection wornSelection;static ClothingRecentSelection recentSelection;
     photoCache.BeginFrame(studioOpenSerial.load(),[](const auto& path){DisposeClothingPhotoView(path);});
-    if(uiSession!=studioOpenSerial.load()){uiSession=studioOpenSerial.load();panelOrigin={};confirmHold.Reset();modelGrid=false;equipmentPanelPinned=false;panelAccess.Reset();allNameSearch=false;nameSearchDelay={};sortOrder=ClothingSort::basic;hoverPreview.Reset();wornHover.Reset();restoreArea.Reset();restoreHover=false;recentSelection.Reset();pad.Reset();picker=false;comparePicker=false;pickerMouseExit.Reset();pickerCategory.clear();editorHelpRequested=false;search[0]=pluginSearch[0]=0;}
+    if(uiSession!=studioOpenSerial.load()){uiSession=studioOpenSerial.load();panelOrigin={};confirmHold.Reset();equipmentPanelPinned=false;panelAccess.Reset();allNameSearch=false;nameSearchDelay={};sortOrder=ClothingSort::basic;hoverPreview.Reset();wornHover.Reset();restoreArea.Reset();restoreHover=false;recentSelection.Reset();pad.Reset();picker=false;comparePicker=false;pickerMouseExit.Reset();pickerCategory.clear();editorHelpRequested=false;search[0]=pluginSearch[0]=0;}
     TryOnCustomState state;{std::scoped_lock lock(randomTryOnMutex);state=tryOnCustom;}
     if(state.revision!=nameSourceRevision) {
         nameSourceRevision=state.revision;
@@ -263,6 +263,7 @@ void RenderTryOnDialogs() {
                 UI::BeginDisabled(editorHelpShowing || tryOnCustomPending || !state.ready || saveBusy || command.load()!=0);
                 const float toolbarRight=UI::GetCursorPosX()+UI::GetContentRegionAvail().x;
                 if(UI::Checkbox(EquipmentText("モデル画像","Model images"),&modelGrid)) {
+                    SaveSettingsIfDue(true);
                     equipmentPanelPinned=false;panelAccess.Reset();wornHover.Reset();confirmHold.Reset();WorldModelThumbnails::Pause();
                     if(padAccept) {UI::ClearActiveID();pad.Candidates();padAccept=false;shortcutFrame=true;}
                     else pad.Controls();

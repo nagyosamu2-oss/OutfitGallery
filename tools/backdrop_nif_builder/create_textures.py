@@ -1,0 +1,13 @@
+"""Generate the two original constant textures; requires Pillow. No source images."""
+from pathlib import Path
+from PIL import Image
+root=Path(__file__).resolve().parents[2]/'Textures/OutfitGallery/Backdrop'
+root.mkdir(parents=True,exist_ok=True)
+Image.new('RGBA',(16,16),(128,128,128,255)).save(root/'Grey.dds')
+Image.new('RGBA',(16,16),(128,128,255,0)).save(root/'Flat_n.dds')
+
+# Original constant colour variants, intentionally subdued for studio lighting.
+Image.new("RGBA",(16,16),(24,24,24,255)).save(root/"Black.dds")
+Image.new("RGBA",(16,16),(238,170,178,255)).save(root/"Pink.dds")
+
+Image.new("RGBA",(16,16),(224,224,224,255)).save(root/"White.dds")

@@ -1,4 +1,12 @@
-# Outfit Gallery 2.6.0
+# Outfit Gallery 2.6.2
+
+## Changes since 2.6.1
+
+Eight photo effects, motion presets and a reset button. See RELEASE-NOTES.md.
+
+## Changes since 2.6.0
+
+See [RELEASE-NOTES.md](RELEASE-NOTES.md) for the 2.6.1 backdrop, lighting-panel and editor-preference update.
 
 ## Changes since 2.5.0
 
@@ -27,7 +35,7 @@ Accepted targets: Steam 1.5.97 / 1.6.353 / 1.6.640 / 1.6.1130 / 1.6.1170 / 1.7.1
 Existing photos, outfits and weapon sets are retained. When updating from 2.3.2 or earlier, back up WeaponLauncher.json: launcher pages migrate it to a newer schema that older versions do not read. Restore pre-update settings when downgrading. Existing bindings without subkeys remain readable.
 
 
-Exit Skyrim and install the runtime ZIP with your mod manager. It includes `SKSE/Plugins/OutfitGallery.dll` and a default INI. No ESP or Papyrus scripts are required. Give this DLL priority over older/trial copies and the standalone 1.7.104 Transmog Fix. Preserve your customized INI.
+Exit Skyrim and install the runtime ZIP with your mod manager. It includes `SKSE/Plugins/OutfitGallery.dll`, a default INI, and original backdrop meshes/textures. Update the entire ZIP. No ESP or Papyrus scripts are required. Give this DLL priority over older/trial copies and the standalone 1.7.104 Transmog Fix. Preserve your customized INI.
 
 Keep generated data under `Data/SKSE/Plugins/OutfitGallery/`: captures, presets, Library.json and settings. With MO2, check the existing mod folder, Overwrite and output mods. No new game or re-registration of existing outfits is required. Register/update an improved item if you want to save a smithing value that was not previously recorded.
 
@@ -49,11 +57,25 @@ Face-light settings remain visible while selected. Drag their window by its titl
 
 Closing the panel returns to the outfit list and keeps lighting for changing outfits and taking photos. Closing Gallery or loading a save switches lighting off. Lighting settings are not stored in outfit presets. Screenshot Lighting Assistant is optional; if both tools are lit, their light is additive.
 
+## Photo effects
+
+Open the bulb panel, expand Studio backdrop and click Photo effects at the right of the colour row (wraps on narrow windows). Enable photo effects to choose one of eight effects. The background itself can stay OFF. The non-modal dark window can be moved/resized and leaves controls outside it usable. Its X closes only the controls; uncheck Enable photo effects or close Gallery to stop particles.
+
+Particle size defaults to 1.30x. Common sliders control density, size, spread, opacity and brightness. Motion presets set height, speed, flow, floatiness, sway, randomness, lifetime and orbit; manual motion edits select Custom. Gentle snow has its own downward drift. Reset effect settings preserves type/ON-OFF and restores common sliders plus the selected motion preset; Custom returns to Gentle drift.
+
+New Gallery sessions start OFF, while numerical adjustments remain during the current game process and reset after restarting Skyrim. No effect settings are written to outfit files or saves. After changing type/orbit/lifetime, let new particles appear before capture; resume a paused scene if prompted. Saved photos include the effect. Gallery exit, target/scene invalidation and load cleanup remove owned particles. The standalone Screenshot Lighting Assistant is optional and not required; Gallery-specific assets and notices are included.
+
+## Studio backdrop
+
+Open the bulb panel and enable Show backdrop. Choose Grey, Black, White or Pink, adjust placement/size and toggle the flat floor. Controls default expanded. Closing the lighting panel keeps it active; switching it OFF, closing Gallery or a scene/target change removes it. New Gallery sessions start OFF. Settings are session-only, with no actor movement, plugin records or save references; the floor has no collision. The original model has a curved wall/floor join. Ordinary scene lighting/depth applies, so weather/exposure changes its colour and nearby world geometry can hide it. See the checkbox tooltip for placement help.
+
+The lighting panel has a header X and compact layout. Saving while it is open briefly displays the saved photo for about 2.5 seconds.
+
 ## Outfit editor
 
 Edit the player or selected current humanoid follower. Preview changes only that target. Wear this outfit confirms actual equipment in normal mode; Apply this appearance confirms transmog. Registering a photo saves the current combination. Cancel/closing restores the opening state.
 
-Switch **Model images** to browse equipment thumbnails or a text list. Adjust columns (3–8), model size and name lines in [...]. Photo and model-image sizes are separate. Orange borders/names and a checkmark show worn equipment; the bottom-right lock icon shows a locked part. Cached images are retained during editing within memory limits; initial rendering and distant jumps may still need time.
+Switch **Model images** to browse equipment thumbnails or a text list. This ON/OFF preference is saved across game restarts. New/unset preferences use six model columns and two name lines; existing saved values are retained. Adjust columns (3–8), model size and name lines in [...]. Photo and model-image sizes are separate. Orange borders/names and a checkmark show worn equipment; the bottom-right lock icon shows a locked part. Cached images are retained during editing within memory limits; initial rendering and distant jumps may still need time.
 
 Enable **Equipment name search** to search within the current scope; enable All plugins to search across plugins. Commas separate alternative terms. Search does not change equipment. Same outfit sources excludes known unrelated 3BBB SMP helper candidates; equipped parts remain accessible.
 

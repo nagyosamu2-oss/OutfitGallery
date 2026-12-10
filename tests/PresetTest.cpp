@@ -11,6 +11,14 @@ int main() {
     using namespace Gallery;
     auto folder = std::filesystem::temp_directory_path() / ("OutfitGalleryTest-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     try {
+        for(bool images:{false,true}) {
+            StudioSettings preference;preference.editorModelImages=images;
+            WriteStudioSettings(preference,folder/"model-images-preference.json");
+            if(ReadStudioSettings(folder/"model-images-preference.json").editorModelImages!=images)throw std::runtime_error("Model image preference roundtrip");
+        }
+        {std::ifstream in(folder/"model-images-preference.json");nlohmann::json old;in>>old;old.erase("editorModelImages");in.close();
+         std::ofstream out(folder/"model-images-legacy.json");out<<old;out.close();
+         if(ReadStudioSettings(folder/"model-images-legacy.json").editorModelImages)throw std::runtime_error("Model image legacy default changed");}
         Preset nude{"Undressed","portrait-nude.png",{}};
         bool rejected=false;
         try {Validate(nude);}catch(const std::exception&){rejected=true;}
@@ -46,7 +54,7 @@ int main() {
         {std::ifstream in(folder/"model-display.json");nlohmann::json legacy;in>>legacy;legacy.erase("editorModelColumns");legacy.erase("editorModelNameLines");
          {std::ofstream out(folder/"legacy-model-display.json");out<<legacy;}
          const auto read=ReadStudioSettings(folder/"legacy-model-display.json");
-         if(read.editorModelColumns!=4 || read.editorModelNameLines!=2)throw std::runtime_error("Legacy model display defaults");}
+         if(read.editorModelColumns!=6 || read.editorModelNameLines!=2)throw std::runtime_error("Legacy model display defaults");}
         {std::ifstream in(folder/"model-display.json");nlohmann::json old;in>>old;old["editorModelColumns"]=2;
          {std::ofstream out(folder/"two-model-columns.json");out<<old;}
          if(ReadStudioSettings(folder/"two-model-columns.json").editorModelColumns!=3)throw std::runtime_error("Two-column migration failed");}

@@ -86,6 +86,8 @@
 #include "StudioSafety.h"
 #include "PhotoPause.h"
 #include "PhotoLightingSession.h"
+#include "PhotoBackdrop.h"
+#include "PhotoEffects.h"
 #include "PhotoLightingLayout.h"
 #include "PreviewPauseGesture.h"
 #include "StudioMovement.h"
@@ -108,7 +110,7 @@
 
 using namespace REL::literals;
 SKSEPluginInfo(
-    .Version = "2.6.0.3"_v,
+    .Version = "2.6.2.0"_v,
     .Name = "OutfitGallery",
     .Author = "Outfit Gallery contributors",
     // SKSE's final component is the store identifier: GOG is 1, not 0.
@@ -136,14 +138,19 @@ std::atomic<bool> upscalerCompatibility{}; // persisted option, applied on the n
 std::atomic<bool> photoPauseRequested{}, photoTimeFrozen{}, photoPauseOwned{};
 PhotoPause photoPause; // game-thread only; never persisted
 PhotoLighting::Session photoLighting;
+PhotoBackdrop::Session photoBackdrop;
+PhotoEffects::Session photoEffects;
+PhotoLighting::CaptureGate photoBackdropCapture;
+PhotoLighting::CaptureGate photoEffectsCapture;
 PhotoLighting::CaptureGate photoLightingCapture;
 std::atomic<bool> showPhotoLighting{};
+std::atomic<bool> showPhotoEffects{}, focusPhotoEffects{};
 unsigned captureDelay{}; // render-thread only, lets the last camera edit reach the game
 const StudioSettings initialCamera{};
 std::string startupTab=initialCamera.startupTab;
 std::atomic<float> distance{initialCamera.distance}, height{initialCamera.height}, orbit{initialCamera.orbit}, pitch{initialCamera.pitch}, fov{initialCamera.fov}, lateral{initialCamera.lateral}, elevation{initialCamera.elevation};
 bool showNames=true, showCounts=false;
-int presetNameLines=0;bool editorShowNames=false;int editorModelColumns=4,editorModelNameLines=2;
+int presetNameLines=0;bool editorShowNames=false,editorModelImages=false;int editorModelColumns=6,editorModelNameLines=2;
 bool compactGallery{}, compactOrganizeRequested{};
 bool showEquipmentTools{true};
 // Manual and automatic player outfits share the per-save appearance mode.
@@ -193,7 +200,7 @@ ULONGLONG settingsChangedAt{};
 const std::filesystem::path settingsFile="Data/SKSE/Plugins/OutfitGallery/StudioSettings.json";
 void SaveSettingsIfDue(bool force=false) {
     if (!force && (!settingsChangedAt || GetTickCount64()-settingsChangedAt<600)) return;
-    try { WriteStudioSettings({distance.load(),height.load(),orbit.load(),pitch.load(),fov.load(),gridColumns,showNames,showCounts,language,allowFreeCamera.load(),addMissing,lateral.load(),elevation.load(),partialSlots.load(),startupTab,detachedPreview.load(),previewRect,followerTargeting.load(),preferEnchanted.load(),portraitThumbnails,cleanupCompatibility.load(),allowCombatGallery.load(),compactGallery,reclaimRenamedGeneratedItems.load(),uiZoom,fullOutfitToggle.load(),upscalerCompatibility.load(),showEquipmentTools,hoverVariations,uiBackgroundOpacity,false,defaultUpgradeReproduction.load(),skipUpgradePrompt.load(),keepTransmogOnEquip.load(),pauseForBathing.load(),bathingRecoverySeconds.load(),removeUnspecifiedShield.load(),clearUnlinkedWeapons.load(),replenishWeaponAmmo.load(),tryOnFillSlots,tryOnMixColors,tryOnWithWeapons,tryOnRandomHead,clearUnspecifiedSpells.load(),presetNameLines,editorShowNames,pauseWhenBodyUnequipped.load(),invertPadY,invertMouseY,editorIncludeWigs,editorWigSlots,favoritePlugins,editorRaceOnly,editorExcludeOfficial,editorModelColumns,editorModelNameLines},settingsFile);
+    try { WriteStudioSettings({distance.load(),height.load(),orbit.load(),pitch.load(),fov.load(),gridColumns,showNames,showCounts,language,allowFreeCamera.load(),addMissing,lateral.load(),elevation.load(),partialSlots.load(),startupTab,detachedPreview.load(),previewRect,followerTargeting.load(),preferEnchanted.load(),portraitThumbnails,cleanupCompatibility.load(),allowCombatGallery.load(),compactGallery,reclaimRenamedGeneratedItems.load(),uiZoom,fullOutfitToggle.load(),upscalerCompatibility.load(),showEquipmentTools,hoverVariations,uiBackgroundOpacity,false,defaultUpgradeReproduction.load(),skipUpgradePrompt.load(),keepTransmogOnEquip.load(),pauseForBathing.load(),bathingRecoverySeconds.load(),removeUnspecifiedShield.load(),clearUnlinkedWeapons.load(),replenishWeaponAmmo.load(),tryOnFillSlots,tryOnMixColors,tryOnWithWeapons,tryOnRandomHead,clearUnspecifiedSpells.load(),presetNameLines,editorShowNames,pauseWhenBodyUnequipped.load(),invertPadY,invertMouseY,editorIncludeWigs,editorWigSlots,favoritePlugins,editorRaceOnly,editorExcludeOfficial,editorModelColumns,editorModelNameLines,editorModelImages},settingsFile);
         if(weaponDisplay!=savedWeaponDisplay){WriteWeaponDisplaySettings(weaponDisplay,weaponDisplayFile);savedWeaponDisplay=weaponDisplay;}
     }
     catch(const std::exception& e) { SKSE::log::error("Settings save: {}",e.what()); }
@@ -427,6 +434,11 @@ void Close() {
     LogStudioInputAggregate("close");
     if(DetailEnabled())studioInputDiagnostics.Reset();
     photoLighting.Reset();
+    photoBackdrop.Reset();PhotoBackdrop::Stop();
+    photoEffects.Reset();
+    PhotoEffects::Stop();
+    showPhotoEffects = false;
+    focusPhotoEffects = false;
     PhotoLighting::Stop();
     showPhotoLighting=false;
     WorldModel::ClearRequest();
@@ -646,7 +658,8 @@ void Open() {
         saved.hidAllMenus = true;
         SKSE::log::info("HUD1 mode=all-menus");
     }
-    photoLighting.Begin();
+    photoLighting.Begin();photoBackdrop.Begin();
+    photoEffects.Begin();
     active = true;
     ResetGalleryPadInput("open");
     ++studioOpenSerial;
@@ -1109,6 +1122,12 @@ void Tick() {
         }
         return result;
     });
+    photoBackdrop.Apply([](const PhotoBackdrop::Settings& settings) {
+        const auto target=studioActor.get();return PhotoBackdrop::Update(target.get(),settings);
+    });
+    photoEffects.Apply([&](const PhotoEffects::PhotoEffectSettings& settings) {
+        return PhotoEffects::Update(subject.get(), settings, photoTimeFrozen.load());
+    });
 }
 
 void QueueTick() {
@@ -1137,7 +1156,7 @@ void __stdcall OnFrame(SKSEMenuFramework::Model::EventType event) {
     // The framework dispatches listeners under its own lock. Never call back into
     // its registration/lookup APIs here. Game mutations go to one coalesced task.
     QueueTick();
-    UpdateCapturedPhotoFeedback(active.load() && clothingEditorInput.load(),studioOpenSerial.load(),saveBusy.load());
+    UpdateCapturedPhotoFeedback(active.load() && (clothingEditorInput.load() || showPhotoLighting.load()),studioOpenSerial.load(),saveBusy.load());
     if (active && captureRequested.exchange(false)) captureDelay = 3;
     if (active && photoRetakeActive && photoRetakeCaptureRequested.exchange(false)) captureDelay = 3;
     if (!active) {WorldModelThumbnails::Clear();captureDelay=0; previewSettled=0; ResetLivePreview();}
@@ -1153,7 +1172,22 @@ void __stdcall OnFrame(SKSEMenuFramework::Model::EventType event) {
     } else if(!detachedPreview) ResetLivePreview();
     const auto lightSnapshot=photoLighting.Read();
     const bool lightSettled=photoLightingCapture.Observe(lightSnapshot.revision,lightSnapshot.applied);
-    if (captureDelay && previewSettled>=3 && lightSettled && --captureDelay == 0 && active) {
+    const auto backdropSnapshot=photoBackdrop.Read();
+    const bool backdropSettled=photoBackdropCapture.Observe(backdropSnapshot.revision,backdropSnapshot.applied);
+    const auto effects = photoEffects.Read();
+    const bool effectsSettled = photoEffectsCapture.Observe(effects.revision, effects.applied);
+    if (captureDelay && effects.status == PhotoEffects::Status::Unavailable) {
+        captureDelay = 0;
+        saveBusy = false;
+        SetStatus(EquipmentText("エフェクトを表示できず、撮影を中止しました。",
+            "Photo cancelled because the effect could not be displayed."));
+    } else if (captureDelay && effects.status == PhotoEffects::Status::Starting && photoTimeFrozen.load()) {
+        captureDelay = 0;
+        saveBusy = false;
+        SetStatus(EquipmentText("一時停止を解除し、エフェクトが表示されてから撮影してください。",
+            "Resume the scene and wait for the effect before taking a photo."));
+    }
+    if (captureDelay && previewSettled>=3 && lightSettled && backdropSettled && effectsSettled && --captureDelay == 0 && active) {
         try {
             const auto file = CapturePortrait(detachedPreview.load(),photoRetakeActive.load());
             if(photoRetakeActive) {
@@ -1187,7 +1221,7 @@ void __stdcall OnFrame(SKSEMenuFramework::Model::EventType event) {
             ReloadPresets();
             {std::scoped_lock lock(presetsMutex); revealAfterSave=p;}
             SetStatus("Photo + outfit saved: " + p.name);
-            if(stagedPhotoForEditor && clothingEditorInput)ShowCapturedPhotoFeedback(file,studioOpenSerial.load());
+            if((stagedPhotoForEditor && clothingEditorInput) || showPhotoLighting)ShowCapturedPhotoFeedback(file,studioOpenSerial.load());
             }
         } catch (const std::exception& e) { SetStatus(e.what()); }
         saveBusy = false;
@@ -1275,7 +1309,9 @@ void RenderPhotoPauseButton(const char* id,float side) {
     UI::EndDisabled();
     if(UI::IsItemHovered(UI::ImGuiHoveredFlags_AllowWhenDisabled)) UI::SetTooltip("%s",Tr(frozen && !owned?"Time is already paused by another feature.":"Pause or resume the game. You can also double-click the right-hand viewing area."));
 }
+#include "PhotoBackdropUI.inc"
 #include "PhotoLightingUI.inc"
+#include "PhotoEffectsUI.inc"
 void RenderCameraSlots(bool retakeColumns=false) {
     UI::BeginDisabled(saveBusy);
     // A font-independent settings toggle keeps the toolbar compact in both languages.
@@ -1788,7 +1824,7 @@ void __stdcall RenderStudio() {
         const auto analog=[](auto key){const auto* data=UI::GetKeyData(key);return data?data->AnalogValue:0.f;};
         const bool stickEnabled=(!preview || (LivePreviewView() && previewSettled>=3)) && !saveBusy && !helpOpen && !bindingMode && !Launcher::binding &&
             !UI::IsPopupOpen(nullptr,UI::ImGuiPopupFlags_AnyPopupId) && !UI::GetIO()->WantTextInput && !UI::IsAnyItemActive() &&
-            !UI::IsMouseDown(0) && !UI::IsMouseDown(1) && !(clothingEditorInput && CapturedPhotoFeedbackView()) &&
+            !UI::IsMouseDown(0) && !UI::IsMouseDown(1) && !((clothingEditorInput || showPhotoLighting) && CapturedPhotoFeedbackView()) &&
             (UI::GetIO()->BackendFlags & UI::ImGuiBackendFlags_HasGamepad);
         const auto stick=previewStick.Update(stickEnabled,
             analog(UI::ImGuiKey_GamepadRStickRight)-analog(UI::ImGuiKey_GamepadRStickLeft),
@@ -1829,7 +1865,7 @@ void __stdcall RenderStudio() {
     if(preview && !previewOpen && !saveBusy) {detachedPreview=false; previewSettled=0; settingsChangedAt=GetTickCount64();}
     auto* draw = UI::GetForegroundDrawList();
     if(!preview) UI::ImDrawListManager::AddRect(draw, {screen.x*.54f,screen.y*.08f}, {screen.x*.99f,screen.y*.92f}, 0xFF9BC6E8, 0, 0, 2);
-    if(auto* photo=clothingEditorInput?CapturedPhotoFeedbackView():nullptr) {
+    if(auto* photo=(clothingEditorInput || showPhotoLighting)?CapturedPhotoFeedbackView():nullptr) {
         const auto fit=FitCapturedPhotoFeedback(screen.x,screen.y,GalleryColumns(),GalleryPortrait(),uiFrameScale);
         const float pad=std::max(2.f,screen.y*.004f);
         const auto alpha=static_cast<unsigned>(CapturedPhotoFeedbackAlpha()*255.f);
@@ -1839,6 +1875,7 @@ void __stdcall RenderStudio() {
             UI::ImDrawListManager::AddRect(draw,{fit.x-pad,fit.y-pad},{fit.x+fit.width+pad,fit.y+fit.height+pad},(alpha<<24)|0x9BC6E8,0,0,1.f);
         }
     }
+    RenderPhotoEffectWindow();
     galleryToolbar.popupOpen=UI::IsPopupOpen(nullptr,UI::ImGuiPopupFlags_AnyPopupId);
     if(!opened)command=2;
     else if(UI::IsKeyPressed(UI::ImGuiKey_Escape,false) && !clothingEditorInput)command=2;
@@ -1847,7 +1884,7 @@ void __stdcall RenderStudio() {
 void __stdcall RenderSettings() {
     ProcessCapturedHotkey();
     RenderHotkeys();
-    UI::TextUnformatted("Outfit Gallery 2.6.0");
+    UI::TextUnformatted("Outfit Gallery 2.6.2");
     UI::TextWrapped(Tr("Close this menu and press the configured hotkey (default F8) while standing in a safe open area."));
     UI::TextUnformatted(Tr("F9 in the studio saves a photo and equipment. Click a preset photo to apply."));
     UI::Text(Tr("SmoothCam API: %s / TDM API: %s"), smooth ? "ready" : "not available", tdm ? "ready" : "not available");
@@ -2038,7 +2075,7 @@ void Message(SKSE::MessagingInterface::Message* message) {
             if(std::filesystem::exists(settingsFile)) {
                 const auto s=ReadStudioSettings(settingsFile);
                 weaponDisplay=ReadWeaponDisplaySettings(weaponDisplayFile);savedWeaponDisplay=weaponDisplay;
-                distance=s.distance; height=s.height; orbit=s.orbit; pitch=s.pitch; fov=s.fov; lateral=s.lateral; elevation=s.elevation; gridColumns=s.columns; showNames=s.showNames; showCounts=s.showCounts;presetNameLines=s.presetNameLines;editorShowNames=s.editorShowNames;editorModelColumns=s.editorModelColumns;editorModelNameLines=s.editorModelNameLines;pauseWhenBodyUnequipped=s.pauseWhenBodyUnequipped;invertPadY=s.invertPadY;invertMouseY=s.invertMouseY;editorIncludeWigs=s.editorIncludeWigs;editorWigSlots=s.editorWigSlots;favoritePlugins=s.favoritePlugins;editorRaceOnly=s.editorRaceOnly;editorExcludeOfficial=s.editorExcludeOfficial; language=s.language; allowFreeCamera=s.allowFreeCamera; addMissing=s.addMissing; partialSlots=s.headSlots; startupTab=s.startupTab; detachedPreview=s.detachedPreview; previewRect=s.previewRect; followerTargeting=s.followerTargeting; preferEnchanted=s.preferEnchanted;defaultUpgradeReproduction=s.reproduceUpgrades;skipUpgradePrompt=s.skipUpgradePrompt; portraitThumbnails=s.portraitThumbnails; cleanupCompatibility=s.cleanupCompatibility; allowCombatGallery=s.allowCombatGallery; compactGallery=s.compactGallery; reclaimRenamedGeneratedItems=s.reclaimRenamedGeneratedItems; uiZoom=s.uiZoom; fullOutfitToggle=s.fullOutfitToggle;keepTransmogOnEquip=s.keepTransmogOnEquip;removeUnspecifiedShield=s.removeUnspecifiedShield;clearUnlinkedWeapons=s.clearUnlinkedWeapons;clearUnspecifiedSpells=s.clearUnspecifiedSpells;replenishWeaponAmmo=s.replenishAmmo;tryOnFillSlots=s.tryOnFillSlots;tryOnMixColors=s.tryOnMixColors;tryOnWithWeapons=s.tryOnWithWeapons;tryOnRandomHead=s.tryOnRandomHead;pauseForBathing=s.pauseForBathing;bathingRecoverySeconds=s.bathingRecoverySeconds; upscalerCompatibility=s.upscalerCompatibility; showEquipmentTools=s.showEquipmentTools; hoverVariations=s.hoverVariations; uiBackgroundOpacity=s.uiBackgroundOpacity;
+                distance=s.distance; height=s.height; orbit=s.orbit; pitch=s.pitch; fov=s.fov; lateral=s.lateral; elevation=s.elevation; gridColumns=s.columns; showNames=s.showNames; showCounts=s.showCounts;presetNameLines=s.presetNameLines;editorShowNames=s.editorShowNames;editorModelImages=s.editorModelImages;editorModelColumns=s.editorModelColumns;editorModelNameLines=s.editorModelNameLines;pauseWhenBodyUnequipped=s.pauseWhenBodyUnequipped;invertPadY=s.invertPadY;invertMouseY=s.invertMouseY;editorIncludeWigs=s.editorIncludeWigs;editorWigSlots=s.editorWigSlots;favoritePlugins=s.favoritePlugins;editorRaceOnly=s.editorRaceOnly;editorExcludeOfficial=s.editorExcludeOfficial; language=s.language; allowFreeCamera=s.allowFreeCamera; addMissing=s.addMissing; partialSlots=s.headSlots; startupTab=s.startupTab; detachedPreview=s.detachedPreview; previewRect=s.previewRect; followerTargeting=s.followerTargeting; preferEnchanted=s.preferEnchanted;defaultUpgradeReproduction=s.reproduceUpgrades;skipUpgradePrompt=s.skipUpgradePrompt; portraitThumbnails=s.portraitThumbnails; cleanupCompatibility=s.cleanupCompatibility; allowCombatGallery=s.allowCombatGallery; compactGallery=s.compactGallery; reclaimRenamedGeneratedItems=s.reclaimRenamedGeneratedItems; uiZoom=s.uiZoom; fullOutfitToggle=s.fullOutfitToggle;keepTransmogOnEquip=s.keepTransmogOnEquip;removeUnspecifiedShield=s.removeUnspecifiedShield;clearUnlinkedWeapons=s.clearUnlinkedWeapons;clearUnspecifiedSpells=s.clearUnspecifiedSpells;replenishWeaponAmmo=s.replenishAmmo;tryOnFillSlots=s.tryOnFillSlots;tryOnMixColors=s.tryOnMixColors;tryOnWithWeapons=s.tryOnWithWeapons;tryOnRandomHead=s.tryOnRandomHead;pauseForBathing=s.pauseForBathing;bathingRecoverySeconds=s.bathingRecoverySeconds; upscalerCompatibility=s.upscalerCompatibility; showEquipmentTools=s.showEquipmentTools; hoverVariations=s.hoverVariations; uiBackgroundOpacity=s.uiBackgroundOpacity;
                 SKSE::log::info("Loaded persistent studio settings");
                 if(s.followerTargetingMigrationPending) {
                     try {
@@ -2089,6 +2126,11 @@ void Message(SKSE::MessagingInterface::Message* message) {
         if(message->data) StartTransmogRestore(); else ResetTransmogPersistence();
         ready=window!=nullptr; break;
     case SKSE::MessagingInterface::kNewGame:
+        photoBackdrop.Reset();PhotoBackdrop::Stop();
+        photoEffects.Reset();
+        PhotoEffects::Stop();
+        showPhotoEffects = false;
+        focusPhotoEffects = false;
         WorldModel::BeforeLoad();
         Launcher::Reset();
         ResetWeaponPreview();
@@ -2109,9 +2151,9 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     spdlog::set_default_logger(logger);
     spdlog::set_level(spdlog::level::info);
     spdlog::flush_on(spdlog::level::info);
-    SKSE::log::info("OutfitGallery release=2.6.0; equipment acquisition, random try-on, customization and reroll; 2.0.1 compatibility fixes retained");
+    SKSE::log::info("OutfitGallery release=2.6.2; integrated photo effects");
     const auto dllVersion=SKSEPlugin_Version.GetVersion();
-    SKSE::log::info("OutfitGallery DLL metadata={}.{}.{}.{} (release 2.6.0)",dllVersion[0],dllVersion[1],dllVersion[2],dllVersion[3]);
+    SKSE::log::info("OutfitGallery DLL metadata={}.{}.{}.{} (release 2.6.2)",dllVersion[0],dllVersion[1],dllVersion[2],dllVersion[3]);
     const auto runtime=skse->RuntimeVersion();
     const auto supported=SKSEPlugin_Version.GetRuntimeCompatibility().GetCompatibleRuntimeVersions();
     if(std::none_of(supported.begin(),supported.end(),[&](const auto& version){return static_cast<REL::Version>(version)==runtime;})) {
@@ -2126,8 +2168,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     Gallery::saveHotkey = GetPrivateProfileIntW(L"Input", L"SaveHotkey", 67, ini.c_str());
     Gallery::captureKeys[0]=Gallery::saveHotkey;
     Gallery::gamepadHotkey = GetPrivateProfileIntW(L"Input", L"GamepadHotkey", 32, ini.c_str());
-    SKSE::log::info("OutfitGallery 2.6.0");
-    SKSE::log::info("OutfitGallery 2.6.0 (CommonLib 10.1.0); runtime {}; key={}", runtime.string(), Gallery::hotkey.load());
+    SKSE::log::info("OutfitGallery 2.6.2 (CommonLib 10.1.0); runtime {}; key={}", runtime.string(), Gallery::hotkey.load());
     return SKSE::GetMessagingInterface()->RegisterListener(Gallery::Message);
 }
 

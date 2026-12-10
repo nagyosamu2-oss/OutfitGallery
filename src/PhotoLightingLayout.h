@@ -282,7 +282,7 @@ namespace Gallery::PhotoLighting::Layout
             presetWidth = std::max(presetWidth, UI::CalcTextSize(label).x + padding * 2.0F);
         }
         const bool sideBySide = available >= 310.0F * scale + gap + presetWidth;
-        const float canvas = sideBySide ? std::min(390.0F * scale, available - gap - presetWidth) :
+        const float canvas = sideBySide ? std::min(310.0F * scale, available - gap - presetWidth) :
             std::min(430.0F * scale, available);
 
         UI::PushID("OutfitGalleryPhotoLightLayout");
@@ -296,14 +296,14 @@ namespace Gallery::PhotoLighting::Layout
         UI::BeginGroup();
         const bool tintChanged = Detail::DrawPresets(settings, labels, std::min(presetWidth, rightWidth));
         UI::EndGroup();
+        // Keep the strength/colour controls at the same height with face light ON or OFF.
+        const float reserveHeight=UI::GetFrameHeight()*5.f+UI::GetStyle()->ItemSpacing.y*5.f+UI::GetStyle()->WindowPadding.y*2.f;
+        const float spare=placementOrigin.y+reserveHeight-UI::GetCursorScreenPos().y;
+        if(spare>0)UI::Dummy({1.f,spare});
         bool faceChanged=false;
         if(settings.faceEnabled) {
             const float faceWidth=UI::GetFrameHeight()*5.f+UI::GetStyle()->ItemSpacing.x*7.f+
                 UI::CalcTextSize(faceLabels.color).x+UI::CalcTextSize(faceLabels.custom).x+UI::GetStyle()->WindowPadding.x*2.f;
-            // Leave room below the initial window position, without tying its drag position to this layout.
-            const float reserveHeight=UI::GetFrameHeight()*5.f+UI::GetStyle()->ItemSpacing.y*5.f+UI::GetStyle()->WindowPadding.y*2.f;
-            const float spare=placementOrigin.y+reserveHeight-UI::GetCursorScreenPos().y;
-            if(spare>0)UI::Dummy({1.f,spare});
             faceChanged=DrawFaceLightSettings(settings,faceLabels,faceWidth,
                 {placementOrigin.x+available*.52f, faceDividerY-UI::GetFrameHeight()*0.35F});
         }

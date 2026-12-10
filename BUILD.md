@@ -1,4 +1,4 @@
-# Building Outfit Gallery 2.5.0
+# Building Outfit Gallery 2.6.2
 
 Use Windows x64, Visual Studio 2022 Build Tools, CMake/Ninja, and the compatible
 CommonLibSSE-NG 10.1.0 source or static bundle used by this project. Do not switch
@@ -52,3 +52,9 @@ The source archive retains previous development documents as history, rather
 than presenting trial-only instructions as the current README.
 
 NanoSVG parser/rasterizer headers are vendored in third_party/nanosvg with their license/provenance. PNGII itself and its assets are not build dependencies or redistribution contents. The optional standard SVG test uses synthetic artwork by default; installed-art checks are local-only and never packaged.
+
+
+Original studio backdrop asset generators are in tools/backdrop_nif_builder. See its README for the development-only nifly dependency and rebuild commands. Runtime requires all packaged meshes/textures, not the generator executable.
+
+
+Matching photo-effect generators and provenance are included in development-history/ScreenshotLightingAssistant-PhotoEffects. See THIRD_PARTY.md and LICENSES/ScreenshotLightingAssistant-GPL-3.0.txt.

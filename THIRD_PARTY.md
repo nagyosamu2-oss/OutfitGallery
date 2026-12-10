@@ -43,7 +43,7 @@ JSON persistence uses nlohmann/json (MIT); notice: LICENSES/nlohmann-json.txt.
 
 
 ## 2.1.0 equipment tools
-Random try-on, part customization, inventory acquisition, name matching and their tests are project code produced with substantial AI assistance. The archive contains no outfit meshes, textures, plugin records, generated user photos, or third-party item-menu implementation.
+Random try-on, part customization, inventory acquisition, name matching and their tests are project code produced with substantial AI assistance. The archive contains no third-party outfit meshes or textures, plugin records, generated user photos, or third-party item-menu implementation. This release adds its own original studio backdrop mesh and constant textures.
 
 ## Optional PNG Icon Injector standard assets
 
@@ -86,3 +86,12 @@ See WORLD-MODEL-RESEARCH.md for primary API and implementation references. The p
 `src/PhotoLighting.cpp`, `src/PhotoLighting.h` and `src/PhotoLightingLayout.h` are adapted from Screenshot Lighting Assistant, copyright (c) 2026 kota (@kotaSkyrim), GPL-3.0-or-later. The circular diagram and face-light controls originate from that project's UI.cpp and LightVisual.h. Original notices are retained; the full licence is `LICENSES/ScreenshotLightingAssistant-GPL-3.0.txt`.
 
 Source: <https://github.com/Kota-NoS/ScreenshotLightingAssistant>. Gallery adds master power and independent light selections, a game-thread settings bridge, capture synchronization and a movable face-light settings window. No standalone Screenshot Lighting Assistant DLL is bundled or required.
+
+## Integrated photo effects
+
+`src/PhotoEffects.cpp`, `src/PhotoEffectsUI.inc`, `src/PhotoEffectMotion.h` and `src/PhotoEffectSettings.h` adapt the same project's particle runtime, controls, presets and calculations. The particle meshes and textures also originate in Screenshot Lighting Assistant. Copyright (c) 2026 kota (@kotaSkyrim), GPL-3.0-or-later. See `LICENSES/ScreenshotLightingAssistant-GPL-3.0.txt` and the original asset generator source under `development-history/ScreenshotLightingAssistant-PhotoEffects` in the source archive. Gallery uses separate asset paths and particle names; its optional ParticleWind mappings apply only to the Gallery particle systems.
+
+
+## Original studio backdrop assets
+
+Meshes/OutfitGallery/StudioBackdrop*.nif and Textures/OutfitGallery/Backdrop/*.dds are original project assets under GPL-3.0. Their generating source is included in tools/backdrop_nif_builder. No Lotus Poser files were copied, modified or redistributed. The standalone development-only mesh generator uses nifly (ousnius and contributors), GPL-3.0, revision 5504832da8009248ff68a9d306973ee1ba61a0a4: https://github.com/ousnius/nifly. See the generator README for rebuilding. No nifly library or generator executable is included in the runtime or linked into OutfitGallery.dll.

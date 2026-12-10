@@ -19,3 +19,10 @@ Enable **Record detailed diagnostic log** in Gallery’s Options or **SKSE Menu 
 ## 詳細ログ
 
 Galleryのオプション、または **SKSE Menu Framework → Outfit Gallery → Photo presets** から詳細ログをONにできます。症状を再現し、再起動前に同じ回のOutfitGallery.log・skse64.log、SmoothCam使用中ならSmoothCam.logを保存してください。ログ場所ボタンも利用できます。診断は原因調査用で、自動修復機能ではありません。入力した文章そのものは記録しません。
+
+
+## My Precious...es - Multiple Rings SKSE
+
+Its extra rings use its own virtual finger assignments. Outfit Gallery 2.6.2 registers standard worn equipment, but does not capture/restore those extra-ring assignments. The ordinary ring remains supported. Separate cross-plugin integration would be needed; this release does not modify MyPreciouses.
+
+追加の指輪はMOD独自の仮想スロット管理のため、2.6.2ではその指別配置を登録・復元できません。通常の指輪は従来どおりです。MyPreciousesのDLLを変更するパッチは含みません。

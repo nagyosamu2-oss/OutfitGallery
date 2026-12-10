@@ -1,3 +1,84 @@
+# Outfit Gallery 2.6.2 — 2026-12-11
+
+## 2.6.1からの更新内容
+
+- 撮影エフェクトを追加しました。キラキラ・花びら・星・星2・落ち葉・白い羽・黒い羽・雪の結晶の8種類を選べます。
+- 「ゆっくり舞う」「上から舞い落ちる」「風に流れる」「吹き上がる」「対象の周囲を旋回」の動きプリセットと、詳細調整に対応します。雪の「ゆっくり舞う」は低速で下へ舞う設定です。
+- 密度・粒の大きさ・広がる範囲・不透明度・明るさ・上下位置、速度・流れ・浮遊感・ゆらぎ・ランダム感・表示時間・旋回方向を調整できます。
+- 粒サイズの初期値は1.30倍。「撮影エフェクトを使用」の右に「初期値に戻す」を用意しました。種類とON/OFFを維持して共通設定と選択中の動きプリセットを戻し、カスタムは「ゆっくり舞う」に戻します。
+- エフェクトの設定窓は暗い半透明で、開いたまま窓外の操作も可能です。起動ボタンは撮影照明→撮影背景の色ボタン列の右側にあります。
+- 保存写真へエフェクトを写せます。Gallery終了・ロード時に撤去し、新しいGalleryセッションではOFFで始まります。調整値はゲーム起動中のみ保持します。
+
+## Changes since 2.6.1
+
+- Added eight photo effects: Sparkles, Petals, Stars, Pop Stars, Autumn leaves, White feathers, Black feathers and Snow crystals.
+- Includes Gentle drift, Falling, Wind drift, Updraft and Orbit subject motion presets, plus custom motion controls. Gentle snow uses a slow downward drift.
+- Adjust density, particle size/spread/opacity/brightness/height, speed, vertical/horizontal drift, floatiness, sway, randomness, lifetime and orbit direction.
+- Default particle size is 1.30x. Reset effect settings beside Enable photo effects preserves the effect type and ON/OFF, resets common controls and reapplies the selected motion preset. Custom returns to Gentle drift.
+- The dark translucent, non-modal settings window is opened from Photo lighting → Studio backdrop, at the right of the colour buttons. The backdrop itself can remain OFF.
+- Effects are included in saved photos. They are removed on Gallery exit/load and start OFF in each new Gallery session. Adjustments are kept only for the current game process.
+
+## 導入・更新 / Updating
+
+Skyrimを終了し、ZIP全体を更新してください。専用エフェクトのNIF・テクスチャも必要です。既存の衣装、写真、INI、設定、Library.json、FollowerAutoAssignments.json、Translation.jsonなどは保持してください。MO2ではOverwrite・出力MOD・旧MOD内の保存データもご確認ください。ニューゲームや衣装の再登録は不要です。
+
+Exit Skyrim and update the full ZIP, including effect meshes and textures. Keep existing outfits, photos, INI, settings, library, follower assignments and translations, including data in MO2 Overwrite/output mods or older mod folders. No new game or outfit re-registration is needed.
+
+## 操作と補足 / Usage notes
+
+電球→撮影背景を展開→「撮影エフェクト」→「撮影エフェクトを使用」。エフェクトは背景がOFFでも使用できます。窓のXは設定窓だけを閉じます。エフェクトを止めるには使用チェックをOFFにするかGalleryを閉じます。
+
+種類・旋回・表示時間を変えた直後など、粒の出現を待つ必要があります。一時停止中に新しい粒が出ない場合は解除してから撮影してください。待機中の案内を表示します。
+
+Bulb → expand Studio backdrop → Photo effects → Enable photo effects. Effects do not require the backdrop to be ON. The window X closes only its controls; disable the checkbox or close Gallery to stop the effect. After changing effect type, orbit or lifetime, particles may need time to appear. Resume a paused scene before capture if prompted.
+
+Screenshot Lighting Assistant本体は不要です。素材はGallery専用パスで同梱しています。既存の4色背景・照明・着替え編集などは引き継ぎます。素材とコードの出典・ライセンスはTHIRD_PARTY.md、LICENSESと対応ソースをご覧ください。
+
+Screenshot Lighting Assistant is not required. Assets use Gallery-specific paths. Existing backdrop, lighting and outfit features are retained. Credits, licences and matching source details are in THIRD_PARTY.md and LICENSES.
+
+
+---
+
+# Outfit Gallery 2.6.1 — 2026-12-10
+
+## 2.6.0からの更新内容
+
+- 撮影照明パネルへ、人物の背後に置く4色の撮影背景を追加しました。グレー・黒・白・ピンクから選択でき、床の表示、大きさ、背後の距離、左右、床の高さを調整できます。
+- 背景の壁と床は曲面でつながる自作モデルです。背景ON/OFF、Gallery終了や対象・セル変更で撤去します。新しくGalleryを開いたときはOFFです。
+- 撮影照明パネルを整理。円形図を小さくし、フェイスライト切替時も強さ・色の位置を固定しました。微調整の説明を右側へ移し、背景の説明は表示チェックのツールチップへまとめました。
+- 撮影照明の見出しに帯と閉じるXを追加。背景の設定欄は初期状態で展開します。照明パネルだけを閉じた場合、照明と背景は維持します。
+- 照明パネル内で写真を保存した後も、着替え編集と同じ一時画像を約2.5秒表示します。
+- 着替え編集の「モデル画像」ON/OFFを保存し、ゲーム再起動後も維持します。着替え編集中は上部ボタンを選択色で表示します。
+- 未設定時のモデル画像列数を6列に変更しました。保存済みの列数は維持し、装備名の初期値は従来どおり2行です。
+
+## Changes since 2.6.0
+
+- Added a temporary studio backdrop and floor in Grey, Black, White and Pink. Adjust size, distance behind the subject, horizontal placement and floor height; the flat floor can be hidden separately.
+- Original curved wall/floor model, using ordinary game lighting and depth. The backdrop is removed when switched off, when Gallery closes or when the target/scene changes. Each new Gallery session starts with it OFF.
+- Compacted the photo-lighting panel: smaller direction ring, stable strength/colour positions when toggling face light, position-pad instructions beside the controls, and backdrop help in the checkbox tooltip.
+- Added a header band and X close button. Backdrop controls default expanded. Closing only the lighting panel keeps lights and backdrop active.
+- Saves from the lighting panel now show the existing brief captured-photo feedback for about 2.5 seconds.
+- Remember the outfit editor's Model images ON/OFF preference across game restarts. Highlight the top Edit outfit button while the editor is open.
+- New/unset model-image preferences default to six columns. Existing saved columns are retained; names still default to two lines.
+
+## 更新 / Updating
+
+Skyrimを終了してZIP全体を更新してください。背景のNIFとテクスチャも必要です。既存の衣装、写真、INI、StudioSettings.json、Library.json、FollowerAutoAssignments.json、Translation.jsonなどは保持してください。MO2ではOverwriteや出力MOD、旧MOD内の保存データもご確認ください。ニューゲームや衣装の再登録は不要です。
+
+Exit Skyrim and update the entire ZIP, including backdrop meshes and textures. Keep existing outfits, photos, INI, settings, library, follower assignments and translations. With MO2, preserve user data in Overwrite/output mods or an older mod folder. No new game or outfit re-registration is needed.
+
+## 撮影背景 / Studio backdrop
+
+電球ボタン→撮影照明→撮影背景→「撮影背景を表示」。色や明るさは環境光・天候・露出・描画MODで変わります。壁や元の地面に隠れる場合は配置を調整してください。床に当たり判定はありません。背景の配置・色はセーブやファイルへ保存しません。
+
+Bulb button → Photo lighting → Studio backdrop → Show backdrop. Colours depend on lighting, weather, exposure and rendering mods. Existing walls/ground can occlude it; adjust placement as needed. The floor has no collision. Backdrop placement/colour are session-only.
+
+既存のカメラ互換性・対応ランタイム・操作の詳細はREADMEとCOMPATIBILITY.mdをご参照ください。
+See README and COMPATIBILITY.md for existing camera compatibility notes, accepted runtimes and controls.
+
+
+---
+
 # Changelog
 
 ## 2.6.0 — 2026-12-08
