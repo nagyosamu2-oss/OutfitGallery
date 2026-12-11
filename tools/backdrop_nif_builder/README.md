@@ -1,5 +1,10 @@
 # Original studio backdrop asset builder
 
+`create_stone_floor` builds the original collision-free floor plane used with the
+Whiterun wall. Run `create_stone_floor.exe Meshes/OutfitGallery/StudioStoneFloor.nif`.
+It references the game's WRStoneFloor01 diffuse/normal textures; those Bethesda
+textures are not redistributed. The generator uses the same nifly dependency.
+
 The backdrop models and constant textures are original Outfit Gallery assets,
 provided under the project's GPL-3.0 license. No Lotus Poser geometry, textures,
 animation or plugin records are copied or required.

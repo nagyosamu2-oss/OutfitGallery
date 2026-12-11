@@ -1,37 +1,41 @@
-# Outfit Gallery 2.6.2 — 2026-12-11
+# Outfit Gallery 2.6.4 — 2026-12-11
 
-## 2.6.1からの更新内容
+## 日本語
 
-- 撮影エフェクトを追加しました。キラキラ・花びら・星・星2・落ち葉・白い羽・黒い羽・雪の結晶の8種類を選べます。
-- 「ゆっくり舞う」「上から舞い落ちる」「風に流れる」「吹き上がる」「対象の周囲を旋回」の動きプリセットと、詳細調整に対応します。雪の「ゆっくり舞う」は低速で下へ舞う設定です。
-- 密度・粒の大きさ・広がる範囲・不透明度・明るさ・上下位置、速度・流れ・浮遊感・ゆらぎ・ランダム感・表示時間・旋回方向を調整できます。
-- 粒サイズの初期値は1.30倍。「撮影エフェクトを使用」の右に「初期値に戻す」を用意しました。種類とON/OFFを維持して共通設定と選択中の動きプリセットを戻し、カスタムは「ゆっくり舞う」に戻します。
-- エフェクトの設定窓は暗い半透明で、開いたまま窓外の操作も可能です。起動ボタンは撮影照明→撮影背景の色ボタン列の右側にあります。
-- 保存写真へエフェクトを写せます。Gallery終了・ロード時に撤去し、新しいGalleryセッションではOFFで始まります。調整値はゲーム起動中のみ保持します。
+- 撮影背景に「石壁」を追加。ホワイトランの城壁と石畳を組み合わせ、鎧などに合う背景として使用できます。床は個別に表示を切り替えられます。
+- 既存のグレー・黒・白・ピンクに加え、カラーピッカー／RGB入力による背景色のカスタムに対応しました。背景の壁と床を同じ色にできます。
+- 「フェイスライト」の右に独立した「背景ライト」を追加。背景オブジェクトを表示せず、ゲーム中の壁などを照らす用途にも使用できます。
+- 背景ライトは移動できる小窓で、強さ（最大6.0）・広がり・左右・高さを調整できます。「白・暖色・青・カスタム」、下から／中央を照らす2つのプリセットとリセットを用意しました。カスタム編集は現在のライト色を引き継ぎます。
+- 小窓の余白を詰め、背景ライトの入口を照明の列へ整理しました。Gallery終了・ロードや対象変更時には一時的な背景・ライトを撤去します。
+- 2.6.3のCinematic DoF Standaloneとの任意連携を維持。プレビュー中の選択人物を公開し、Gallery終了時に一時対象を解除します。連携はCinematic DoF Standalone 1.0.16で導入されました。DoF本体はGalleryの必須条件ではありません。
 
-## Changes since 2.6.1
+背景と背景ライトの数値・カスタム色はゲーム起動中に保持し、ゲーム再起動後は既定値へ戻ります。Galleryを開き直す時は両方OFFから開始します。背景のON/OFFはライトのON/OFFに影響しません。
 
-- Added eight photo effects: Sparkles, Petals, Stars, Pop Stars, Autumn leaves, White feathers, Black feathers and Snow crystals.
-- Includes Gentle drift, Falling, Wind drift, Updraft and Orbit subject motion presets, plus custom motion controls. Gentle snow uses a slow downward drift.
-- Adjust density, particle size/spread/opacity/brightness/height, speed, vertical/horizontal drift, floatiness, sway, randomness, lifetime and orbit direction.
-- Default particle size is 1.30x. Reset effect settings beside Enable photo effects preserves the effect type and ON/OFF, resets common controls and reapplies the selected motion preset. Custom returns to Gentle drift.
-- The dark translucent, non-modal settings window is opened from Photo lighting → Studio backdrop, at the right of the colour buttons. The backdrop itself can remain OFF.
-- Effects are included in saved photos. They are removed on Gallery exit/load and start OFF in each new Gallery session. Adjustments are kept only for the current game process.
+## English
 
-## 導入・更新 / Updating
+- Added a stone-wall backdrop with Whiterun cobblestone flooring, suitable for armour and Skyrim-themed portraits. The floor can be toggled separately.
+- Added custom backdrop colours using a colour picker and RGB input, alongside Grey, Black, White and Pink. The studio wall and floor share the chosen colour.
+- Added an independent Backdrop light beside Face light. It also works without a backdrop object, allowing existing walls and scenery to be lit.
+- The movable non-modal window provides strength (up to 6.0), spread, horizontal position and height; White, Warm, Blue and Custom colours; two lighting presets and Reset. Custom starts from the current light colour.
+- Reduced unused window space and grouped the launcher with the other lighting controls. Temporary backgrounds and lights are removed on Gallery exit, load or target/scene changes.
+- Preserved 2.6.3's optional Cinematic DoF Standalone integration: publish the selected preview actor and clear the temporary target on close. This integration was introduced with Cinematic DoF Standalone 1.0.16. DoF is not required to use Gallery.
 
-Skyrimを終了し、ZIP全体を更新してください。専用エフェクトのNIF・テクスチャも必要です。既存の衣装、写真、INI、設定、Library.json、FollowerAutoAssignments.json、Translation.jsonなどは保持してください。MO2ではOverwrite・出力MOD・旧MOD内の保存データもご確認ください。ニューゲームや衣装の再登録は不要です。
+Backdrop/light values and custom colours are retained during the game process, not across game restarts. New Gallery sessions begin with both OFF. Their ON/OFF switches are independent.
 
-Exit Skyrim and update the full ZIP, including effect meshes and textures. Keep existing outfits, photos, INI, settings, library, follower assignments and translations, including data in MO2 Overwrite/output mods or older mod folders. No new game or outfit re-registration is needed.
+## 更新 / Installation
 
-## 操作と補足 / Usage notes
+Skyrimを終了して更新してください。通常の配布ZIPは一式、Update ZIPは個人用INIを上書きしないよう既定INIを省いた更新用です。写真・装備・個人設定を削除する必要はありません。試作版を使っていた場合は、そのDLLが正式版を上書きしないよう優先順位を確認してください。
 
-電球→撮影背景を展開→「撮影エフェクト」→「撮影エフェクトを使用」。エフェクトは背景がOFFでも使用できます。窓のXは設定窓だけを閉じます。エフェクトを止めるには使用チェックをOFFにするかGalleryを閉じます。
+Exit Skyrim before updating. The main ZIP is a complete installation; the Update ZIP omits the default INI to preserve custom configuration. Existing photos, outfits and personal settings are retained. Ensure older trial DLLs do not override this version.
 
-種類・旋回・表示時間を変えた直後など、粒の出現を待つ必要があります。一時停止中に新しい粒が出ない場合は解除してから撮影してください。待機中の案内を表示します。
+## 素材 / Assets
 
-Bulb → expand Studio backdrop → Photo effects → Enable photo effects. Effects do not require the backdrop to be ON. The window X closes only its controls; disable the checkbox or close Gallery to stop the effect. After changing effect type, orbit or lifetime, particles may need time to appear. Resume a paused scene before capture if prompted.
+石壁・石畳はゲーム内素材を参照し、BethesdaのNIF・DDSの複製は同梱していません。石畳用の平面と単色背景は独自モデルです。テクスチャ置換・環境光・描画設定によって見え方は変わります。
 
-Screenshot Lighting Assistant本体は不要です。素材はGallery専用パスで同梱しています。既存の4色背景・照明・着替え編集などは引き継ぎます。素材とコードの出典・ライセンスはTHIRD_PARTY.md、LICENSESと対応ソースをご覧ください。
+The stone wall and cobblestone textures are referenced from the installed game; Bethesda meshes/textures are not redistributed. The floor plane and studio backdrops are original assets. Replacers and rendering/lighting settings affect appearance.
 
-Screenshot Lighting Assistant is not required. Assets use Gallery-specific paths. Existing backdrop, lighting and outfit features are retained. Credits, licences and matching source details are in THIRD_PARTY.md and LICENSES.
+## 検証 / Validation
+
+実機確認済みstonefloor-test1が基準です。公開版の製品コードはmain.cppの版表記のみ変更。104件の選択自動テスト、DoF公開API・DLL情報・素材とソースの一致・配布ZIPを検証します。正式版ラベルで再ビルドしたDLL自体は実機未起動です。全対応ランタイムや環境での網羅的検証は行っていません。
+
+Based on the user-confirmed stonefloor-test1. Production code differs only in main.cpp version labels. Validation covers 104 selected tests, the DoF export and DLL metadata, source/asset parity and archives. The rebuilt public-labelled DLL has not been independently launched in-game; all supported runtimes/modlists are not exhaustively tested.

@@ -1208,6 +1208,19 @@
     "[Listed] ": "[Listed] ",
     "[Locked] ": "[Locked] ",
     "[Selected slots]": "[Selected slots]",
-    "[Worn] ": "[Worn] "
+    "[Worn] ": "[Worn] ",
+    "Stone wall": "Stone wall",
+    "Uses the Whiterun city wall. Installed mesh and texture replacers also apply.": "Uses the Whiterun city wall. Installed mesh and texture replacers also apply.",
+    "Backdrop light": "Backdrop light",
+    "Backdrop light strength": "Backdrop light strength",
+    "Backdrop light spread": "Backdrop light spread",
+    "Backdrop light horizontal": "Backdrop light horizontal",
+    "Backdrop light height": "Backdrop light height",
+    "Reset backdrop light": "Reset backdrop light",
+    "Backdrop light unavailable. Enable it again to retry.": "Backdrop light unavailable. Enable it again to retry.",
+    "Presets": "Presets",
+    "Light from below": "Light from below",
+    "Light the centre": "Light the centre",
+    "Blue light": "Blue light"
   }
 }

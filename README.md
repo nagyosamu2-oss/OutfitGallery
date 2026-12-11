@@ -1,4 +1,13 @@
-# Outfit Gallery 2.6.2
+# Outfit Gallery 2.6.4
+
+## Changes since 2.6.3
+
+Stone-wall backdrop with cobblestone flooring, custom studio colours and independent coloured backdrop lighting with two presets. Optional Cinematic DoF preview focus integration is preserved. See [RELEASE-NOTES.md](RELEASE-NOTES.md).
+
+## Changes since 2.6.2
+
+Optional Cinematic DoF 1.0.16 preview focus integration. See RELEASE-NOTES.md.
+
 
 ## Changes since 2.6.1
 
@@ -67,7 +76,14 @@ New Gallery sessions start OFF, while numerical adjustments remain during the cu
 
 ## Studio backdrop
 
-Open the bulb panel and enable Show backdrop. Choose Grey, Black, White or Pink, adjust placement/size and toggle the flat floor. Controls default expanded. Closing the lighting panel keeps it active; switching it OFF, closing Gallery or a scene/target change removes it. New Gallery sessions start OFF. Settings are session-only, with no actor movement, plugin records or save references; the floor has no collision. The original model has a curved wall/floor join. Ordinary scene lighting/depth applies, so weather/exposure changes its colour and nearby world geometry can hide it. See the checkbox tooltip for placement help.
+Open the bulb panel and enable Show backdrop. Choose Grey, Black, White, Pink, Stone wall or Custom. The custom swatch opens a colour picker/RGB controls. Stone wall uses a game-provided Whiterun wall and an original plane referencing the game's cobblestone texture. Show backdrop floor toggles the floor; size, distance, horizontal position and floor height adjust placement. All surfaces are visual-only, without collision. Close Gallery or change target/scene to remove them. Values persist during the game process; new Gallery sessions start OFF.
+
+### Backdrop light
+
+Enable Backdrop light to the right of Face light. Its movable window controls strength (0–6), spread, horizontal position and height, with White/Warm/Blue/Custom colours. Custom starts from the current colour. Preset 1 lights from below (2.30 strength, 2.70m spread, 0.50m height); Preset 2 lights the centre (2.40, 1.80m, 1.20m). Presets preserve colour; Reset restores the light's defaults while preserving ON/OFF and the background configuration.
+
+Backdrop and light are independent; the light works on existing scenery with Show backdrop OFF, without loading a background model. Placement still uses the backdrop distance/horizontal/floor-height frame, so toggling the backdrop does not move the light. Closing the light window stops only that light. Closing the main lighting panel hides the controls while keeping the effect active. Gallery exit/load/scene changes remove owned lights and geometry. Broad or nearby lighting can also reach the subject and surroundings.
+
 
 The lighting panel has a header X and compact layout. Saving while it is open briefly displays the saved photo for about 2.5 seconds.
 

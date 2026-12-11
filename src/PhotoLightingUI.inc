@@ -31,6 +31,7 @@ void RenderPhotoLightingPanel() {
     const float checkGap=UI::GetStyle()->ItemSpacing.x*3.f;
     UI::SameLine(0,checkGap);changed|=UI::Checkbox(Label("Main light"),&settings.mainEnabled);
     UI::SameLine(0,checkGap);changed|=UI::Checkbox(Label("Face light"),&settings.faceEnabled);
+    UI::SameLine(0,checkGap);RenderBackdropLightToggle();
     PhotoLighting::Layout::FaceLabels faceLabels;
     faceLabels.launcher=Tr("Face light settings");faceLabels.title=Tr("Face light (no shadows)");
     faceLabels.color=Tr("Face light colour");faceLabels.custom=Tr("Custom colour");

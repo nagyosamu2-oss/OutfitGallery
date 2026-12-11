@@ -2,6 +2,23 @@
 #include <set>
 #include <string>
 namespace Gallery::Translation { inline const std::set<std::string>& Keys() { static const std::set<std::string> keys{
+"Presets",
+"Light from below",
+"Light the centre",
+"Blue light",
+
+"Backdrop light",
+"Backdrop light strength",
+"Backdrop light spread",
+"Backdrop light horizontal",
+"Backdrop light height",
+"Reset backdrop light",
+"Backdrop light unavailable. Enable it again to retry.",
+
+"Stone wall",
+"Uses the Whiterun city wall. Installed mesh and texture replacers also apply.",
+"Custom colour",
+
 "Reset effect settings",
 "Keep the effect type and ON/OFF state; reset common controls and the selected motion preset. Custom returns to Gentle drift.",
 

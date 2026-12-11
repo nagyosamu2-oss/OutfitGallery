@@ -1,4 +1,4 @@
-# Outfit Gallery 2.6.0 — Camera compatibility
+# Outfit Gallery 2.6.4 — Camera compatibility
 
 ## Camera compatibility
 
@@ -26,3 +26,9 @@ Galleryのオプション、または **SKSE Menu Framework → Outfit Gallery �
 Its extra rings use its own virtual finger assignments. Outfit Gallery 2.6.2 registers standard worn equipment, but does not capture/restore those extra-ring assignments. The ordinary ring remains supported. Separate cross-plugin integration would be needed; this release does not modify MyPreciouses.
 
 追加の指輪はMOD独自の仮想スロット管理のため、2.6.2ではその指別配置を登録・復元できません。通常の指輪は従来どおりです。MyPreciousesのDLLを変更するパッチは含みません。
+
+## Optional Cinematic DoF integration
+
+Retains 2.6.3's OutfitGallery_GetPreviewTargetV1 API. A compatible Cinematic DoF Standalone reads the selected preview actor (integration introduced in 1.0.16). No DoF dependency is added to Gallery; without a consumer, Gallery works normally. Closing Gallery clears the temporary actor. Original DoF presets are not edited.
+
+Stone wall/floor appearance follows game asset replacements. The original stone floor plane uses WRStoneFloor01 diffuse/normal textures; these are not bundled. Studio and backdrop lights remain temporary and visual-only.

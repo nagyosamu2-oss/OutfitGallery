@@ -1,3 +1,4 @@
+#include "PreviewFocus.h"
 #include "ClothingConfirmHold.h"
 #include "ClothingModelNavigation.h"
 #include "ClothingPanelAccess.h"
@@ -110,7 +111,7 @@
 
 using namespace REL::literals;
 SKSEPluginInfo(
-    .Version = "2.6.2.0"_v,
+    .Version = "2.6.4.0"_v,
     .Name = "OutfitGallery",
     .Author = "Outfit Gallery contributors",
     // SKSE's final component is the store identifier: GOG is 1, not 0.
@@ -430,6 +431,7 @@ void Release() {
 void ResetClothingEditorRequests();
 void MaintainSharedFollowerAssignments(std::uint64_t,bool);
 void Close() {
+    PreviewFocus::Clear();
     LogStudioCamera("close-begin");
     LogStudioInputAggregate("close");
     if(DetailEnabled())studioInputDiagnostics.Reset();
@@ -661,6 +663,7 @@ void Open() {
     photoLighting.Begin();photoBackdrop.Begin();
     photoEffects.Begin();
     active = true;
+    PreviewFocus::Set(studioActorID.load());
     ResetGalleryPadInput("open");
     ++studioOpenSerial;
     window->IsOpen = true;
@@ -1876,6 +1879,7 @@ void __stdcall RenderStudio() {
         }
     }
     RenderPhotoEffectWindow();
+    RenderBackdropLightWindow();
     galleryToolbar.popupOpen=UI::IsPopupOpen(nullptr,UI::ImGuiPopupFlags_AnyPopupId);
     if(!opened)command=2;
     else if(UI::IsKeyPressed(UI::ImGuiKey_Escape,false) && !clothingEditorInput)command=2;
@@ -1884,7 +1888,7 @@ void __stdcall RenderStudio() {
 void __stdcall RenderSettings() {
     ProcessCapturedHotkey();
     RenderHotkeys();
-    UI::TextUnformatted("Outfit Gallery 2.6.2");
+    UI::TextUnformatted("Outfit Gallery 2.6.4");
     UI::TextWrapped(Tr("Close this menu and press the configured hotkey (default F8) while standing in a safe open area."));
     UI::TextUnformatted(Tr("F9 in the studio saves a photo and equipment. Click a preset photo to apply."));
     UI::Text(Tr("SmoothCam API: %s / TDM API: %s"), smooth ? "ready" : "not available", tdm ? "ready" : "not available");
@@ -2151,9 +2155,9 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     spdlog::set_default_logger(logger);
     spdlog::set_level(spdlog::level::info);
     spdlog::flush_on(spdlog::level::info);
-    SKSE::log::info("OutfitGallery release=2.6.2; integrated photo effects");
+    SKSE::log::info("OutfitGallery release=2.6.4; Cinematic DoF preview focus integration");
     const auto dllVersion=SKSEPlugin_Version.GetVersion();
-    SKSE::log::info("OutfitGallery DLL metadata={}.{}.{}.{} (release 2.6.2)",dllVersion[0],dllVersion[1],dllVersion[2],dllVersion[3]);
+    SKSE::log::info("OutfitGallery DLL metadata={}.{}.{}.{} (release 2.6.3)",dllVersion[0],dllVersion[1],dllVersion[2],dllVersion[3]);
     const auto runtime=skse->RuntimeVersion();
     const auto supported=SKSEPlugin_Version.GetRuntimeCompatibility().GetCompatibleRuntimeVersions();
     if(std::none_of(supported.begin(),supported.end(),[&](const auto& version){return static_cast<REL::Version>(version)==runtime;})) {
@@ -2168,7 +2172,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     Gallery::saveHotkey = GetPrivateProfileIntW(L"Input", L"SaveHotkey", 67, ini.c_str());
     Gallery::captureKeys[0]=Gallery::saveHotkey;
     Gallery::gamepadHotkey = GetPrivateProfileIntW(L"Input", L"GamepadHotkey", 32, ini.c_str());
-    SKSE::log::info("OutfitGallery 2.6.2 (CommonLib 10.1.0); runtime {}; key={}", runtime.string(), Gallery::hotkey.load());
+    SKSE::log::info("OutfitGallery 2.6.3 (CommonLib 10.1.0); runtime {}; key={}", runtime.string(), Gallery::hotkey.load());
     return SKSE::GetMessagingInterface()->RegisterListener(Gallery::Message);
 }
 
@@ -2181,3 +2185,9 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
 
 
 
+
+// Versioned, lock-free export queried by Cinematic DoF when both mods are loaded.
+extern "C" __declspec(dllexport) std::uint32_t OutfitGallery_GetPreviewTargetV1() noexcept
+{
+    return Gallery::PreviewFocus::Get();
+}
