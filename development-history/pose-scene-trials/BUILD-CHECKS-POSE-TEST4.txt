@@ -1,0 +1,12 @@
+Outfit Gallery 2.6.4 pose-test4 / DLL metadata 2.6.4.4
+Release build succeeded; 107 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+One-step registration detects a unique supported live pose, captures its example PNG and commits metadata only after photo success. No pre-detection or name entry is required.
+Photo cards show images only. Hover/context popup exposes names/details, context retake replaces the old standalone photo button, upper-right X confirms deletion. One image hit target dispatches either replay or delete, never both.
+Tests cover unique/empty/ambiguous/duplicate registration, new-photo commit and retake, unchanged input on rejection, schema1 backward compatibility, generated basename validation and close-region hit boundaries. Existing WARP PNG crop/colors/SRV aspect tests pass.
+User confirmed test3 functions. Test4 one-step registration, popup and overlay changes remain UNTESTED IN GAME.
+Capture.cpp/Capture.h/PhotoPause.h and PreviewFocus.h are byte unchanged from test3. DoF Set/Clear lifecycle and C ABI export preserved.
+No OAR code, headers, API or DLL incorporated. Arbitrary idle/weapon HKX replay remains deferred. Existing generated basic pose events are used.
+Public 2.6.4 and test1/test2/test3 ZIPs unchanged. Assets and third_party unchanged. No personal settings, PosePresets.json, pose PNGs or animation mod assets included.
+No MO2 deployment, git update or external publish.
+DLL SHA256: 910318D67BDDCB6D8DB5808CB3629CE4FC37C88BC92727C50149BB66626FA941
+Translation keys: 1282

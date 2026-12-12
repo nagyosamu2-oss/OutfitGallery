@@ -4,7 +4,7 @@ void RenderPhotoLightingButton(float side) {
     if(opened)UI::PushStyleColor(UI::ImGuiCol_Button,{.55f,.43f,.19f,1.f});
     if(UI::Button("##photoLighting",{side,side})) {
         showPhotoLighting=!opened;
-        if(!opened)photoLighting.EnableLighting();
+        if(!opened){showPosePresets=false;photoLighting.EnableLighting();}
     }
     if(opened)UI::PopStyleColor();
     const auto a=UI::GetItemRectMin();auto* draw=UI::GetWindowDrawList();

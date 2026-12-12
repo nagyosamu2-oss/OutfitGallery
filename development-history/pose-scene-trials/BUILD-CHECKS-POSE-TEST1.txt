@@ -1,0 +1,11 @@
+Outfit Gallery 2.6.4 pose-test1 / DLL metadata 2.6.4.1
+Release build succeeded; 105 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+Installed FNIS source-data parser checks: GomaPeroPoses 834 basic entries, GSPoser 520 basic entries; path/event ambiguity checks and reference JSON round trips passed.
+Native graph capture, NotifyAnimationGraph playback, pause handoff, actor cleanup and UI game behavior remain UNTESTED IN GAME.
+No OAR code, headers, API or DLL incorporated; independent Gallery implementation using CommonLib declared types/functions and installed FNIS data references.
+No original pose HKX, third-party FNIS lists or behavior assets redistributed.
+DoF PreviewFocus.h byte unchanged; Set/Clear lifecycle and C ABI export preserved.
+Baseline 2.6.4 runtime ZIP, source ZIP and original source unchanged. Existing meshes/textures/third_party byte unchanged.
+No personal settings, PosePresets.json or logs included in archives. No MO2 deployment, git update or external publish.
+DLL SHA256: 121B5328449500E65F217638B8485413EC9F1656AA9FDCD4E842AB7E05DADB25
+Translation keys: 1252

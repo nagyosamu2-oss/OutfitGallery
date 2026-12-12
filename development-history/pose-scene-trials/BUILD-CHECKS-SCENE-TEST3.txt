@@ -1,0 +1,10 @@
+Outfit Gallery 2.6.4 scene-test3 / DLL metadata 2.6.4.13
+Release build succeeded; 114 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+Preset recall now activates the setting represented by its stored payload. Light-only recall enables light only. Combined backdrop/light recall enables both. Legacy backdrop-only recall enables backdrop and preserves the current light, without inventing light data from the UI carrier. Empty slots remain no-ops.
+No saved schema/path changes: existing 6-slot light and 9-slot combined/legacy preset banks remain usable without re-registration.
+Pure tests cover auto activation from OFF, light-only isolation and legacy missing-light behavior through the UI carrier. Real ImGui test recalls combined slot9 while both toggles are OFF, checks empty slot8 does not activate anything, and recalls again with identical values but both OFF.
+User confirmed previous preset save/recall and persistence after restarting. This trial's automatic activation is UNTESTED IN GAME.
+Only ScenePresets Apply behavior, version and tests/docs changed. Pose playback/UI/help, native scene creation, DoF ABI/Set/Clear and MISL ownership remain unchanged from scene-test2.
+Public 2.6.4 and all prior pose/MISL/scene ZIPs unchanged. No user data/presets/photos bundled. No MO2 deployment, git update or external publish.
+DLL SHA256: D2D621BECF054783B7D82F97090EDCFAC5A9ACAB975A9963FA1DE7E26D84CA77
+Translation keys: 1309

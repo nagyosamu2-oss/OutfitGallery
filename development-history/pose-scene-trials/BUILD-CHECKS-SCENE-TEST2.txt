@@ -1,0 +1,11 @@
+Outfit Gallery 2.6.4 scene-test2 / DLL metadata 2.6.4.12
+Release build succeeded; 114 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+Backdrop preset bank expanded to 9 slots and includes optional captured backdrop-light slider/tint data. New captures restore backdrop and light values together, retaining live enabled flags. Separate 6-slot light bank unchanged.
+Legacy 7-slot schema1 names and background settings are read without file mutation, expanding with two empty slots. Legacy slots lack captured light data and preserve current light until explicitly re-registered. Writes use schema2/9 slots and retain absent light on legacy entries.
+Pose guide uses sticky notice state: opening shows the guide; first action hides it regardless of subsequent message cycles. Header question button opens independent help popup. Fresh result/error messages remain visible.
+Persistence tests extended for combined values, enabled preservation, seven-to-nine migration, names, absent light, read-only migration and schema2 disk roundtrip. Real ImGui scene test saves/recalls slot9 including altered light. Real pose UI test checks initial help, hidden help after repeated message cycles, question popup, close and reopen. New PoseGuideStaysHiddenAfterAction regression test passes.
+New scene recall and help behavior are UNTESTED IN GAME. Native pose playback, gate/ownership/pause and MISL compatibility remain unchanged.
+DoF ABI/Set/Clear, native scene implementation, assets and third_party preserved. No personal settings or preset bank files bundled. Public 2.6.4 and all prior pose/MISL/scene trial ZIPs unchanged.
+No MO2 deployment, git update or external publish.
+DLL SHA256: 254DB2CA1C77172504EB336602CBD17FBF8E4FBCE3BC8ADD79E960873FB0BCAF
+Translation keys: 1309

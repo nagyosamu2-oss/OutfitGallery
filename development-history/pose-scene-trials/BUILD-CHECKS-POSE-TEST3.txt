@@ -1,0 +1,12 @@
+Outfit Gallery 2.6.4 pose-test3 / DLL metadata 2.6.4.3
+Release build succeeded; 107 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+Added optional photo metadata with schema1 backward reading, strict generated-photo basename validation and shared-reference identity checks. Stop verification distinguishes success/wait/timeout.
+Software D3D11 WARP capture test checks actual PNG crop/colors and real SRV aspect extraction used by the pose photo cards.
+Image cards, pose-only capture transaction, retake/delete cleanup, pause handoff and runtime stop confirmation remain UNTESTED IN GAME.
+Test1 basic GomaPeroPoses registration/playback confirmed for 3GOM8 and 3GOM34; test2 replacement path discovery also confirmed by user screenshots.
+No OAR code, headers, API or DLL incorporated. Arbitrary idle/weapon HKX replay remains unimplemented and deferred. Existing generated basic pose events are used.
+DoF PreviewFocus.h byte unchanged; Set/Clear lifecycle and C ABI export preserved.
+Public 2.6.4 and test1/test2 ZIPs unchanged. Existing meshes/textures/third_party unchanged. Pose example PNGs are kept separate from outfit presets.
+No personal settings, PosePresets.json, pose example photos or animation mod assets included. No MO2 deployment, git update or external publish.
+DLL SHA256: 05A49517D45B0180D3653C14B862DF9E6824BACBF74E33F1279CBE3D35821D8C
+Translation keys: 1275

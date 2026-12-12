@@ -1,3 +1,4 @@
+#include "BackdropPresetUI.inc"
 // UI only; changes take effect through the existing game-thread camera tick.
 void RenderBackdropLightToggle(){
     auto snapshot=photoBackdrop.Read();auto settings=snapshot.settings;
@@ -59,6 +60,8 @@ void RenderPhotoBackdropControls() {
     changed|=UI::SliderFloat(EquipmentText("床の高さ（m）","Floor height (m)"),&settings.height,-1.f,1.f,"%.2f");
     UI::PopItemWidth();
     if(UI::Button(EquipmentText("背景位置をリセット","Reset backdrop placement"))){PhotoBackdrop::ResetPlacement(settings);changed=true;}
+    auto backdropPreset=ScenePresets::CaptureBackdrop(settings);
+    if(RenderScenePresetRow(backdropPresets,ScenePresets::BackdropFile,"backdropPreset",backdropPreset)){ScenePresets::Apply(settings,backdropPreset);changed=true;}
     if(snapshot.status!=PhotoBackdrop::Status::Off && snapshot.status!=PhotoBackdrop::Status::Updated)
         UI::TextWrapped("%s",snapshot.status==PhotoBackdrop::Status::LightUnavailable?EquipmentText("背景ライトを作成できませんでした。再度ONにしてください。","Backdrop light unavailable. Enable it again to retry."):
             snapshot.status==PhotoBackdrop::Status::ModelUnavailable?EquipmentText("背景モデルを読み込めません。NIFとテクスチャを含む試験版全体を導入してください。","Backdrop model unavailable. Install the full trial including its mesh and textures."):
@@ -70,7 +73,7 @@ void RenderBackdropLightWindow(){
     auto snapshot=photoBackdrop.Read();auto settings=snapshot.settings;
     if(!settings.light.enabled)return;
     const auto display=UI::GetIO()->DisplaySize;
-    const float width=std::min(UI::GetFontSize()*18.f,display.x*.8f);
+    const float width=std::min(std::max(UI::GetFontSize()*18.f,ScenePresetRowWidth(EquipmentText("初期値に戻す","Reset backdrop light"),6)),display.x*.8f);
     UI::SetNextWindowPos({std::max(0.f,std::min(display.x*.25f,display.x-width)),display.y*.33f},UI::ImGuiCond_FirstUseEver);
     UI::SetNextWindowSizeConstraints({width,0},{std::max(width,display.x*.8f),display.y*.9f});
     UI::PushStyleColor(UI::ImGuiCol_WindowBg,{.035f,.04f,.05f,1.f});UI::SetNextWindowBgAlpha(.90f);
@@ -86,17 +89,6 @@ void RenderBackdropLightWindow(){
         changed|=slider(EquipmentText("広がり","Backdrop light spread"),settings.light.range,.45f,3.f,"%.2f m");
         changed|=slider(EquipmentText("左右","Backdrop light horizontal"),settings.light.horizontal,-2.f,2.f,"%+.2f m");
         changed|=slider(EquipmentText("高さ","Backdrop light height"),settings.light.height,0.f,3.f,"%.2f m");
-        if(UI::Button(EquipmentText("初期値に戻す","Reset backdrop light"))){PhotoBackdrop::ResetLight(settings.light);changed=true;}
-        UI::SameLine();UI::TextUnformatted(EquipmentText("プリセット","Presets"));
-        for(unsigned index:{1u,2u}){
-            UI::SameLine();const bool selected=PhotoBackdrop::MatchesLightPreset(settings.light,index);
-            if(selected)UI::PushStyleColor(UI::ImGuiCol_Button,{.55f,.43f,.19f,1.f});
-            if(UI::Button(index==1?"1##backdropLightPreset":"2##backdropLightPreset")){
-                PhotoBackdrop::ApplyLightPreset(settings.light,index);changed=true;
-            }
-            if(selected)UI::PopStyleColor();
-            if(UI::IsItemHovered())UI::SetTooltip("%s",index==1?EquipmentText("下から照らす","Light from below"):EquipmentText("中心を照らす","Light the centre"));
-        }
         UI::EndGroup();UI::SameLine(0,UI::GetStyle()->ItemSpacing.x*2.f);
         const char* colours[]{EquipmentText("白","White light"),EquipmentText("暖色","Warm light"),EquipmentText("青","Blue light"),EquipmentText("カスタム","Custom")};
         float colourWidth=0;for(auto* label:colours)colourWidth=std::max(colourWidth,UI::CalcTextSize(label).x);
@@ -122,6 +114,8 @@ void RenderBackdropLightWindow(){
             UI::EndPopup();
         }
         UI::EndGroup();
+        if(UI::Button(EquipmentText("初期値に戻す","Reset backdrop light"))){PhotoBackdrop::ResetLight(settings.light);changed=true;}
+        changed|=RenderScenePresetRow(backdropLightPresets,ScenePresets::LightFile,"backdropLightPreset",settings.light);
         UI::EndDisabled();
     }
     UI::End();UI::PopStyleColor();

@@ -1,0 +1,13 @@
+Outfit Gallery 2.6.4 pose-test7 / DLL metadata 2.6.4.8
+Release build succeeded; 111 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+Based on MISL-test1, retaining the confirmed sheathed External TDM ownership and handoff changes as well as pose tabs/recoverable Trash.
+New user-selected source dropdown and Random pose button audition unsaved basic pose entries through the same Play validation, graph notification, clip verification, pause ownership and Stop/Close lifecycle.
+Random pools exclude missing files, ambiguous event/path/source mappings, invalid references and duplicates. Sources are never automatically mixed. Basic format is not a semantic guarantee of a static pose pack; user selects the intended FNIS source list.
+Candidate selection avoids immediate repeat when more than one is available. Random playback alone does not modify the pose bank or create photos; Register current pose still performs the existing photo transaction.
+New PoseRandomSourceFilteringAndSelection test covers source isolation, duplicate removal, file filtering, conflicts, seeded selection, single-candidate behavior, repeat avoidance and unchanged input. Existing actual ImGui test now opens the source dropdown, selects a source and clicks Random with the exact source request, in addition to tabs/drag/trash regression checks.
+Random playback is UNTESTED IN GAME. User confirmed previous MISL External sheathed entry/handoff and pose tab/Trash move/delete/restore.
+StudioMovement.h, PosePresetData.h, PosePhotoCapture.inc, PoseTabs.h, PoseDisplaySettings.h, Capture.cpp/h, PhotoPause.h and PreviewFocus.h byte unchanged from MISL-test1. DoF export and Set/Clear lifecycle preserved. No OAR or MISL implementation imported.
+Public 2.6.4 and prior pose/MISL trial ZIPs unchanged. Assets and third_party unchanged. No personal configuration, photos or animation mod assets included.
+No MO2 deployment, git update or external publish.
+DLL SHA256: C120B0B1D227BC06E3F17266397BACE4540FFFE3A4269712C4F978BD836DC0B0
+Translation keys: 1298

@@ -24,6 +24,8 @@ float CapturedPhotoFeedbackAspect();
 float CapturedPhotoFeedbackAlpha();
 // Called only in the framework's pre-render callback, before its ImGui draw.
 std::filesystem::path CapturePortrait(bool centered=false, bool draft=false);
+std::filesystem::path CapturePosePortrait(bool centered=false);
+float PortraitViewAspect(void* view);
 std::filesystem::path SavePortraitTexture(ID3D11Texture2D* frame, const std::filesystem::path& folder, unsigned maxWidth=1024, bool centered=false);
 // Render-thread only. Copies the backbuffer before framework UI drawing.
 void UpdateLivePreview();

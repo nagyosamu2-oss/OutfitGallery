@@ -1,0 +1,12 @@
+Outfit Gallery 2.6.4 pose-test8 / DLL metadata 2.6.4.9
+Release build succeeded; 112 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+Frequent graph rejection was reported in both random audition and saved-card replay. Prior logs alternate accepted random poses and rejection across multiple sources; the old rejection lacks event identity, so switch timing is a hypothesis, not a proven cause.
+Shared Play now waits after requesting reset of a matching Gallery-owned previous pose. Next dispatch requires minimum 120ms plus observed disappearance of the previous clip, and cancels after 1.5s or on invalid/blocked target. Old ownership is retained while waiting for safe Close/Stop handling. No delay is added when no owned reset is needed.
+Switch wait is included in Busy. Existing owned-pause release/restore, target/cell checks and playback clip confirmation remain active. False graph returns still report failure.
+OG-POSE-SWITCH1 logs reset, source/event/path before dispatch, result, wait state and clip confirmation, including failed dispatch identities.
+New PoseSwitchWaitsForPreviousClip test covers minimum interval, old-clip persistence, delayed consumption, timeout and invalid target. Existing random/source, UI dropdown/drag/trash, photo/WARP, pause/ownership and MISL tests pass.
+IN-GAME IMPROVEMENT IS UNVERIFIED. User confirmed trial7 random playback functions but reported frequent rejection, including saved-card replay.
+StudioMovement.h, PoseRandom.h, PosePresets.h, PosePresetUI.inc, PosePresetData.h, photo transaction, display/tabs and Capture.cpp/h remain byte unchanged from trial7. DoF ABI/Set/Clear preserved.
+Public 2.6.4 and all prior pose/MISL trial ZIPs unchanged. No personal settings, photos or animation assets included. No MO2 deployment, git update or external publish.
+DLL SHA256: 25BCE98C0C280D22A2213CEADA1DB91F46F8D07609E26044A5017E8AFC0F413A
+Translation keys: 1299

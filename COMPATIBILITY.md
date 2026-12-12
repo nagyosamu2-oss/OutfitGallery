@@ -32,3 +32,12 @@ Its extra rings use its own virtual finger assignments. Outfit Gallery 2.6.2 reg
 Retains 2.6.3's OutfitGallery_GetPreviewTargetV1 API. A compatible Cinematic DoF Standalone reads the selected preview actor (integration introduced in 1.0.16). No DoF dependency is added to Gallery; without a consumer, Gallery works normally. Closing Gallery clears the temporary actor. Original DoF presets are not edited.
 
 Stone wall/floor appearance follows game asset replacements. The original stone floor plane uses WRStoneFloor01 diffuse/normal textures; these are not bundled. Studio and backdrop lights remain temporary and visual-only.
+
+## 2.6.5 movement and poses
+
+元のポーズmodと、そのアニメーションが登録された生成済みのビヘイビアが必要です。FNIS形式の単独・小物なしポーズが対象です。Poser Hotkeys Plus自体はGalleryからの再生に必須ではありません。アニメーションファイルは配布・コピーしません。OAR/DARの差し替え待機、武器構えなど複数クリップの合成、小物付き・ペアポーズ、アニメーション途中の姿勢の保存には対応していません。ランダム候補は導入済みの対応リストに依存します。
+
+The original pose mod and generated behaviour registering its animations must remain installed. Supports single-actor, no-prop poses registered in FNIS-format lists. Poser Hotkeys Plus itself is not required for Gallery playback. No animation assets are bundled or copied. Arbitrary OAR/DAR replacement idles, multi-clip weapon stances, prop/paired poses and snapshots of an animation's intermediate frame are not supported. Browse candidates depend on installed compatible lists.
+
+
+Motion Matching Locomotion sheathed entry was user-tested. TDM remains optional; other movement-control conflicts are not universally bypassed. Gallery only releases control it owns.

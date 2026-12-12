@@ -1,0 +1,13 @@
+Outfit Gallery 2.6.4 pose-test6 / DLL metadata 2.6.4.6
+Release build succeeded; 110 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+Photo hover shows only the pose name. Opening the pose panel presents instructions in the existing status area; actions replace them with result messages. Stop label shortened.
+Pose-only tabs support rename/add and stable-identity drag assignment. Trash is recoverable, with restore and separately confirmed permanent deletion. Card X overlays removed. PoseTabs.json is separately atomically replaced; parse failure prevents overwrite.
+New pure tests cover legacy default-tab behavior, stable keys through photo/name changes, moves, rename/add, trash/restore, limits, malformed file rejection and disk roundtrip.
+New actual ImGui panel test exercises name-only hover, startup guide, image replay, tab drag, trash drag without playback, trash view, context restore, context add-tab, disk persistence and panel reopen.
+User confirmed test5 is easy to use. Test6 tabs/trash/guide remain UNTESTED IN GAME.
+PosePresets.cpp/h, PosePresetData.h, PosePhotoCapture.inc, Capture.cpp/h, PhotoPause.h and PreviewFocus.h are byte unchanged from test5. DoF Set/Clear lifecycle and C ABI export preserved.
+No OAR code, headers, API or DLL incorporated. Arbitrary idle/weapon HKX replay remains deferred.
+Public 2.6.4 and test1 through test5 ZIPs unchanged. Assets and third_party unchanged. No personal settings, PosePresets.json, PoseTabs.json, pose PNGs or animation mod assets included.
+No MO2 deployment, git update or external publish.
+DLL SHA256: 37CA830E0FF0DACA89A8728A5FD19352782C6E7F955977D8D468B46DE111113A
+Translation keys: 1292

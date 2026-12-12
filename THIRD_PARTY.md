@@ -1,5 +1,11 @@
 # Dependencies and provenance
 
+## Pose bookmarks and movement compatibility (2.6.5)
+
+Pose detection/bookmarks, FNIS-list parsing, event replay, photo/tab/order storage and movement-control handoff are project implementation. They use the existing CommonLibSSE-NG declarations and the credited TDM API. Installed pose lists are read as user-provided data; no pose animation assets are redistributed. Poser Hotkeys Plus implementation is not incorporated.
+
+OAR's animation logging was investigated during feasibility research. No OAR implementation, headers, API or DLL is incorporated into this release; the replacement-reference diagnostic uses existing CommonLib declarations. This is not a claim of a formal clean-room process. Motion Matching Locomotion implementation/API is not incorporated. Existing dependency licences and credits below remain applicable.
+
 The implementation in `src/` and `tests/` was authored for this project with substantial AI assistance. It is provided under GPL-3.0 (`LICENSE`). No implementation code or artwork from Show Player In Inventory, Character Menu SE, or Skyrim Outfit Equipment System NG was copied into this project.
 
 ## Runtime1 instruction decoder

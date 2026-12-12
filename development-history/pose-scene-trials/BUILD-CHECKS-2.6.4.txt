@@ -1,0 +1,8 @@
+Outfit Gallery 2.6.4 / DLL metadata 2.6.4.0
+Release build succeeded; 104 selected tests passed. Excluded existing TrashVirtualPathSafety fixture.
+Production src differs from user-confirmed stonefloor-test1 only in main.cpp version labels. Tests, tools and assets are unchanged.
+PreviewFocus.h, preview target start/close lifecycle and OutfitGallery_GetPreviewTargetV1 export preserved. SKSE exports and packed version verified.
+User confirmed completion with in-game stone wall/cobblestone floor screenshot; earlier trial controls and background-light independent operation were shown.
+Public-labelled DLL not independently launched in-game. All runtimes/modlists are not exhaustively tested; GOG untested, VR unsupported.
+Translation registry/template (1221 keys), source/assets parity, ZIP CRC/content and personal-data exclusion verified. No MO2 deployment or external publishing.
+DLL SHA256: 7B049147918402F9606327E31578031C70FD7D2174AB596B8518D186168220BB

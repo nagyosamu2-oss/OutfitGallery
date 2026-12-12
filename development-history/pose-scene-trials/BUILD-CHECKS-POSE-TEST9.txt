@@ -1,0 +1,12 @@
+Outfit Gallery 2.6.4 pose-test9 / DLL metadata 2.6.4.10
+Release build succeeded; 112 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+Empty/all-source selection now uniformly draws from all eligible poses. Explicit source limits both random and sequential playback. Added Previous/Next actions; list order and wraparound are deterministic, and position follows accepted playback including saved cards and random audition.
+Shared Play validation, reset/wait/dispatch/clip confirmation and pause/ownership lifecycle remain in use. User confirmed trial8 playback no longer fails.
+Playback/source controls moved above registration/stop/tabs/trash. Controls are ordered Random, Previous triangle, Next triangle, keeping both step buttons adjacent. Current pose name appears to their right, for both saved and catalog playback; narrow widths wrap. Routine changing/playing status lines suppressed; startup guide, results and errors retained.
+Existing selection tests extended for all-source random isolation, repeat avoidance, source-local and cross-source forward/backward traversal, wrap, absent cursor and invalid/empty cases.
+Actual ImGui interaction test covers initial all-source random, both arrow requests, explicit source and clearing back to all, control row order and routine-status suppression/error visibility, plus existing cards/drag/trash regressions.
+New layout and sequential playback are UNTESTED IN GAME. Trial8's clip-handoff fix is user-confirmed, and its gate remains byte unchanged.
+StudioMovement.h, PoseSwitchGate.h, PosePresetData.h, photo transaction, tabs/display/Capture helpers and DoF header remain unchanged from trial8. DoF ABI/Set/Clear and MISL compatibility preserved.
+Public 2.6.4 and all prior pose/MISL trial ZIPs unchanged. No personal configuration, photos or animation assets included. No MO2 deployment, git update or external publish.
+DLL SHA256: 97901DCDE8626AC8B438DB3B40B033F450C883A6D000ACC255739D5FE48473A0
+Translation keys: 1303

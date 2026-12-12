@@ -1,8 +1,12 @@
-# Outfit Gallery 2.6.4
+# Outfit Gallery 2.6.5
+
+## Changes since 2.6.4
+
+Sheathed Motion Matching Locomotion compatibility, photo-based pose presets and persistent combined scene presets. See [RELEASE-NOTES.md](RELEASE-NOTES.md) for controls and supported pose types.
 
 ## Changes since 2.6.3
 
-Stone-wall backdrop with cobblestone flooring, custom studio colours and independent coloured backdrop lighting with two presets. Optional Cinematic DoF preview focus integration is preserved. See [RELEASE-NOTES.md](RELEASE-NOTES.md).
+Stone-wall backdrop with cobblestone flooring, custom studio colours and independent coloured backdrop lighting with six named presets. Optional Cinematic DoF preview focus integration is preserved. See [RELEASE-NOTES.md](RELEASE-NOTES.md).
 
 ## Changes since 2.6.2
 
@@ -76,11 +80,11 @@ New Gallery sessions start OFF, while numerical adjustments remain during the cu
 
 ## Studio backdrop
 
-Open the bulb panel and enable Show backdrop. Choose Grey, Black, White, Pink, Stone wall or Custom. The custom swatch opens a colour picker/RGB controls. Stone wall uses a game-provided Whiterun wall and an original plane referencing the game's cobblestone texture. Show backdrop floor toggles the floor; size, distance, horizontal position and floor height adjust placement. All surfaces are visual-only, without collision. Close Gallery or change target/scene to remove them. Values persist during the game process; new Gallery sessions start OFF.
+Open the bulb panel and enable Show backdrop. Choose Grey, Black, White, Pink, Stone wall or Custom. The custom swatch opens a colour picker/RGB controls. Stone wall uses a game-provided Whiterun wall and an original plane referencing the game's cobblestone texture. Show backdrop floor toggles the floor; size, distance, horizontal position and floor height adjust placement. All surfaces are visual-only, without collision. Close Gallery or change target/scene to remove them. Unsaved values persist during the game process; new Gallery sessions start OFF. Nine numbered scene presets save background and light values/colour across restarts and enable their stored components when recalled.
 
 ### Backdrop light
 
-Enable Backdrop light to the right of Face light. Its movable window controls strength (0–6), spread, horizontal position and height, with White/Warm/Blue/Custom colours. Custom starts from the current colour. Preset 1 lights from below (2.30 strength, 2.70m spread, 0.50m height); Preset 2 lights the centre (2.40, 1.80m, 1.20m). Presets preserve colour; Reset restores the light's defaults while preserving ON/OFF and the background configuration.
+Enable Backdrop light to the right of Face light. Its movable window controls strength (0–6), spread, horizontal position and height, with White/Warm/Blue/Custom colours. Custom starts from the current colour. Preset 1 lights from below (2.30 strength, 2.70m spread, 0.50m height); Preset 2 lights the centre (2.40, 1.80m, 1.20m). Preset slots save colour and all light sliders; recalling one enables the light. Right-click a slot to save or rename; left-click to recall. Reset restores the light's defaults while preserving ON/OFF and the background configuration.
 
 Backdrop and light are independent; the light works on existing scenery with Show backdrop OFF, without loading a background model. Placement still uses the backdrop distance/horizontal/floor-height frame, so toggling the backdrop does not move the light. Closing the light window stops only that light. Closing the main lighting panel hides the controls while keeping the effect active. Gallery exit/load/scene changes remove owned lights and geometry. Broad or nearby lighting can also reach the subject and surroundings.
 

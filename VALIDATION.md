@@ -1,9 +1,5 @@
-# Outfit Gallery 2.6.4 validation
+試作10で画像移動・移動後の再生・ゴミ箱一括削除を実機確認済みです。先行試作で納刀時のMotion Matching Locomotion対応、ポーズ保存／再生／切替、背景・ライトプリセット保存と再起動保持・一括反映も確認されています。公開版は版表記を変更して再ビルドし、自動テスト115項目を実行します。正式版ラベルのDLL自体のゲーム起動や全環境での網羅的確認を意味しません。
 
-Base: user-confirmed 2.6.3-stonefloor-test1, metadata 2.6.3.6. Public metadata: 2.6.4.0. Production code differs only in main.cpp version labels; tests and all assets match the confirmed base byte-for-byte. The Cinematic DoF API, PreviewFocus.h and start/close lifecycle are preserved.
+User-confirmed trials cover photo ordering/replay, Empty Trash, sheathed Motion Matching Locomotion entry, pose capture/playback/switching and persistent combined scene presets. The release rebuild changes version labels only and runs 115 selected tests. This does not claim an independent game launch of the release-labelled DLL or exhaustive runtime/modlist coverage.
 
-The user confirmed completion and provided in-game evidence of the combined stone wall/cobblestone floor. Earlier trial evidence showed custom studio colours, independent background lighting without a backdrop, colour/preset controls and the compact lighting window. This is not exhaustive coverage of every rendering configuration or effect combination.
-
-The public build runs 104 selected CTest checks, excluding the existing TrashVirtualPathSafety fixture. BUILD-CHECKS-2.6.4.txt records the final build/packaging result. Verify SKSE's three exports plus OutfitGallery_GetPreviewTargetV1, packed version, translation registry, source/asset parity, ZIP CRC/content and personal-data exclusion.
-
-Most gameplay evidence is on Steam 1.6.1170. GOG remains untested and VR is unsupported. No independent in-game launch of the public-labelled rebuild is claimed. Packaging does not deploy to MO2 or publish to Nexus/GitHub.
+Existing TrashVirtualPathSafety fixture is excluded. Production sources match pose-test10 except main.cpp version labels. DoF export/lifecycle, assets, translations and archive contents are verified. GOG is untested; VR unsupported. No automatic deployment or external publication.

@@ -3,6 +3,7 @@
 #include "imgui_internal.h"
 #include "PhotoLightingSession.h"
 #include "PhotoBackdrop.h"
+#include "PhotoScenePresets.h"
 #include <atomic>
 #include <cassert>
 #include <numbers>
@@ -12,7 +13,7 @@ ImRect lightPresetRect,lightRightRect,finePadRect,fineSliderRect,faceIconRect,ma
 float lightingDividerY{}, strengthY{};
 ImRect effectsButton,lightingClose,backdropHeader,backdropCheck,pinkBackdrop,blackBackdrop,whiteBackdrop,stoneBackdrop,customBackdrop,customSwatch,resetBackdrop;
 ImRect backdropLightCheck,backdropLightStrength,backdropLightReset;bool backdropExpanded{};
-ImRect backdropLightPreset[2],backdropLightColour[4];
+ImRect backdropLightPreset[6],backdropPreset[9],backdropLightColour[4],presetNameField;std::map<std::string,ImRect> presetActions;
 namespace UI {
 using ::ImGuiTreeNodeFlags_AllowOverlap;using ::ImGuiCol_WindowBg;
 using ::ImGuiStyleVar_ButtonTextAlign;
@@ -34,6 +35,8 @@ inline bool Checkbox(const char* label,bool* value) {
 }
 inline bool Button(const char* label,ImVec2 size={}) {
  const bool result=ImGui::Button(label,size);
+ presetActions[label]={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+ for(unsigned i=0;i<9;++i)if(std::string(label)==std::to_string(i+1)+"##backdropPreset")backdropPreset[i]={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
  if(std::string(label)=="Photo effects")effectsButton={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
  if(std::string(label)=="X##closePhotoLightingTitle")lightingClose={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
  if(std::string(label)=="Pink")pinkBackdrop={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
@@ -46,7 +49,7 @@ inline bool Button(const char* label,ImVec2 size={}) {
  if(std::string(ImGui::GetCurrentWindow()->Name).find("###ogBackdropLight")!=std::string::npos){
   const ImRect rect{ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
   if(std::string(label)=="1##backdropLightPreset")backdropLightPreset[0]=rect;
-  if(std::string(label)=="2##backdropLightPreset")backdropLightPreset[1]=rect;
+  for(unsigned i=0;i<6;++i)if(std::string(label)==std::to_string(i+1)+"##backdropLightPreset")backdropLightPreset[i]=rect;
   const char* labels[]{"White light","Warm light","Blue light","Custom"};
   for(int i=0;i<4;++i)if(std::string(label)==labels[i])backdropLightColour[i]=rect;
  }
@@ -83,6 +86,7 @@ inline bool ColorEdit3(const char* label,float* rgb,ImGuiColorEditFlags flags=0)
  if(std::string(label)=="##backdropCustomColour")customSwatch={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
  return edited;
 }
+inline bool InputText(const char* label,char* buffer,std::size_t size,ImGuiInputTextFlags flags=0){auto result=ImGui::InputText(label,buffer,size,flags);if(std::string(label)=="Preset name")presetNameField={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};return result;}
 namespace ImDrawListManager {
  inline void AddRectFilled(ImDrawList* d,ImVec2 a,ImVec2 b,ImU32 c,float r,int f){d->AddRectFilled(a,b,c,r,f);}
  inline void AddCircle(ImDrawList* d,ImVec2 p,float r,ImU32 c,int n,float t){d->AddCircle(p,r,c,n,t);}
@@ -100,7 +104,7 @@ PhotoLighting::Session photoLighting;std::atomic<bool> showPhotoLighting{},saveB
 const char* Tr(const char* text){return text;}const char* Label(const char* text){return text;}
 PhotoBackdrop::Session photoBackdrop;
 bool showPhotoEffects{}, focusPhotoEffects{};
-bool active=true;
+bool active=true;bool showPosePresets{};
 const char* EquipmentText(const char*,const char* en){return en;}
 #include "PhotoBackdropUI.inc"
 #include "PhotoLightingUI.inc"
@@ -123,7 +127,7 @@ void Frame(float width=600) {
  }
  ImGui::End();Gallery::RenderBackdropLightWindow();ImGui::Render();assert(GImGui->ColorStack.Size==0);
 }
-void ClickAt(ImVec2 position){auto& io=ImGui::GetIO();io.AddMousePosEvent(position.x,position.y);Frame();io.AddMouseButtonEvent(0,true);Frame();io.AddMouseButtonEvent(0,false);Frame();}
+void ClickAt(ImVec2 position,int button=0){auto& io=ImGui::GetIO();io.AddMousePosEvent(position.x,position.y);Frame();io.AddMouseButtonEvent(button,true);Frame();io.AddMouseButtonEvent(button,false);Frame();}
 void Click(){ClickAt(buttonCenter);}
 ImGuiWindow* FaceWindow(){return ImGui::FindWindowByName("Face light (no shadows)###OutfitGalleryPhotoFace");}
 void DragFaceWindow() {
@@ -148,9 +152,11 @@ void CheckFaceReopen() {
  assert(GImGui->NavWindow==gallery && ImGui::IsWindowAbove(face,gallery));
 }
 int main() {
+ std::filesystem::create_directories("scene-preset-ui-test-output");std::filesystem::current_path("scene-preset-ui-test-output");std::error_code error;
+ std::filesystem::remove(Gallery::ScenePresets::LightFile,error);std::filesystem::remove(Gallery::ScenePresets::BackdropFile,error);
  ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.DisplaySize={1280,1080};io.DeltaTime=1.f/60;
  unsigned char* pixels;int w,h;io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
- Gallery::photoLighting.Begin();Frame();Frame();Click();assert(Gallery::showPhotoLighting);assert(Gallery::photoLighting.Read().settings.MainOn());
+ Gallery::photoLighting.Begin();Gallery::showPosePresets=true;Frame();Frame();Click();assert(Gallery::showPhotoLighting && !Gallery::showPosePresets);assert(Gallery::photoLighting.Read().settings.MainOn());
  Frame(300);Frame(400);Frame(900);Frame();Click();assert(!Gallery::showPhotoLighting);assert(Gallery::photoLighting.Read().settings.MainOn());
  Gallery::showPhotoLighting=true;Frame();Frame();
  auto snapshot=Gallery::photoLighting.Read();auto selected=snapshot.settings;
@@ -220,7 +226,7 @@ int main() {
  assert(preset1.enabled&&preset1.strength==2.3f&&preset1.range==2.7f&&preset1.height==.5f);
  ClickAt(backdropLightColour[1].GetCenter());assert(Gallery::photoBackdrop.Read().settings.light.colour==Gallery::PhotoBackdrop::LightColour::Warm);
  ClickAt(backdropLightPreset[1].GetCenter());auto preset2=Gallery::photoBackdrop.Read().settings.light;
- assert(preset2.strength==2.4f&&preset2.range==1.8f&&preset2.height==1.2f&&preset2.colour==Gallery::PhotoBackdrop::LightColour::Warm);
+ assert(preset2.strength==2.4f&&preset2.range==1.8f&&preset2.height==1.2f&&preset2.colour==Gallery::PhotoBackdrop::LightColour::White);
  ClickAt(backdropLightColour[2].GetCenter());assert(Gallery::photoBackdrop.Read().settings.light.colour==Gallery::PhotoBackdrop::LightColour::Blue);
  ClickAt(backdropLightColour[3].GetCenter());Frame();assert(ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopupId));
  assert(Gallery::photoBackdrop.Read().settings.light.colour==Gallery::PhotoBackdrop::LightColour::Custom);
@@ -231,6 +237,34 @@ int main() {
  assert(Gallery::photoBackdrop.Publish(lightSnap.revision,lightSettings));Frame();
  ClickAt(backdropLightReset.GetCenter());auto lightReset=Gallery::photoBackdrop.Read().settings.light;
  assert(lightReset.enabled&&lightReset.strength==.6f&&lightReset.range==1.2f&&lightReset.horizontal==0);
+ // Save slot 6 through the real popup, change values, then recall colour + sliders.
+ auto savedSnap=Gallery::photoBackdrop.Read();auto saved=savedSnap.settings;
+ saved.light.strength=4.75f;saved.light.range=2.4f;saved.light.horizontal=-.7f;saved.light.height=2.f;
+ saved.light.colour=Gallery::PhotoBackdrop::LightColour::Custom;saved.light.customTint={.2f,.4f,.8f};
+ assert(Gallery::photoBackdrop.Publish(savedSnap.revision,saved));Frame();Frame();
+ assert(backdropLightPreset[5].Max.x<=lightWindow->Pos.x+lightWindow->Size.x);
+ ClickAt(backdropLightPreset[5].GetCenter(),1);Frame();ClickAt(presetActions.at("Save current settings to preset").GetCenter());Frame();
+ auto lightBank=Gallery::ScenePresets::Read<Gallery::PhotoBackdrop::LightSettings,6>(Gallery::ScenePresets::LightFile);
+ assert(lightBank.slots[5].settings && lightBank.slots[5].settings->customTint==saved.light.customTint);
+ savedSnap=Gallery::photoBackdrop.Read();auto altered=savedSnap.settings;altered.light.strength=.2f;altered.light.colour=Gallery::PhotoBackdrop::LightColour::White;
+ assert(Gallery::photoBackdrop.Publish(savedSnap.revision,altered));Frame();ClickAt(backdropLightPreset[5].GetCenter());Frame();
+ assert(Gallery::photoBackdrop.Read().settings.light==saved.light);
+ ClickAt(backdropLightPreset[5].GetCenter(),1);Frame();ClickAt(presetNameField.GetCenter());io.AddInputCharactersUTF8("My light");Frame();ClickAt(presetActions.at("Rename preset").GetCenter());Frame();
+ lightBank=Gallery::ScenePresets::Read<Gallery::PhotoBackdrop::LightSettings,6>(Gallery::ScenePresets::LightFile);assert(lightBank.slots[5].name=="My light");
+ // Backdrop slot 9 restores its type, RGB, sliders, floor and the light together.
+ savedSnap=Gallery::photoBackdrop.Read();saved=savedSnap.settings;saved.colour=Gallery::PhotoBackdrop::Colour::Custom;saved.customColour={.1f,.3f,.5f};saved.size=1.6f;saved.depth=2.9f;saved.horizontal=.8f;saved.height=-.3f;saved.floor=false;
+ assert(Gallery::photoBackdrop.Publish(savedSnap.revision,saved));Frame();Frame();
+ ClickAt(backdropPreset[8].GetCenter(),1);Frame();ClickAt(presetActions.at("Save current settings to preset").GetCenter());Frame();
+ savedSnap=Gallery::photoBackdrop.Read();altered=savedSnap.settings;altered.colour=Gallery::PhotoBackdrop::Colour::Grey;altered.size=.7f;altered.enabled=false;altered.light.enabled=false;altered.light.strength=.15f;altered.light.colour=Gallery::PhotoBackdrop::LightColour::White;
+ assert(Gallery::photoBackdrop.Publish(savedSnap.revision,altered));Frame();
+ ClickAt(backdropPreset[7].GetCenter());Frame();assert(!Gallery::photoBackdrop.Read().settings.enabled && !Gallery::photoBackdrop.Read().settings.light.enabled);
+ ClickAt(backdropPreset[8].GetCenter());Frame();
+ saved.enabled=true;saved.light.enabled=true;assert(Gallery::photoBackdrop.Read().settings==saved);
+ savedSnap=Gallery::photoBackdrop.Read();altered=savedSnap.settings;altered.enabled=false;altered.light.enabled=false;
+ assert(Gallery::photoBackdrop.Publish(savedSnap.revision,altered));Frame();ClickAt(backdropPreset[8].GetCenter());Frame();
+ assert(Gallery::photoBackdrop.Read().settings==saved); // Same values, both OFF: recall still activates.
+
+ ClickAt(backdropCheck.GetCenter());Frame();assert(!Gallery::photoBackdrop.Read().settings.enabled);
  ClickAt({backdropHeader.Min.x+40,backdropHeader.GetCenter().y});Frame();assert(!backdropExpanded&&lightWindow->Active);
  ClickAt({backdropHeader.Min.x+40,backdropHeader.GetCenter().y});Frame();assert(backdropExpanded);
  ClickAt(backdropCheck.GetCenter());Frame();assert(Gallery::photoBackdrop.Read().settings.enabled&&lightWindow->Active);

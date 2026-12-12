@@ -1,0 +1,12 @@
+Outfit Gallery 2.6.4 scene-test1 / DLL metadata 2.6.4.11
+Release build succeeded; 113 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+Added 6 named Backdrop light slots and 7 named Studio backdrop slots. Number click recalls, context popup captures current settings or renames; tooltip shows the name. Initial light slots 1/2 preserve the earlier geometry with white tint; all slots are user-overwritable. Empty slots do nothing on left click.
+Light values include four sliders, colour mode and custom RGB. Backdrop values include four sliders, background type/custom RGB and floor visibility. Recall preserves current enabled flags; backdrop recall also preserves all light settings.
+Two independent schema1 JSON banks are atomically replaced and validated on load/write. Load failure leaves the file unchanged and disables preset editing/recall. Files are user-owned and not bundled.
+New persistence/isolation test covers 6/7 slots, custom colour, name and disk roundtrips, enabled/light preservation, malformed/invalid data rejection and unchanged prior file on failed write. Real ImGui lighting test extends to slot6 context save/recall/typing rename and slot7 backdrop save/recall, plus existing scene/lighting regression checks.
+Scene preset game behavior is UNTESTED IN GAME. User evaluated pose-test9 as complete.
+All Pose modules, switch gate, native backdrop/lighting implementation, Capture helpers, DoF contract and MISL ownership behavior are preserved from pose-test9. Assets and third_party unchanged. No OAR/MISL code imported.
+Public 2.6.4 and prior pose/MISL ZIP/source artifacts unchanged. No personal preset banks, settings, pose photos or animation assets included.
+No MO2 deployment, git update or external publish.
+DLL SHA256: 6CF7726F69215BE3664FC476214D4E13D40510D2C6B95FDBA05D55CEB1AFFCD9
+Translation keys: 1307

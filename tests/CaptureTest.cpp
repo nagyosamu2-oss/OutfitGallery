@@ -49,6 +49,9 @@ int main() {
         ComPtr<IWICBitmapFrameDecode> frame;
         Check(decoder->GetFrame(0,&frame));
         UINT w{},h{}; Check(frame->GetSize(&w,&h));
+        ComPtr<ID3D11ShaderResourceView> poseView;
+        Gallery::CreatePortraitView(device.Get(),path,poseView.GetAddressOf());
+        if(std::abs(Gallery::PortraitViewAspect(poseView.Get())-450.f/840.f)>.0001f || Gallery::PortraitViewAspect(nullptr)!=1.f)throw std::runtime_error("Pose photo aspect is incorrect");
         if(w!=450 || h!=840) throw std::runtime_error(std::format("Wrong crop dimensions {}x{}",w,h));
         ComPtr<IWICFormatConverter> converter;
         Check(factory->CreateFormatConverter(&converter));

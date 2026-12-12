@@ -1,0 +1,12 @@
+Outfit Gallery 2.6.4 pose-test5 / DLL metadata 2.6.4.5
+Release build succeeded; 108 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+Pose panel occupies the same main content area as Photo lighting; opening either closes the other panel. Closing a panel does not stop pose playback or lighting.
+Pose cards use the shared outfit gallery geometry, column control, Normal/Portrait UV cropping, frame padding and selection border.
+PoseDisplay.txt independently persists pose columns and portrait mode. New test checks every supported mode/column combination and verifies outfit/weapon files remain unchanged. Photo lighting UI test checks opening lighting closes the pose panel.
+User positively reviewed test4. Test5 panel placement and settings remain UNTESTED IN GAME.
+PosePresets.cpp/h, PosePresetData.h, PosePhotoCapture.inc, Capture.cpp/h, PhotoPause.h and PreviewFocus.h are byte unchanged from test4. DoF Set/Clear lifecycle and C ABI export preserved.
+No OAR code, headers, API or DLL incorporated. Arbitrary idle/weapon HKX replay remains deferred.
+Public 2.6.4 and test1 through test4 ZIPs unchanged. Assets and third_party unchanged. No personal settings, PosePresets.json, pose PNGs or animation mod assets included.
+No MO2 deployment, git update or external publish.
+DLL SHA256: F3B565A940CFF46D327649108E7B761DDA29F72CFDEA52161CAD301F210672B5
+Translation keys: 1284

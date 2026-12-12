@@ -1,0 +1,12 @@
+Outfit Gallery 2.6.4 pose-test2 / DLL metadata 2.6.4.2
+Release build succeeded; 106 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+New test covers runtime reference classification, normalized paths, missing/invalid/unloaded paths, variant path and unchanged old saved references.
+Added read-only character string-table lookup via current animationBindingIndex, guarded by CommonLib vtable and array-bound checks. No guessed layouts or hooks.
+Actual runtime replacement path discovery remains UNTESTED IN GAME. This diagnostic does not enable idle/weapon reference registration or direct-file playback.
+Test1 basic GomaPeroPoses registration/playback was confirmed by the user for 3GOM8 and 3GOM34. Test2 runtime, pause and cleanup behavior remain unverified in game.
+No OAR code, headers, API or DLL incorporated; independent Gallery implementation using CommonLib declared types/functions and installed FNIS data references.
+DoF PreviewFocus.h byte unchanged; Set/Clear lifecycle and C ABI export preserved.
+Public 2.6.4 and test1 ZIPs unchanged. Existing meshes/textures/third_party unchanged. PosePresets.json save format unchanged.
+No personal settings, PosePresets.json, animation mod data or logs included. No MO2 deployment, git update or external publish.
+DLL SHA256: FBEF33670325C250FE574C957215D0357F771FD6959F256ACF8DA9B0A7430235
+Translation keys: 1263

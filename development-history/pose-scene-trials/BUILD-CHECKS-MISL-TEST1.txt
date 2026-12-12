@@ -1,0 +1,13 @@
+Outfit Gallery 2.6.4 misl-test1 / DLL metadata 2.6.4.7
+Release build succeeded; 110 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+Based on pose-test6, preserving its pose tabs/trash UI and backend byte-for-byte.
+TDM AlreadyTaken plus valid external disable owner plus disabled live directional state now allows External entry independently of Fluid Motion DLL presence. MustKeep, errors, invalid/self owner and active-directional cases remain denied.
+External grants are never force-released. Existing ownsDirection guard is preserved. During active entry, external grant handoff is rechecked; newly available disable control can be acquired, otherwise unsafe denial closes the studio.
+StudioMovementOwnership test covers API result/owner/directional state matrix, no owner mutation, External-to-Owned handoff and active-directional rejection. Existing headtracking, pause, camera, pose, WARP image capture, tabs/trash and DoF tests remain passing.
+Open diagnostics now record request result, before/after owner and live state, decision, self handle and weaponDrawn. Release records local ownership; maintain records handoffs/denial.
+User confirmed prior version sheathed failure and drawn success. This trial's sheathed entry and post-close locomotion remain UNTESTED IN GAME.
+DoF PreviewFocus header, exported C ABI and Set/Clear lifecycle preserved. No MISL DLL/settings modification or source/API incorporation. No OAR code incorporated.
+Public 2.6.4 and pose-test1 through pose-test6 ZIPs unchanged. Assets and third_party unchanged. No personal configuration, photos or animation mod assets included.
+No MO2 deployment, git update or external publish.
+DLL SHA256: D97E6B224BE556A15ED7AEA7407F59F0AA61E68AF6FD0DB2FC23A55838FB5D3B
+Translation keys: 1292

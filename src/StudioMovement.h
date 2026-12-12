@@ -20,18 +20,19 @@ StudioHeadtracking RequestStudioHeadtracking(API& api, Handle handle, Handle inv
 }
 
 // Uses only public TDM queries. External ownership is never released or claimed.
-// Fluid Motion's INI may differ from its live menu settings; query TDM instead.
+// A compatible external owner may already disable TDM (e.g. another locomotion mod).
+// Check the live state, never infer compatibility from a DLL name or an INI setting.
 template<class API, class Handle, class Result>
 StudioMovement RequestStudioMovement(API& api, Handle handle, Handle invalid,
-    bool fluidLoaded, Result& result) {
+    Result& result) {
     result = api.RequestDisableDirectionalMovement(handle);
     if (result == Result::OK || result == Result::AlreadyGiven)
         return StudioMovement::Owned;
-    if (fluidLoaded && result == Result::AlreadyTaken &&
-        api.GetDisableDirectionalMovementOwner() != invalid &&
-        api.GetDisableDirectionalMovementOwner() != handle &&
-        !api.GetDirectionalMovementState())
-        return StudioMovement::External;
+    if (result == Result::AlreadyTaken) {
+        const auto owner = api.GetDisableDirectionalMovementOwner();
+        if (owner != invalid && owner != handle && !api.GetDirectionalMovementState())
+            return StudioMovement::External;
+    }
     return StudioMovement::Denied;
 }
 }

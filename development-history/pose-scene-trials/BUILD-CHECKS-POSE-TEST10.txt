@@ -1,0 +1,11 @@
+Outfit Gallery 2.6.4 pose-test10 / DLL metadata 2.6.4.14
+Release build succeeded; 115 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+Pose photo drag/drop now inserts before/after the target, with an insertion line. Tab-local visible order is merged into stable global identity order, preserving other tabs' relative order. Order is an optional schema1 PoseTabs.json field; legacy files fall back to registration order. Commit prunes stale order keys and saves atomically.
+Trash context menu offers Empty Trash with count/name review and Cancel. The approved entry snapshot is sent as one native batch command. Exact approved entries are removed in a single bank update; only actually removed, valid, unreferenced photos are retired through the existing render-thread cleanup.
+Tests extend ordering before/after, other-tab isolation, restore order, persistence, legacy order absence and invalid duplicate order data. New bulk-delete test covers approved-only deletion, stale changed entries, shared photos, duplicate counts, empty input and unchanged input.
+Actual ImGui test drags between two cards, verifies reordered replay uses the correct native index, moves them to Trash, cancels Empty Trash, then confirms exactly those two and excludes a normal-tab entry.
+New ordering and batch empty behavior are UNTESTED IN GAME. User confirmed combined background preset activation is convenient on the previous trial.
+Pose playback/gate/random timing, scene presets/auto activation/help/DoF/MISL behavior preserved from scene-test3. Native deletion shares the existing bank commit and photo retirement pipeline. Assets and third_party unchanged.
+Public 2.6.4 and all prior trial ZIP/source files unchanged. No personal settings, presets, captures or animation mod assets bundled. No MO2 deployment, git update or external publish.
+DLL SHA256: F03239252C109B7462A59B048E704CCC120721CB06A4BC0D18472B9141811BC9
+Translation keys: 1312

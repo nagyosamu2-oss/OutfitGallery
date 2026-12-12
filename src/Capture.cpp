@@ -256,7 +256,7 @@ void UpdateLivePreviewTexture(ID3D11Texture2D* frame) {
     context->CopySubresourceRegion(liveTexture.Get(),0,0,0,0,frame,0,&box);
     liveAspect=float(desc.Width)/float(desc.Height);
 }
-std::filesystem::path CapturePortrait(bool centered, bool draft) {
+static std::filesystem::path CapturePortraitIn(const std::filesystem::path& folder,unsigned maxWidth,bool centered) {
     using Microsoft::WRL::ComPtr;
     auto* window = RE::BSGraphics::Renderer::GetCurrentRenderWindow();
     if (!window || !window->swapChain) throw std::runtime_error("Game swap chain is unavailable");
@@ -266,13 +266,28 @@ std::filesystem::path CapturePortrait(bool centered, bool draft) {
     D3D11_TEXTURE2D_DESC captureDesc{};
     frame->GetDesc(&captureDesc);
     SKSE::log::info("Portrait capture: framework pre-render, {}x{}, DXGI format {}, samples {}",captureDesc.Width,captureDesc.Height,static_cast<unsigned>(captureDesc.Format),captureDesc.SampleDesc.Count);
-    const auto path=SavePortraitTexture(frame.Get(), draft ? "Data/SKSE/Plugins/OutfitGallery/Captures/PhotoRetake" : "Data/SKSE/Plugins/OutfitGallery/Captures",1024,centered);
+    const auto path=SavePortraitTexture(frame.Get(),folder,maxWidth,centered);
     std::error_code pathError,sizeError;
     const auto absolute=std::filesystem::absolute(path,pathError);
     const auto bytes=std::filesystem::file_size(path,sizeError);
     SKSE::log::info("PHOTO-FIX1 saved path={} absolute={} bytes={} pathError={} sizeError={}",
         LogPath(path),pathError?"unavailable":LogPath(absolute),sizeError?0:bytes,pathError.value(),sizeError.value());
     return path;
+}
+std::filesystem::path CapturePortrait(bool centered,bool draft) {
+    return CapturePortraitIn(draft?"Data/SKSE/Plugins/OutfitGallery/Captures/PhotoRetake":"Data/SKSE/Plugins/OutfitGallery/Captures",1024,centered);
+}
+std::filesystem::path CapturePosePortrait(bool centered) {
+    return CapturePortraitIn("Data/SKSE/Plugins/OutfitGallery/Captures/Poses",512,centered);
+}
+float PortraitViewAspect(void* view) {
+    if(!view)return 1.f;
+    Microsoft::WRL::ComPtr<ID3D11Resource> resource;
+    static_cast<ID3D11ShaderResourceView*>(view)->GetResource(resource.GetAddressOf());
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
+    if(!resource || FAILED(resource.As(&texture)))return 1.f;
+    D3D11_TEXTURE2D_DESC desc{};texture->GetDesc(&desc);
+    return desc.Width && desc.Height?float(desc.Width)/float(desc.Height):1.f;
 }
 std::filesystem::path SavePortraitTexture(ID3D11Texture2D* frame, const std::filesystem::path& folder, unsigned maxWidth, bool centered) {
     using Microsoft::WRL::ComPtr;
