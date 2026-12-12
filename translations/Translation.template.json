@@ -1312,6 +1312,7 @@
     "[Listed] ": "[Listed] ",
     "[Locked] ": "[Locked] ",
     "[Selected slots]": "[Selected slots]",
-    "[Worn] ": "[Worn] "
+    "[Worn] ": "[Worn] ",
+    "Show floor": "Show floor"
   }
 }

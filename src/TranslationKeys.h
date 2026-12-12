@@ -2,6 +2,7 @@
 #include <set>
 #include <string>
 namespace Gallery::Translation { inline const std::set<std::string>& Keys() { static const std::set<std::string> keys{
+"Show floor",
 "Pose trash emptied.",
 "Permanently delete %u pose presets and their photos?",
 "Drag photos onto another photo to reorder. Right-click Trash to empty it.",

@@ -1,0 +1,5 @@
+Outfit Gallery 2.6.6 / metadata 2.6.6.0
+Release DLL build succeeded. 115 selected tests passed using unchanged layout-test1 test binaries; exact test/source parity verified. Existing TrashVirtualPathSafety fixture excluded.
+Trial layout confirmed by in-game screenshot. Release-labelled DLL not independently launched. Production sources differ from layout-test1 only in main.cpp version labels.
+DoF ABI/lifecycle, DLL exports/metadata, source/assets, translation registry and archives verified. No deployment, Git update or external publish.
+DLL SHA256: 2E069BD600EC1F5EF04FE64742932EAEDA4540515BC24878B8FD7D61E485DB7F

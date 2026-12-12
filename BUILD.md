@@ -1,4 +1,4 @@
-# Building Outfit Gallery 2.6.5
+# Building Outfit Gallery 2.6.6
 
 Use Windows x64, Visual Studio 2022 Build Tools, CMake/Ninja, and the compatible
 CommonLibSSE-NG 10.1.0 source or static bundle used by this project. Do not switch

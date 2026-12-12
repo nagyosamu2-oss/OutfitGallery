@@ -1,0 +1,5 @@
+Outfit Gallery layout-test1 / metadata 2.6.5.1
+Release build and 115 selected CTests passed; existing TrashVirtualPathSafety fixture excluded.
+Actual ImGui checks at width700/font13 and width1260/font23.4 verify same-row placement, non-overlap and right boundary. No in-game confirmation yet.
+DoF export/lifecycle, source parity outside listed UI/version/translation changes, DLL metadata and ZIP contents verified.
+DLL SHA256: 8596031B413DDC9E89B0BCC6DBFA84F47A375ECFD5F25B22C4C81A9D10AE39C8

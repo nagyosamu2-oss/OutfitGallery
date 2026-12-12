@@ -1,4 +1,6 @@
-# Outfit Gallery 2.6.5
+# Outfit Gallery 2.6.6
+
+2.6.6 improves the English studio backdrop row layout. See [RELEASE-NOTES.md](RELEASE-NOTES.md).
 
 ## Changes since 2.6.4
 

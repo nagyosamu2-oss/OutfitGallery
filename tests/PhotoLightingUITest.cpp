@@ -17,6 +17,7 @@ ImRect backdropLightPreset[6],backdropPreset[9],backdropLightColour[4],presetNam
 namespace UI {
 using ::ImGuiTreeNodeFlags_AllowOverlap;using ::ImGuiCol_WindowBg;
 using ::ImGuiStyleVar_ButtonTextAlign;
+using ::ImGuiStyleVar_ItemSpacing;
 using namespace ImGui;
 using ::ImGuiCond_FirstUseEver;using ::ImGuiWindowFlags_AlwaysAutoResize;using ::ImGuiWindowFlags_NoCollapse;using ::ImGuiWindowFlags_NoFocusOnAppearing;using ::ImGuiWindowFlags_NoNavInputs;using ::ImGuiColorEditFlags_NoTooltip;using ::ImGuiColorEditFlags_NoInputs;using ::ImGuiColorEditFlags_NoOptions;using ::ImGuiColorEditFlags_NoAlpha;using ::ImDrawList;using ::ImU32;using ::ImVec2;using ::ImGuiCol_Header;using ::ImGuiCol_ButtonHovered;using ::ImGuiCol_ButtonActive;using ::ImGuiTreeNodeFlags_DefaultOpen;using ::ImGuiCol_Button;using ::ImGuiCol_Text;using ::ImGuiKey_MouseWheelY;
 inline ImGuiIO* GetIO(){return &ImGui::GetIO();}
@@ -42,7 +43,7 @@ inline bool Button(const char* label,ImVec2 size={}) {
  if(std::string(label)=="Pink")pinkBackdrop={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
  if(std::string(label)=="White")whiteBackdrop={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
  if(std::string(label)=="Stone wall")stoneBackdrop={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
- if(std::string(label)=="Custom colour")customBackdrop={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+ if(std::string(label)=="Custom colour" || (std::string(label)=="Custom" && std::string(ImGui::GetCurrentWindow()->Name)=="Lighting"))customBackdrop={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
  if(std::string(label)=="Black")blackBackdrop={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
  if(std::string(label)=="Reset backdrop placement")resetBackdrop={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
  if(std::string(label)=="Reset backdrop light")backdropLightReset={ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
@@ -204,6 +205,17 @@ int main() {
  Gallery::saveBusy=false;Frame();ClickAt(backdropCheck.GetCenter());assert(!Gallery::photoBackdrop.Read().settings.enabled);
  Frame(900);Frame(900);
  assert(effectsButton.Min.x>blackBackdrop.Max.x && std::abs(effectsButton.Min.y-blackBackdrop.Min.y)<.1f);
+ // Screenshot-equivalent panel/font ratio: the English effects button stays
+ // beside the colour swatch, within the content bounds, with no overlap.
+ Frame(700);Frame(700);
+ assert(std::abs(effectsButton.Min.y-customSwatch.Min.y)<.1f);
+ assert(effectsButton.Min.x>=customSwatch.Max.x+ImGui::GetStyle().ItemSpacing.x);
+ assert(effectsButton.Max.x<=700-ImGui::GetStyle().WindowPadding.x+.1f);
+ io.FontGlobalScale=1.8f;Frame(1260);Frame(1260);
+ assert(std::abs(effectsButton.Min.y-customSwatch.Min.y)<.1f);
+ assert(effectsButton.Min.x>=customSwatch.Max.x+ImGui::GetStyle().ItemSpacing.x);
+ assert(effectsButton.Max.x<=1260-ImGui::GetStyle().WindowPadding.x+.1f);
+ io.FontGlobalScale=1.f;Frame();Frame();
  Frame();ClickAt(effectsButton.GetCenter());assert(Gallery::showPhotoEffects && Gallery::focusPhotoEffects);
  // Checkbox over the header must not also collapse it. The light starts
  // independently while the background remains OFF.

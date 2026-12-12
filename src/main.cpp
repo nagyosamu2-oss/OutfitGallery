@@ -116,7 +116,7 @@
 
 using namespace REL::literals;
 SKSEPluginInfo(
-    .Version = "2.6.5.0"_v,
+    .Version = "2.6.6.0"_v,
     .Name = "OutfitGallery",
     .Author = "Outfit Gallery contributors",
     // SKSE's final component is the store identifier: GOG is 1, not 0.
@@ -1931,7 +1931,7 @@ void __stdcall RenderStudio() {
 void __stdcall RenderSettings() {
     ProcessCapturedHotkey();
     RenderHotkeys();
-    UI::TextUnformatted("Outfit Gallery 2.6.5");
+    UI::TextUnformatted("Outfit Gallery 2.6.6");
     UI::TextWrapped(Tr("Close this menu and press the configured hotkey (default F8) while standing in a safe open area."));
     UI::TextUnformatted(Tr("F9 in the studio saves a photo and equipment. Click a preset photo to apply."));
     UI::Text(Tr("SmoothCam API: %s / TDM API: %s"), smooth ? "ready" : "not available", tdm ? "ready" : "not available");
@@ -2200,7 +2200,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     spdlog::set_default_logger(logger);
     spdlog::set_level(spdlog::level::info);
     spdlog::flush_on(spdlog::level::info);
-    SKSE::log::info("OutfitGallery release=2.6.5; Cinematic DoF preview focus integration");
+    SKSE::log::info("OutfitGallery release=2.6.6; Cinematic DoF preview focus integration");
     const auto dllVersion=SKSEPlugin_Version.GetVersion();
     SKSE::log::info("OutfitGallery DLL metadata={}.{}.{}.{} (release 2.6.3)",dllVersion[0],dllVersion[1],dllVersion[2],dllVersion[3]);
     const auto runtime=skse->RuntimeVersion();

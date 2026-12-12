@@ -10,20 +10,28 @@ void RenderPhotoBackdropControls() {
     auto snapshot=photoBackdrop.Read();auto settings=snapshot.settings;bool changed=false;
     const float available=UI::GetContentRegionAvail().x;
     const float colourRowRight=UI::GetCursorScreenPos().x+available;
-    const float colourRowWidth=UI::CalcTextSize(EquipmentText("撮影背景を表示","Show backdrop")).x+
-        UI::CalcTextSize(EquipmentText("背景の床を表示","Show backdrop floor")).x+
+    const char* effectsLabel=EquipmentText("撮影エフェクト","Photo effects");
+    const float effectsWidth=UI::CalcTextSize(effectsLabel).x+UI::GetStyle()->FramePadding.x*2.f;
+    const auto rowWidth=[&](const char* floorLabel,const char* customLabel){return
+        UI::CalcTextSize(EquipmentText("撮影背景を表示","Show backdrop")).x+
+        UI::CalcTextSize(floorLabel).x+
         UI::CalcTextSize(EquipmentText("グレー","Grey")).x+UI::CalcTextSize(EquipmentText("黒","Black")).x+
         UI::CalcTextSize(EquipmentText("ピンク","Pink")).x+UI::CalcTextSize(EquipmentText("白","White")).x+
         UI::CalcTextSize(EquipmentText("石壁","Stone wall")).x+
-        UI::CalcTextSize(EquipmentText("カスタム","Custom colour")).x+
-        UI::GetFrameHeight()*3.f+UI::GetStyle()->FramePadding.x*12.f+UI::GetStyle()->ItemSpacing.x*10.f;
+        UI::CalcTextSize(customLabel).x+
+        UI::GetFrameHeight()*3.f+UI::GetStyle()->FramePadding.x*12.f+UI::GetStyle()->ItemSpacing.x*10.f;};
+    const bool compact=available<rowWidth(EquipmentText("背景の床を表示","Show backdrop floor"),EquipmentText("カスタム","Custom colour"))+effectsWidth+UI::GetStyle()->ItemSpacing.x*2.f;
+    const char* floorLabel=compact?EquipmentText("背景の床を表示","Show floor"):EquipmentText("背景の床を表示","Show backdrop floor");
+    const char* customLabel=compact?EquipmentText("カスタム","Custom"):EquipmentText("カスタム","Custom colour");
+    if(compact)UI::PushStyleVar(UI::ImGuiStyleVar_ItemSpacing,{UI::GetStyle()->ItemSpacing.x*.75f,UI::GetStyle()->ItemSpacing.y});
+    const float colourRowWidth=rowWidth(floorLabel,customLabel);
     changed|=UI::Checkbox(EquipmentText("撮影背景を表示","Show backdrop"),&settings.enabled);
     if(UI::IsItemHovered()) {
         UI::BeginTooltip();UI::PushTextWrapPos(UI::GetFontSize()*28.f);
         UI::TextWrapped("%s",EquipmentText("カメラから見て人物の背後へ自動配置します。壁・地面との重なりは位置で調整してください。Galleryを閉じると撤去します。","Positioned behind the subject relative to the camera. Adjust placement to avoid walls/ground. Removed when Gallery closes."));
         UI::PopTextWrapPos();UI::EndTooltip();
     }
-    UI::SameLine();changed|=UI::Checkbox(EquipmentText("背景の床を表示","Show backdrop floor"),&settings.floor);
+    UI::SameLine();changed|=UI::Checkbox(floorLabel,&settings.floor);
     const auto colourButton=[&](const char* text,PhotoBackdrop::Colour colour) {
         const bool selected=settings.colour==colour;
         if(selected)UI::PushStyleColor(UI::ImGuiCol_Button,{.55f,.43f,.19f,1.f});
@@ -41,18 +49,17 @@ void RenderPhotoBackdropControls() {
         UI::TextWrapped("%s",EquipmentText("ホワイトランの城壁を使用します。導入済みのモデル・テクスチャ置換も反映されます。","Uses the Whiterun city wall. Installed mesh and texture replacers also apply."));
         UI::PopTextWrapPos();UI::EndTooltip();
     }
-    UI::SameLine();colourButton(EquipmentText("カスタム","Custom colour"),PhotoBackdrop::Colour::Custom);
+    UI::SameLine();colourButton(customLabel,PhotoBackdrop::Colour::Custom);
     UI::SameLine();
     float rgb[]{settings.customColour[0],settings.customColour[1],settings.customColour[2]};
     if(UI::ColorEdit3("##backdropCustomColour",rgb,UI::ImGuiColorEditFlags_NoInputs)){
         settings.customColour={rgb[0],rgb[1],rgb[2]};settings.colour=PhotoBackdrop::Colour::Custom;changed=true;
     }
-    const char* effectsLabel=EquipmentText("撮影エフェクト","Photo effects");
-    const float effectsWidth=UI::CalcTextSize(effectsLabel).x+UI::GetStyle()->FramePadding.x*2.f;
     if(UI::GetItemRectMax().x+UI::GetStyle()->ItemSpacing.x*2.f+effectsWidth<=colourRowRight)
         UI::SameLine(0,UI::GetStyle()->ItemSpacing.x*2.f);
     UI::SetCursorPosX(UI::GetCursorPosX()+std::max(0.f,UI::GetContentRegionAvail().x-effectsWidth));
     if(UI::Button(effectsLabel)) {showPhotoEffects=true;focusPhotoEffects=true;}
+    if(compact)UI::PopStyleVar();
     UI::PushItemWidth(UI::GetContentRegionAvail().x*.60f);
     changed|=UI::SliderFloat(EquipmentText("背景の大きさ","Backdrop size"),&settings.size,.5f,2.f,"%.2f");
     changed|=UI::SliderFloat(EquipmentText("背後の距離（m）","Distance behind (m)"),&settings.depth,.5f,4.f,"%.2f");

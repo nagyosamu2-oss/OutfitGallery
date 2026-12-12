@@ -883,6 +883,7 @@ const std::map<std::string,std::string> japanese{
 {"White","白"},
 
 {"Show backdrop floor","背景の床を表示"},
+{"Show floor","背景の床を表示"},
 {"Backdrop size","背景の大きさ"},
 {"Distance behind (m)","背後の距離（m）"},
 {"Backdrop horizontal (m)","背景の左右（m）"},

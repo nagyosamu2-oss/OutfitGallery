@@ -1,0 +1,8 @@
+Outfit Gallery 2.6.5 / DLL metadata 2.6.5.0
+Release build succeeded; 115 selected CTests passed. Existing TrashVirtualPathSafety fixture excluded.
+Production sources/tests/assets match user-confirmed pose-test10 except main.cpp version labels.
+User confirms image reorder, replay after reorder and Empty Trash. Earlier confirmations cover pose playback/switching, sheathed Motion Matching Locomotion entry and persistent combined scene presets/auto activation.
+DoF export/lifecycle, source parity, DLL metadata, translation registry, archive CRC/content and personal-data exclusion verified.
+Release-labelled DLL has not independently been launched in game. GOG untested; VR unsupported. No MO2 deployment, Git update or external publication.
+DLL SHA256: 3401D4E144A2A34790F80DFB22D7EB2723647DEFD5B927A70ECA472725E34531
+Translation keys: 1312

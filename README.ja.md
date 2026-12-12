@@ -1,4 +1,6 @@
-# Outfit Gallery 2.6.5
+# Outfit Gallery 2.6.6
+
+2.6.6: 英語の撮影背景列の幅を調整しました。詳細は[RELEASE-NOTES.md](RELEASE-NOTES.md)をご覧ください。
 
 ## 2.6.4からの更新
 
